@@ -150,7 +150,7 @@ static void render(){
  glMatrixMode(GL_MODELVIEW);
  glLoadIdentity();
  // Fixed Animal Crossing-like elevated camera, following the player.
- glRotatef(43.0f,1,0,0);
+ glRotatef(-43.0f,1,0,0);
  glTranslatef(-px,-.65f,-pz);
 
  // One uninterrupted, flat ground plane.
