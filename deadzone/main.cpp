@@ -1238,7 +1238,7 @@ static LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l){
    if(canExit||canEnter){transitionActive=true;transitionToInterior=canEnter;transitionSwitched=false;transitionTime=0;}
   }
   if(w<256)keys[w]=true;
-  if(w=='1')playerSpecies=SPECIES_CAT;if(w=='2')playerSpecies=SPECIES_BEAR;if(w=='3')playerSpecies=SPECIES_BUNNY;
+  if(!interiorActive){if(w=='1')playerSpecies=SPECIES_CAT;if(w=='2')playerSpecies=SPECIES_BEAR;if(w=='3')playerSpecies=SPECIES_BUNNY;}
   if(w=='P')pixMode=(pixMode+1)%4;              // cycle internal resolution: 270 / 360 / 540 / native
   if(w==VK_ESCAPE)running=false;
   return 0;
