@@ -19,7 +19,7 @@ static int width=1280,height=720;
 static float px=0,pz=2,camX=0,camZ=2,camVX=0,camVZ=0,camYaw=0,camYawT=0,facing=0,gTime=0;
 static float cameraViewH=16.0f;               // mouse wheel zoom
 static float moveVX=0,moveVZ=0;
-static float walkPhase=0,runPhase=0,walkWeight=0,runWeight=0;
+static float walkPhase=0,runPhase=0,walkWeight=0,runWeight=0,camRunBob=0;
 static float idleClock[3]={0.0f,1.7f,3.1f},idleNext[3]={4.2f,5.4f,4.8f};
 static int idleVariant[3]={0,1,2};
 static LARGE_INTEGER freq,lastTick;
@@ -361,10 +361,10 @@ static void rigLimb(float x,float y,float z,float upper,float lower,float swing,
 static void drawRigCharacter(int species,float x,float z,float yaw,float wp,float rp,float walkW,float runW,int idleKind,float idleT){
  const float w=std::clamp(walkW,0.0f,1.0f),run=std::clamp(runW,0.0f,1.0f),idle=std::clamp(1.0f-w-run,0.0f,1.0f);
  const float walkS=std::sin(wp),runS=std::sin(rp),phase=wp*w+rp*run;
- const float bounce=(.5f-.5f*std::cos(wp*2.0f))*.018f*w+(.5f-.5f*std::cos(rp*2.0f))*.05f*run;
- const float bodyPitch=1.8f*w+9.5f*run+std::sin(rp)*1.7f*run;
- const float bodySway=std::sin(wp*2.0f)*1.4f*w+std::sin(rp*2.0f)*4.2f*run+
-                       (idleKind==2?std::sin(idleT*1.55f)*2.8f*idle:0.0f);
+ const float bounce=(.5f-.5f*std::cos(wp*2.0f))*.014f*w+(.5f-.5f*std::cos(rp*2.0f))*.028f*run;
+ const float bodyPitch=1.2f*w+5.2f*run+std::sin(rp)*.65f*run;
+ const float bodySway=std::sin(wp*2.0f)*.45f*w+std::sin(rp*2.0f)*.85f*run+
+                       (idleKind==2?std::sin(idleT*1.55f)*1.4f*idle:0.0f);
  const float idleLook=idleKind==1?std::sin(idleT*1.25f)*7.0f*idle:0.0f;
  const float idleNod=idleKind==3?std::sin(idleT*2.2f)*2.0f*idle:0.0f;
  const float breath=std::sin(gTime*1.8f+species*.9f)*.012f*idle;
@@ -388,7 +388,7 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
   facetedBall(-.30f,.285f,-.005f,.145f,.15f,.12f,furR*.92f,furG*.92f,furB*.92f);facetedBall(.30f,.285f,-.005f,.145f,.15f,.12f,furR*.92f,furG*.92f,furB*.92f);
   facetedBall(0,-.13f,-.292f,.19f,.125f,.105f,.80f,.66f,.52f);facetedBall(0,-.075f,-.384f,.052f,.04f,.028f,.19f,.13f,.12f);
  }else if(bunny){
-  for(int s=-1;s<=1;s+=2){glPushMatrix();glTranslatef(s*.19f,.27f,.005f);glRotatef(float(s)*(-9.0f+walkS*w*1.5f+runS*run*3.4f+(idleKind==3?std::sin(idleT*8.0f)*5.0f*idle:0.0f)),0,0,1);
+  for(int s=-1;s<=1;s+=2){glPushMatrix();glTranslatef(s*.19f,.27f,.005f);glRotatef(float(s)*(-9.0f+walkS*w*.7f+runS*run*1.8f+(idleKind==3?std::sin(idleT*8.0f)*3.0f*idle:0.0f)),0,0,1);
    facetedBall(0,.22f,0,.105f,.31f,.09f,.82f,.72f,.62f);facetedBall(0,.23f,-.071f,.045f,.22f,.018f,.92f,.52f,.55f);glPopMatrix();}
   facetedBall(0,-.13f,-.275f,.16f,.105f,.08f,.92f,.82f,.72f);
  }else{
@@ -402,12 +402,12 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  }
  if(!bear)facetedBall(0,-.105f,-.345f,.04f,.028f,.025f,bunny?.90f:.45f,bunny?.52f:.25f,bunny?.55f:.25f);
  glPopMatrix();
- for(int s=-1;s<=1;s+=2)rigLimb(s*.29f,1.13f,0,.27f,.20f,-(walkS*.37f*w+runS*.78f*run)*s,furR,furG,furB,true);
- for(int s=-1;s<=1;s+=2)rigLimb(s*.135f,.52f,.025f,.28f,.22f,(walkS*.52f*w+runS*.92f*run)*s,furR*.96f,furG*.96f,furB*.96f,false);
+ for(int s=-1;s<=1;s+=2)rigLimb(s*.29f,1.13f,0,.27f,.20f,-(walkS*.25f*w+runS*.43f*run)*s,furR,furG,furB,true);
+ for(int s=-1;s<=1;s+=2)rigLimb(s*.135f,.52f,.025f,.28f,.22f,(walkS*.38f*w+runS*.58f*run)*s,furR*.96f,furG*.96f,furB*.96f,false);
  if(bear)facetedBall(0,.82f,.31f,.13f,.13f,.13f,.58f,.42f,.32f);
  else if(bunny)facetedBall(0,.82f,.32f,.13f,.13f,.13f,.96f,.90f,.82f);
  else{
-  float sw=std::sin(gTime*(idleKind==3?4.8f:1.25f)+species*1.7f)*(.035f+(idleKind==3?.035f:0.0f)*idle)+walkS*.035f*w+runS*.11f*run;
+  float sw=std::sin(gTime*(idleKind==3?4.8f:1.25f)+species*1.7f)*(.035f+(idleKind==3?.035f:0.0f)*idle)+walkS*.035f*w+runS*.07f*run;
   facetedBall(0,.78f,.30f,.095f,.12f,.22f,furR,furG,furB);facetedBall(sw*.5f,.95f,.47f,.09f,.18f,.17f,furR*1.05f,furG*1.05f,furB*1.05f);
   facetedBall(sw,1.08f,.50f,.075f,.10f,.10f,.96f,.88f,.76f);
  }
@@ -426,7 +426,8 @@ static void addTrailPoint(float x,float z,float a){trailX[trailHead]=x;trailZ[tr
 static void drawSnowTrail(){
  if(trailCount<2)return;
  static const float lateral[11]={-.42f,-.34f,-.25f,-.17f,-.085f,0.0f,.085f,.17f,.25f,.34f,.42f};
- static const float drop[11]={0.0f,-.015f,.02f,.13f,.29f,.39f,.29f,.13f,.02f,-.015f,0.0f};
+ // Rounded shoulders: the packed centre is below the loose snow, with uneven soft edges.
+ static const float drop[11]={0.0f,-.008f,.025f,.13f,.285f,.37f,.285f,.13f,.025f,-.008f,0.0f};
  glDepthMask(GL_TRUE);glDepthFunc(GL_ALWAYS);
  for(int i=0;i<trailCount-1;++i){
   int i0=(trailHead-trailCount+i+TRAIL_N)%TRAIL_N,i1=(i0+1)%TRAIL_N;
@@ -437,18 +438,28 @@ static void drawSnowTrail(){
   const float rx[2]={std::cos(trailA[i0]),std::cos(trailA[i1])};
   const float rz[2]={-std::sin(trailA[i0]),-std::sin(trailA[i1])};
   const float scale[2]={trailDepth[i0]/.47f,trailDepth[i1]/.47f};
+  const float width[2]={
+   .83f+.07f*std::sin(trailX[i0]*8.1f+trailZ[i0]*4.7f),
+   .83f+.07f*std::sin(trailX[i1]*8.1f+trailZ[i1]*4.7f)
+  };
   glBegin(GL_TRIANGLE_STRIP);
   for(int j=0;j<11;++j){
    float baseSlope=(drop[std::min(10,j+1)]-drop[std::max(0,j-1)])/
                    (lateral[std::min(10,j+1)]-lateral[std::max(0,j-1)]);
    for(int end=0;end<2;++end){
     int idx=end?i1:i0;
-    float off=lateral[j],x=trailX[idx]+rx[end]*off,z=trailZ[idx]+rz[end]*off;
-    float y=trailY[idx]-drop[j]*scale[end];
+    float edge=std::fabs(lateral[j])/.42f;
+    float rough=std::sin(trailX[idx]*17.3f+trailZ[idx]*11.1f+j*1.9f);
+    float off=lateral[j]*width[end]+rough*.010f*edge;
+    float x=trailX[idx]+rx[end]*off,z=trailZ[idx]+rz[end]*off;
+    float loose=std::sin(x*21.0f+z*14.0f)*.0045f*edge+
+                std::sin(x*8.0f-z*11.0f)*.0035f;
+    float y=trailY[idx]-drop[j]*scale[end]+loose;
     float slope=baseSlope*scale[end],nn=1.0f/std::sqrt(1.0f+slope*slope);
     glNormal3f(-slope*rx[end]*nn,nn,-slope*rz[end]*nn);
-    float edge=std::fabs(off)/.42f;
-    glColor3f(.60f+.32f*edge,.69f+.28f*edge,.84f+.15f*edge);
+    // Muted blue-grey packed snow instead of a bright white stripe.
+    float grain=rough*.012f;
+    glColor3f(.49f+.13f*edge+grain,.56f+.13f*edge+grain,.68f+.14f*edge+grain);
     glVertex3f(x,y,z);
    }
   }
@@ -623,14 +634,14 @@ static void render(){
   glViewport(0,0,width,height);glClearColor(FOG_COL[0],FOG_COL[1],FOG_COL[2],1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
   float top=.5f*std::tan(CAM_FOV*.5f*PI/180),dist=cameraViewH*1.0f;
   glMatrixMode(GL_PROJECTION);glLoadIdentity();glFrustum(-top*aspect,top*aspect,-top,top,.5,220);
-  glMatrixMode(GL_MODELVIEW);glLoadIdentity();glTranslatef(0,0,-dist);glRotatef(CAM_PITCH,1,0,0);glRotatef(camYaw*57.29578f,0,1,0);glTranslatef(-camX,-(terrainHeight(camX,camZ)+.9f),-camZ);
+  glMatrixMode(GL_MODELVIEW);glLoadIdentity();glTranslatef(0,0,-dist);glRotatef(CAM_PITCH,1,0,0);glRotatef(camYaw*57.29578f,0,1,0);glTranslatef(-camX,-(terrainHeight(camX,camZ)+.9f+camRunBob),-camZ);
   GLfloat lp[]={sunX,sunY,sunZ,0};glLightfv(GL_LIGHT0,GL_POSITION,lp);
   glEnable(GL_FOG);glFogi(GL_FOG_MODE,GL_EXP2);glFogf(GL_FOG_DENSITY,.02f);glFogfv(GL_FOG_COLOR,FOG_COL);
   glEnable(GL_LIGHTING);glCallList(listTerrain);drawSnowTrail();drawWorld();glDisable(GL_LIGHTING);glDisable(GL_FOG);return;
  }
  ensureTargets();
  const float sl=std::sqrt(sunX*sunX+sunY*sunY+sunZ*sunZ),sx=sunX/sl,sy=sunY/sl,sz=sunZ/sl;
- const float pitchR=CAM_PITCH*PI/180,dist=cameraViewH*1.0f,tgtY=terrainHeight(camX,camZ)+.9f;
+ const float pitchR=CAM_PITCH*PI/180,dist=cameraViewH*1.0f,tgtY=terrainHeight(camX,camZ)+.9f+camRunBob;
  // ---- light matrix (texel-snapped so shadows don't shimmer)
  GLfloat lightVP[16],proj[16];
  {
@@ -738,6 +749,8 @@ static void update(float dt){
  walkWeight+=(targetWalk-walkWeight)*gaitBlend;runWeight+=(targetRun-runWeight)*gaitBlend;
  if(walkWeight>.001f)walkPhase+=dt*(8.2f+velocity*.65f);
  if(runWeight>.001f)runPhase+=dt*(13.3f+velocity*1.12f);
+ const float bobTarget=(.5f-.5f*std::cos(runPhase*2.0f))*runWeight*.052f;
+ camRunBob+=(bobTarget-camRunBob)*(1.0f-std::exp(-dt*11.0f));
  if(velocity>.05f){
   float tf=std::atan2(-moveVX,-moveVZ),ad=std::atan2(std::sin(tf-facing),std::cos(tf-facing));
   facing+=ad*(1.0f-std::exp(-dt*9.0f));
