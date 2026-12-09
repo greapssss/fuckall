@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DEADZONE Material Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111416;color:#d7dcda;font:14px Segoe UI,Arial}header{padding:18px 24px;background:#1a2022;border-bottom:1px solid #394244;display:flex;justify-content:space-between;align-items:center}h1{font-size:19px;letter-spacing:2px;margin:0}main{display:grid;grid-template-columns:minmax(280px,360px) 1fr;gap:18px;padding:18px;max-width:1200px;margin:auto}.panel{background:#1a2022;border:1px solid #354043;border-radius:8px;padding:16px}.controls{display:grid;gap:15px}.field{display:grid;gap:6px}.field label{display:flex;justify-content:space-between;color:#aeb8b6}.field input,.field select{width:100%;accent-color:#b56b38}.field input[type=range]{padding:0}.field select{background:#101516;color:#eee;border:1px solid #475456;padding:8px}.preview{display:grid;gap:12px;align-content:start}.preview canvas{width:100%;max-height:620px;aspect-ratio:1;image-rendering:pixelated;background:#080a0b;border-radius:5px}.actions{display:flex;gap:8px;flex-wrap:wrap}button{background:#9b542c;color:white;border:0;border-radius:5px;padding:10px 14px;font-weight:600;cursor:pointer}button.secondary{background:#303a3d}small{color:#8e9b99;line-height:1.5}.hint{border-left:3px solid #9b542c;padding:8px 10px;background:#151a1c;color:#b9c3c0}
+@media(max-width:760px){main{grid-template-columns:1fr}}
+</style>
+<header><h1>DEADZONE / MATERIAL LAB</h1><small>OFFLINE PROCEDURAL EDITOR · v0.1</small></header>
+<main><section class="panel controls">
+<div class="field"><label>Material preset</label><select id="type"><option value="concrete">Worn concrete</option><option value="rust">Rusty metal</option><option value="floor">Dirty industrial floor</option><option value="paint">Chipped paint</option></select></div>
+<div class="field"><label>Base color <input id="color" type="color" value="#656765"></label></div>
+<div class="field"><label>Detail / noise <output id="noiseV">55</output></label><input id="noise" type="range" min="0" max="100" value="55"></div>
+<div class="field"><label>Grime <output id="grimeV">45</output></label><input id="grime" type="range" min="0" max="100" value="45"></div>
+<div class="field"><label>Roughness <output id="roughV">85</output></label><input id="rough" type="range" min="0" max="100" value="85"></div>
+<div class="field"><label>Texture scale <output id="scaleV">4</output></label><input id="scale" type="range" min="1" max="12" value="4"></div>
+<div class="field"><label>Seed</label><input id="seed" type="number" value="7319" min="0" max="2147483647"></div>
+<div class="actions"><button id="save">Export .dzmat</button><button class="secondary" id="random">New seed</button><button class="secondary" id="reset">Reset</button></div>
+<div class="hint">Export the material, then copy the .dzmat file to <b>deadzone/assets/default.dzmat</b>. The game reads that file on startup.</div>
+<small>This first editor version creates seamless procedural color textures. The same seed and settings reproduce the same material. Layer stacking, masks and normal maps are planned next.</small>
+</section><section class="panel preview"><canvas id="view" width="256" height="256"></canvas><div class="hint">Live 256×256 preview · seamless tiling</div></section></main>
+<script>
+const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d');
+const defaults={type:'concrete',color:'#656765',noise:55,grime:45,rough:85,scale:4,seed:7319};
+function hash(x,y,s){let n=(x*374761393+y*668265263+s*1442695041)|0;n=(n^(n>>>13))*1274126177;return ((n^(n>>>16))>>>0)/4294967295}
+function hex(h){return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16))}
+function draw(){let type=$('type').value,[br,bg,bb]=hex($('color').value),noise=+$('noise').value/100,grime=+$('grime').value/100,scale=+$('scale').value,seed=+$('seed').value||1,rough=+$('rough').value/100;
+['noise','grime','rough','scale'].forEach(k=>$(k+'V').value=$(''+k).value);
+let im=ctx.createImageData(256,256);
+for(let y=0;y<256;y++)for(let x=0;x<256;x++){let i=(y*256+x)*4;let n=hash(x,y,seed)-.5,coarse=hash(Math.floor(x/scale),Math.floor(y/scale),seed+19)-.5;let stain=hash(Math.floor(x/19),Math.floor(y/17),seed+83);let v=n*noise*105+coarse*noise*85-(stain>1-grime*.34?grime*75:0);if(type==='rust')v+= (hash(x>>2,y>>2,seed+7)>.72?grime*42:-grime*12);if(type==='floor')v+=(hash(x>>3,y>>3,seed+3)>.86?18:-12);if(type==='paint'&&hash(x>>1,y>>1,seed+9)>.88)v-=grime*95;let r=br+v,g=bg+v,b=bb+v;if(type==='rust'){r+=grime*25;g-=grime*9;b-=grime*20}if(type==='floor'){r-=8;g-=5;b-=3}if(type==='paint'){r+=4;g+=3;b+=2}let p=rough*.08;im.data[i]=Math.max(0,Math.min(255,r*(1-p)));im.data[i+1]=Math.max(0,Math.min(255,g*(1-p)));im.data[i+2]=Math.max(0,Math.min(255,b*(1-p)));im.data[i+3]=255}ctx.putImageData(im,0,0)}
+['type','color','noise','grime','rough','scale','seed'].forEach(k=>$(k).addEventListener('input',draw));
+$('random').onclick=()=>{$('seed').value=Math.floor(Math.random()*2000000000);draw()};
+$('reset').onclick=()=>{Object.entries(defaults).forEach(([k,v])=>$(k).value=v);draw()};
+$('save').onclick=()=>{let data=['DZMAT1','type='+$('type').value,'color='+$('color').value.slice(1),'noise='+$('noise').value,'grime='+$('grime').value,'roughness='+$('rough').value,'scale='+$('scale').value,'seed='+$('seed').value,''].join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain'}));a.download='material.dzmat';a.click();URL.revokeObjectURL(a.href)};
+draw();
+</script></html>
