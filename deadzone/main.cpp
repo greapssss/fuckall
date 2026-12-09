@@ -1076,6 +1076,20 @@ static void renderInterior(){
   pUseProgram(0);glEnable(GL_DEPTH_TEST);
  }
  drawTVSubtitle();
+ if(!wardrobeOpen&&interiorKind==2&&subtitleFont){
+  const char* prompt=nullptr;
+  if(std::fabs(px-5.12f)<1.9f&&std::fabs(pz-.45f)<1.9f)prompt="E - OPEN WARDROBE";
+  else if(std::fabs(px-3.35f)<1.9f&&std::fabs(pz+2.25f)<2.0f)prompt="E - SLEEP UNTIL MORNING";
+  if(prompt){
+   glPushAttrib(GL_ALL_ATTRIB_BITS);if(pUseProgram)pUseProgram(0);
+   glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+   glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,width,0,height,-1,1);
+   glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
+   glColor4f(.015f,.02f,.025f,.78f);glBegin(GL_QUADS);glVertex2f(width*.36f,105);glVertex2f(width*.64f,105);glVertex2f(width*.64f,139);glVertex2f(width*.36f,139);glEnd();
+   glColor3f(.94f,.91f,.82f);glListBase(subtitleFont);glRasterPos2f(width*.38f,117);glCallLists((GLsizei)std::strlen(prompt),GL_UNSIGNED_BYTE,prompt);
+   glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
+  }
+ }
  if(wardrobeOpen){
   glPushAttrib(GL_ALL_ATTRIB_BITS);if(pUseProgram)pUseProgram(0);
   glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
