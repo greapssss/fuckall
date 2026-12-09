@@ -151,7 +151,7 @@ static void render(){
  glLoadIdentity();
  // Fixed Animal Crossing-like elevated camera, following the player.
  glRotatef(43.0f,1,0,0);
- glTranslatef(-px,-.65f,-pz);
+ glTranslatef(-px,-.65f,-pz-12.0f);
 
  // One uninterrupted, flat ground plane.
  setColor(.48f,.66f,.43f);
