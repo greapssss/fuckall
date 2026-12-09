@@ -9,6 +9,7 @@
 #include <fstream>
 #include <sstream>
 #include "dz_resource_store.h"
+#include "dz_material.h"
 
 static HWND g_hwnd=nullptr; static HDC g_dc=nullptr; static HGLRC g_gl=nullptr;
 static bool running=true,focused=false,mouseLocked=false;
@@ -18,7 +19,7 @@ static int width=1280,height=720;
 static LARGE_INTEGER freq,lastTick;
 static std::vector<std::string> mapRows;
 static std::string status="Loading compressed level...";
-static GLuint worldList=0;
+static GLuint worldList=0, materialTexture=0;
 
 static void lockMouse(bool on){
  if(on&&focused&&!mouseLocked){
@@ -29,28 +30,40 @@ static void lockMouse(bool on){
 }
 static void drawCube(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b){
  float x0=x-sx/2,x1=x+sx/2,y0=y-sy/2,y1=y+sy/2,z0=z-sz/2,z1=z+sz/2;
- glColor3f(r,g,b);
+ (void)r; (void)g; (void)b;
+ glColor3f(1.0f,1.0f,1.0f);
  glBegin(GL_QUADS);
- glVertex3f(x0,y0,z1);glVertex3f(x1,y0,z1);glVertex3f(x1,y1,z1);glVertex3f(x0,y1,z1);
- glVertex3f(x1,y0,z0);glVertex3f(x0,y0,z0);glVertex3f(x0,y1,z0);glVertex3f(x1,y1,z0);
- glVertex3f(x0,y0,z0);glVertex3f(x0,y0,z1);glVertex3f(x0,y1,z1);glVertex3f(x0,y1,z0);
- glVertex3f(x1,y0,z1);glVertex3f(x1,y0,z0);glVertex3f(x1,y1,z0);glVertex3f(x1,y1,z1);
- glVertex3f(x0,y1,z1);glVertex3f(x1,y1,z1);glVertex3f(x1,y1,z0);glVertex3f(x0,y1,z0);
- glVertex3f(x0,y0,z0);glVertex3f(x1,y0,z0);glVertex3f(x1,y0,z1);glVertex3f(x0,y0,z1);
+ glTexCoord2f(0,0);glVertex3f(x0,y0,z1);glTexCoord2f(1,0);glVertex3f(x1,y0,z1);glTexCoord2f(1,1);glVertex3f(x1,y1,z1);glTexCoord2f(0,1);glVertex3f(x0,y1,z1);
+ glTexCoord2f(0,0);glVertex3f(x1,y0,z0);glTexCoord2f(1,0);glVertex3f(x0,y0,z0);glTexCoord2f(1,1);glVertex3f(x0,y1,z0);glTexCoord2f(0,1);glVertex3f(x1,y1,z0);
+ glTexCoord2f(0,0);glVertex3f(x0,y0,z0);glTexCoord2f(1,0);glVertex3f(x0,y0,z1);glTexCoord2f(1,1);glVertex3f(x0,y1,z1);glTexCoord2f(0,1);glVertex3f(x0,y1,z0);
+ glTexCoord2f(0,0);glVertex3f(x1,y0,z1);glTexCoord2f(1,0);glVertex3f(x1,y0,z0);glTexCoord2f(1,1);glVertex3f(x1,y1,z0);glTexCoord2f(0,1);glVertex3f(x1,y1,z1);
+ glTexCoord2f(0,0);glVertex3f(x0,y1,z1);glTexCoord2f(1,0);glVertex3f(x1,y1,z1);glTexCoord2f(1,1);glVertex3f(x1,y1,z0);glTexCoord2f(0,1);glVertex3f(x0,y1,z0);
+ glTexCoord2f(0,0);glVertex3f(x0,y0,z0);glTexCoord2f(1,0);glVertex3f(x1,y0,z0);glTexCoord2f(1,1);glVertex3f(x1,y0,z1);glTexCoord2f(0,1);glVertex3f(x0,y0,z1);
  glEnd();
 }
 
 // All static level geometry is compiled once into an OpenGL display list.
 // This removes thousands of per-frame begin/end and draw calls.
+static void initMaterial(){
+ DZMaterial m=dzLoadMaterial("assets/default.dzmat");
+ auto pixels=dzGenerateTexture(m,256,256);
+ glGenTextures(1,&materialTexture); glBindTexture(GL_TEXTURE_2D,materialTexture);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);
+ glTexImage2D(GL_TEXTURE_2D,0,GL_RGB,256,256,0,GL_RGB,GL_UNSIGNED_BYTE,pixels.data());
+ glEnable(GL_TEXTURE_2D); glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
+}
+
 static void buildWorld(){
  worldList=glGenLists(1);
  glNewList(worldList,GL_COMPILE);
  glBegin(GL_QUADS);
  for(int z=-18;z<=18;++z)for(int x=-18;x<=18;++x){
-  float shade=((x+z)&1)?0.105f:0.13f;
-  glColor3f(shade,shade*1.08f,shade*1.12f);
-  glVertex3f((float)x,0,(float)z);glVertex3f((float)x+1,0,(float)z);
-  glVertex3f((float)x+1,0,(float)z+1);glVertex3f((float)x,0,(float)z+1);
+  glColor3f(.78f,.80f,.82f);
+  glTexCoord2f(0,0);glVertex3f((float)x,0,(float)z);glTexCoord2f(1,0);glVertex3f((float)x+1,0,(float)z);
+  glTexCoord2f(1,1);glVertex3f((float)x+1,0,(float)z+1);glTexCoord2f(0,1);glVertex3f((float)x,0,(float)z+1);
  }
  glEnd();
 
@@ -152,6 +165,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
  if(!g_gl||!wglMakeCurrent(g_dc,g_gl))return 3;
  glEnable(GL_DEPTH_TEST);
  glDisable(GL_DITHER);
+ initMaterial();
  buildWorld();
 
  RAWINPUTDEVICE rid{};rid.usUsagePage=1;rid.usUsage=2;rid.dwFlags=0;rid.hwndTarget=g_hwnd;
@@ -187,6 +201,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
  }
  lockMouse(false);
  if(worldList)glDeleteLists(worldList,1);
+ if(materialTexture)glDeleteTextures(1,&materialTexture);
  wglMakeCurrent(nullptr,nullptr);wglDeleteContext(g_gl);ReleaseDC(g_hwnd,g_dc);
  return 0;
 }
