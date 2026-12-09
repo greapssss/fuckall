@@ -134,8 +134,7 @@ static void drawCharacter(){
  glRotatef(facing*180.0f/PI,0,1,0);
  float stride=std::sin(walkTime)*walkBlend;
  float bob=std::abs(std::sin(walkTime*2.0f))*.035f*walkBlend;
- glPushMatrix();glTranslatef(0,bob,0);
- // Compact warm-grey cat with an intentionally chunky PSX silhouette.
+ // Four legs are animated independently so their paws remain close to the snow.\n // Compact warm-grey cat with an intentionally chunky PSX silhouette.
  sphere(0,.70f,.015f,.37f,.43f,.52f,.57f,.56f,.52f,10,7);
  sphere(0,.63f,-.405f,.23f,.25f,.055f,.78f,.73f,.64f,8,6);
  for(int side=-1;side<=1;side+=2)for(int front=0;front<=1;++front){
@@ -146,7 +145,7 @@ static void drawCharacter(){
   sphere(0,-.285f,-.045f,.16f,.105f,.205f,.70f,.66f,.59f,8,5);
   glPopMatrix();
  }
- // Curled tail behind the body.
+ glPushMatrix();glTranslatef(0,bob,0);\n // Curled tail behind the body.
  sphere(0,.82f,.48f,.16f,.17f,.25f,.53f,.51f,.47f,8,5);
  sphere(0,1.02f,.68f,.145f,.19f,.17f,.58f,.56f,.51f,8,5);
  sphere(0,1.22f,.77f,.13f,.18f,.14f,.63f,.60f,.55f,8,5);
@@ -373,7 +372,7 @@ static void render(){
  if(shadowsReady)pUniform1i(useAlbedoLoc,1);
  drawSnowTerrain();
  if(shadowsReady)pUniform1i(useAlbedoLoc,0);
- glBindTexture(GL_TEXTURE_2D,clothTex);drawCharacter();glDisable(GL_TEXTURE_2D);
+ glDisable(GL_TEXTURE_2D);drawCharacter();
  if(shadowsReady){pUseProgram(0);pActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,0);glDisable(GL_TEXTURE_2D);pActiveTexture(GL_TEXTURE0);}
  SwapBuffers(g_dc);
 }
