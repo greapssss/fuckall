@@ -158,39 +158,180 @@ static void makeTexture(GLuint &id,int size,bool snow){
  delete[] p;
 }
 
-static void render(){
- glViewport(0,0,width,height);
- glClearColor(.35f,.48f,.62f,1.0f);
- glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
- glMatrixMode(GL_PROJECTION);
- glLoadIdentity();
- float aspect=float(width)/float(height);
- float viewH=16.0f;
- glOrtho(-viewH*aspect*.5f,viewH*aspect*.5f,-viewH*.5f,viewH*.5f,-80,80);
 
- glMatrixMode(GL_MODELVIEW);
- glLoadIdentity();
- // Fixed Animal Crossing-like elevated camera, following the player.
- glRotatef(43.0f,1,0,0);
- glTranslatef(-camX,-11.2f,-camZ-12.0f);
-
- // One uninterrupted, flat ground plane.
- glEnable(GL_TEXTURE_2D); glBindTexture(GL_TEXTURE_2D,floorTex); glColor3f(1,1,1);
- glBegin(GL_QUADS);
- glNormal3f(0,1,0);
- glTexCoord2f(0,0);glVertex3f(-100,0,-100);glTexCoord2f(32,0);glVertex3f(100,0,-100);
- glTexCoord2f(32,32);glVertex3f(100,0,100);glTexCoord2f(0,32);glVertex3f(-100,0,100);
- glEnd(); glDisable(GL_TEXTURE_2D);
-
- glEnable(GL_TEXTURE_2D); glBindTexture(GL_TEXTURE_2D,clothTex);
- drawCharacter(); glDisable(GL_TEXTURE_2D);
- // Layered translucent oval contact shadow.
- glDisable(GL_LIGHTING); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
- for(int q=0;q<5;++q){ float r=.42f+q*.13f; glColor4f(.035f,.045f,.065f,.13f); glBegin(GL_TRIANGLE_FAN); glVertex3f(px+.30f,.014f+q*.0005f,pz+.38f); for(int i=0;i<=40;++i){float a=2*PI*i/40;glVertex3f(px+.30f+std::cos(a)*r,.014f+q*.0005f,pz+.38f+std::sin(a)*r*.48f);} glEnd(); }
- glDisable(GL_BLEND); glEnable(GL_LIGHTING);
- SwapBuffers(g_dc);
+#ifndef GL_FRAMEBUFFER
+#define GL_FRAMEBUFFER 0x8D40
+#define GL_DEPTH_ATTACHMENT 0x8D00
+#define GL_FRAMEBUFFER_COMPLETE 0x8CD5
+#define GL_DEPTH_COMPONENT24 0x81A6
+#define GL_CLAMP_TO_EDGE 0x812F
+#define GL_TEXTURE0 0x84C0
+#define GL_VERTEX_SHADER 0x8B31
+#define GL_FRAGMENT_SHADER 0x8B30
+#define GL_COMPILE_STATUS 0x8B81
+#define GL_LINK_STATUS 0x8B82
+#define GL_INFO_LOG_LENGTH 0x8B84
+#endif
+typedef char GLchar;
+typedef GLuint (APIENTRY *PFNGLCREATESHADERPROC)(GLenum);
+typedef void (APIENTRY *PFNGLSHADERSOURCEPROC)(GLuint,GLsizei,const GLchar**,const GLint*);
+typedef void (APIENTRY *PFNGLCOMPILESHADERPROC)(GLuint);
+typedef void (APIENTRY *PFNGLGETSHADERIVPROC)(GLuint,GLenum,GLint*);
+typedef void (APIENTRY *PFNGLGETSHADERINFOLOGPROC)(GLuint,GLsizei,GLsizei*,GLchar*);
+typedef GLuint (APIENTRY *PFNGLCREATEPROGRAMPROC)(void);
+typedef void (APIENTRY *PFNGLATTACHSHADERPROC)(GLuint,GLuint);
+typedef void (APIENTRY *PFNGLLINKPROGRAMPROC)(GLuint);
+typedef void (APIENTRY *PFNGLGETPROGRAMIVPROC)(GLuint,GLenum,GLint*);
+typedef void (APIENTRY *PFNGLGETPROGRAMINFOLOGPROC)(GLuint,GLsizei,GLsizei*,GLchar*);
+typedef void (APIENTRY *PFNGLUSEPROGRAMPROC)(GLuint);
+typedef GLint (APIENTRY *PFNGLGETUNIFORMLOCATIONPROC)(GLuint,const GLchar*);
+typedef void (APIENTRY *PFNGLUNIFORM1IPROC)(GLint,GLint);
+typedef void (APIENTRY *PFNGLUNIFORMMATRIX4FVPROC)(GLint,GLsizei,GLboolean,const GLfloat*);
+typedef void (APIENTRY *PFNGLACTIVETEXTUREPROC)(GLenum);
+typedef void (APIENTRY *PFNGLGENFRAMEBUFFERSPROC)(GLsizei,GLuint*);
+typedef void (APIENTRY *PFNGLBINDFRAMEBUFFERPROC)(GLenum,GLuint);
+typedef void (APIENTRY *PFNGLFRAMEBUFFERTEXTURE2DPROC)(GLenum,GLenum,GLenum,GLuint,GLint);
+typedef GLenum (APIENTRY *PFNGLCHECKFRAMEBUFFERSTATUSPROC)(GLenum);
+typedef void (APIENTRY *PFNGLDELETEFRAMEBUFFERSPROC)(GLsizei,const GLuint*);
+static PFNGLCREATESHADERPROC pCreateShader;
+static PFNGLSHADERSOURCEPROC pShaderSource;
+static PFNGLCOMPILESHADERPROC pCompileShader;
+static PFNGLGETSHADERIVPROC pGetShaderiv;
+static PFNGLGETSHADERINFOLOGPROC pGetShaderInfoLog;
+static PFNGLCREATEPROGRAMPROC pCreateProgram;
+static PFNGLATTACHSHADERPROC pAttachShader;
+static PFNGLLINKPROGRAMPROC pLinkProgram;
+static PFNGLGETPROGRAMIVPROC pGetProgramiv;
+static PFNGLGETPROGRAMINFOLOGPROC pGetProgramInfoLog;
+static PFNGLUSEPROGRAMPROC pUseProgram;
+static PFNGLGETUNIFORMLOCATIONPROC pGetUniformLocation;
+static PFNGLUNIFORM1IPROC pUniform1i;
+static PFNGLUNIFORMMATRIX4FVPROC pUniformMatrix4fv;
+static PFNGLACTIVETEXTUREPROC pActiveTexture;
+static PFNGLGENFRAMEBUFFERSPROC pGenFramebuffers;
+static PFNGLBINDFRAMEBUFFERPROC pBindFramebuffer;
+static PFNGLFRAMEBUFFERTEXTURE2DPROC pFramebufferTexture2D;
+static PFNGLCHECKFRAMEBUFFERSTATUSPROC pCheckFramebufferStatus;
+static PFNGLDELETEFRAMEBUFFERSPROC pDeleteFramebuffers;
+static GLuint shadowFbo=0,shadowTex=0,lightingProgram=0,depthProgram=0;
+static GLint lightMatrixLoc=-1,shadowSamplerLoc=-1,albedoSamplerLoc=-1;
+static bool shadowsReady=false;
+static GLfloat lightViewMatrix[16]{};
+static constexpr int SHADOW_SIZE=1024;
+static bool loadGLProc(void** out,const char* name){
+ *out=(void*)wglGetProcAddress(name);
+ if(!*out || *out==(void*)1 || *out==(void*)2 || *out==(void*)3 || *out==(void*)-1)
+  *out=(void*)GetProcAddress(GetModuleHandleA("opengl32.dll"),name);
+ return *out!=nullptr;
+}
+static GLuint compileShader(GLenum type,const char* src){
+ GLuint sh=pCreateShader(type); pShaderSource(sh,1,&src,nullptr); pCompileShader(sh);
+ GLint ok=0;pGetShaderiv(sh,GL_COMPILE_STATUS,&ok);
+ if(!ok){char log[2048]{};GLsizei n=0;pGetShaderInfoLog(sh,2047,&n,log);OutputDebugStringA(log);return 0;}
+ return sh;
+}
+static GLuint makeProgram(const char* vs,const char* fs){
+ GLuint a=compileShader(GL_VERTEX_SHADER,vs),b=compileShader(GL_FRAGMENT_SHADER,fs);
+ if(!a||!b)return 0;
+ GLuint p=pCreateProgram();pAttachShader(p,a);pAttachShader(p,b);pLinkProgram(p);
+ GLint ok=0;pGetProgramiv(p,GL_LINK_STATUS,&ok);
+ if(!ok){char log[2048]{};GLsizei n=0;pGetProgramInfoLog(p,2047,&n,log);OutputDebugStringA(log);return 0;}
+ return p;
+}
+static void multiplyMatrix(const GLfloat* a,const GLfloat* b,GLfloat* r){
+ for(int c=0;c<4;++c)for(int row=0;row<4;++row){
+  r[c*4+row]=0;
+  for(int k=0;k<4;++k)r[c*4+row]+=a[k*4+row]*b[c*4+k];
+ }
+}
+static void buildLightMatrix(GLfloat* out){
+ GLfloat proj[16],view[16],eyeX=px-8.0f,eyeY=15.0f,eyeZ=pz+10.0f;
+ glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(-15,15,-15,15,1,55);glGetFloatv(GL_PROJECTION_MATRIX,proj);glPopMatrix();
+ float fx=8.0f,fy=-15.0f,fz=-10.0f;
+ float fl=std::sqrt(fx*fx+fy*fy+fz*fz);fx/=fl;fy/=fl;fz/=fl;
+ float sx=fz,sy=0,sz=-fx;float sl=std::sqrt(sx*sx+sz*sz);sx/=sl;sz/=sl;
+ float ux=sy*fz-sz*fy,uy=sz*fx-sx*fz,uz=sx*fy-sy*fx;
+ view[0]=sx;view[4]=sy;view[8]=sz;view[12]=-(sx*eyeX+sy*eyeY+sz*eyeZ);
+ view[1]=ux;view[5]=uy;view[9]=uz;view[13]=-(ux*eyeX+uy*eyeY+uz*eyeZ);
+ view[2]=-fx;view[6]=-fy;view[10]=-fz;view[14]=(fx*eyeX+fy*eyeY+fz*eyeZ);
+ view[3]=0;view[7]=0;view[11]=0;view[15]=1;
+ for(int i=0;i<16;++i)lightViewMatrix[i]=view[i];
+ multiplyMatrix(proj,view,out);
+}
+static void initShadowSystem(){
+#define LOADPROC(v,n) if(!loadGLProc((void**)&v,n))return
+ LOADPROC(pCreateShader,"glCreateShader");LOADPROC(pShaderSource,"glShaderSource");
+ LOADPROC(pCompileShader,"glCompileShader");LOADPROC(pGetShaderiv,"glGetShaderiv");
+ LOADPROC(pGetShaderInfoLog,"glGetShaderInfoLog");LOADPROC(pCreateProgram,"glCreateProgram");
+ LOADPROC(pAttachShader,"glAttachShader");LOADPROC(pLinkProgram,"glLinkProgram");
+ LOADPROC(pGetProgramiv,"glGetProgramiv");LOADPROC(pGetProgramInfoLog,"glGetProgramInfoLog");
+ LOADPROC(pUseProgram,"glUseProgram");LOADPROC(pGetUniformLocation,"glGetUniformLocation");
+ LOADPROC(pUniform1i,"glUniform1i");LOADPROC(pUniformMatrix4fv,"glUniformMatrix4fv");
+ LOADPROC(pActiveTexture,"glActiveTexture");LOADPROC(pGenFramebuffers,"glGenFramebuffers");
+ LOADPROC(pBindFramebuffer,"glBindFramebuffer");LOADPROC(pFramebufferTexture2D,"glFramebufferTexture2D");
+ LOADPROC(pCheckFramebufferStatus,"glCheckFramebufferStatus");LOADPROC(pDeleteFramebuffers,"glDeleteFramebuffers");
+#undef LOADPROC
+ const char* dvs="#version 120\nuniform mat4 uLight; void main(){ gl_Position=uLight*gl_Vertex; }";
+ const char* dfs="#version 120\nvoid main(){ }";
+ const char* lvs="#version 120\nuniform mat4 uLight; varying vec4 vShadow; varying vec3 vNormal; varying vec2 vUV; varying vec4 vColor; void main(){ gl_Position=ftransform(); vShadow=uLight*gl_Vertex; vNormal=normalize(gl_NormalMatrix*gl_Normal); vUV=gl_MultiTexCoord0.xy; vColor=gl_Color; }";
+ const char* lfs="#version 120\nuniform sampler2D uShadow; uniform sampler2D uAlbedo; varying vec4 vShadow; varying vec3 vNormal; varying vec2 vUV; varying vec4 vColor; void main(){ vec3 n=normalize(vNormal); vec3 l=normalize(vec3(-0.42,0.82,0.38)); float diff=max(dot(n,l),0.0); vec3 q=vShadow.xyz/vShadow.w*0.5+0.5; float shade=1.0; if(q.x>0.0&&q.x<1.0&&q.y>0.0&&q.y<1.0&&q.z>0.0&&q.z<1.0){ float bias=max(0.0015*(1.0-dot(n,l)),0.00045); float sum=0.0; vec2 texel=1.0/vec2(1024.0); for(int x=-1;x<=1;++x)for(int y=-1;y<=1;++y){ float d=texture2D(uShadow,q.xy+vec2(float(x),float(y))*texel).r; sum+=(q.z-bias<=d)?1.0:0.0; } shade=0.22+0.78*(sum/9.0); } vec4 tex=texture2D(uAlbedo,vUV); vec3 base=vColor.rgb*tex.rgb; float light=0.32+0.68*diff; gl_FragColor=vec4(base*light*shade, vColor.a); }";
+ depthProgram=makeProgram(dvs,dfs);lightingProgram=makeProgram(lvs,lfs);
+ if(!depthProgram||!lightingProgram)return;
+ lightMatrixLoc=pGetUniformLocation(depthProgram,"uLight");
+ GLint lm=pGetUniformLocation(lightingProgram,"uLight");
+ shadowSamplerLoc=pGetUniformLocation(lightingProgram,"uShadow");
+ albedoSamplerLoc=pGetUniformLocation(lightingProgram,"uAlbedo");
+ pGenFramebuffers(1,&shadowFbo);
+ glGenTextures(1,&shadowTex);glBindTexture(GL_TEXTURE_2D,shadowTex);
+ glTexImage2D(GL_TEXTURE_2D,0,GL_DEPTH_COMPONENT24,SHADOW_SIZE,SHADOW_SIZE,0,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,nullptr);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_COMPARE_MODE,GL_NONE);
+ pBindFramebuffer(GL_FRAMEBUFFER,shadowFbo);glDrawBuffer(GL_NONE);glReadBuffer(GL_NONE);pFramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,shadowTex,0);
+ GLenum status=pCheckFramebufferStatus(GL_FRAMEBUFFER);pBindFramebuffer(GL_FRAMEBUFFER,0);
+ shadowsReady=status==GL_FRAMEBUFFER_COMPLETE;
+ if(shadowsReady){pUseProgram(lightingProgram);pUniform1i(shadowSamplerLoc,1);pUniform1i(albedoSamplerLoc,0);pUseProgram(0);}
+ (void)lm;
 }
 
+static void render(){
+ GLfloat lightVP[16]{};
+ if(shadowsReady){
+  buildLightMatrix(lightVP);
+  pBindFramebuffer(GL_FRAMEBUFFER,shadowFbo);
+  glViewport(0,0,SHADOW_SIZE,SHADOW_SIZE);glDrawBuffer(GL_NONE);glClear(GL_DEPTH_BUFFER_BIT);
+  glEnable(GL_DEPTH_TEST);glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
+  glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(-15,15,-15,15,1,55);
+  glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadMatrixf(lightViewMatrix);
+  pUseProgram(depthProgram);pUniformMatrix4fv(lightMatrixLoc,1,GL_FALSE,lightVP);
+  drawCharacter();pUseProgram(0);
+  glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);
+  glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+  pBindFramebuffer(GL_FRAMEBUFFER,0);
+ }
+ glViewport(0,0,width,height);
+ glClearColor(.35f,.48f,.62f,1.0f);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+ glMatrixMode(GL_PROJECTION);glLoadIdentity();
+ float aspect=float(width)/float(height),viewH=16.0f;
+ glOrtho(-viewH*aspect*.5f,viewH*aspect*.5f,-viewH*.5f,viewH*.5f,-80,80);
+ glMatrixMode(GL_MODELVIEW);glLoadIdentity();
+ glRotatef(43.0f,1,0,0);glTranslatef(-camX,-11.2f,-camZ-12.0f);
+ if(shadowsReady){
+  pUseProgram(lightingProgram);pUniformMatrix4fv(pGetUniformLocation(lightingProgram,"uLight"),1,GL_FALSE,lightVP);
+  pActiveTexture(GL_TEXTURE1);glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,shadowTex);
+  pActiveTexture(GL_TEXTURE0);
+ }else{
+  glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);
+ }
+ glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,floorTex);glColor3f(1,1,1);
+ glBegin(GL_QUADS);glNormal3f(0,1,0);
+ glTexCoord2f(0,0);glVertex3f(-100,0,-100);glTexCoord2f(32,0);glVertex3f(100,0,-100);
+ glTexCoord2f(32,32);glVertex3f(100,0,100);glTexCoord2f(0,32);glVertex3f(-100,0,100);glEnd();
+ glBindTexture(GL_TEXTURE_2D,clothTex);drawCharacter();
+ glDisable(GL_TEXTURE_2D);
+ if(shadowsReady){pUseProgram(0);pActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,0);pActiveTexture(GL_TEXTURE0);}
+ SwapBuffers(g_dc);
+}
 static void update(float dt){
  float mx=0,mz=0;
  if(keys['W']||keys[VK_UP])mz-=1;
@@ -273,6 +414,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
  glEnable(GL_COLOR_MATERIAL);
  glEnable(GL_NORMALIZE);
  glDisable(GL_DITHER);
+ initShadowSystem();
  makeTexture(floorTex,64,true); makeTexture(clothTex,32,false);
 
  QueryPerformanceFrequency(&freq);
