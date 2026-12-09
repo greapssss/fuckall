@@ -17,6 +17,8 @@ static HWND g_hwnd=nullptr; static HDC g_dc=nullptr; static HGLRC g_gl=nullptr;
 static bool running=true, keys[256]{};
 static int width=1280,height=720;
 static float px=0,pz=2,camX=0,camZ=2,camVX=0,camVZ=0,camYaw=0,camYawT=0,facing=0,gTime=0;
+static float worldHour=17.0f,daylight=0.0f;static int dayNumber=1;
+static bool wardrobeOpen=false,sleepActive=false,sleepSwitched=false;static float sleepTime=0.0f;
 static float cameraViewH=16.0f;               // mouse wheel zoom
 static float moveVX=0,moveVZ=0;
 static bool interiorActive=false;
@@ -484,9 +486,15 @@ static void drawInteriorRoom(){
    else if(tvChannel==2){for(int k=0;k<5;++k)cube(1.95f+k*.30f,2.10f,-4.39f,.16f,1.0f,.012f,.25f+.12f*k,.28f+.07f*k,.34f+.08f*k);}
    else{cube(2.55f,2.1f,-4.39f,1.7f,.12f,.012f,.76f,.72f,.58f);cube(2.55f,2.1f,-4.38f,.12f,1.0f,.012f,.76f,.72f,.58f);}
   }
-  // Wardrobe and a standing lamp.
+  // Wardrobe with two doors and small handles.
   cube(5.12f,1.25f,.45f,1.25f,2.5f,1.05f,.40f,.30f,.22f);
-  cube(5.12f,1.25f,-.10f,.045f,2.25f,.04f,.78f,.65f,.43f);
+  cube(4.82f,1.25f,-.095f,.58f,2.25f,.045f,.48f,.36f,.27f);
+  cube(5.42f,1.25f,-.095f,.58f,2.25f,.045f,.45f,.33f,.25f);
+  cube(5.12f,1.25f,-.13f,.035f,2.28f,.055f,.28f,.22f,.17f);
+  cube(5.30f,1.25f,-.16f,.035f,.16f,.035f,.82f,.68f,.48f);
+  cube(4.94f,1.25f,-.16f,.035f,.16f,.035f,.82f,.68f,.48f);
+  // Standing lamp.
+  cube(-2.25f,2.42f,-.55f,.08f,.10f,.08f,.90f,.66f,.36f);
   cube(-2.25f,2.42f,-.55f,.08f,.10f,.08f,.90f,.66f,.36f);
   facetedBall(-2.25f,2.25f,-.55f,.24f,.22f,.24f,1.0f,.73f,.42f);
  }
@@ -706,9 +714,23 @@ static void buildWorld(){
 enum CharacterSpecies{SPECIES_CAT=0,SPECIES_BEAR=1,SPECIES_BUNNY=2};
 static int playerSpecies=SPECIES_CAT;
 // One shared outfit palette and silhouette for every species.
-static constexpr float JACKET_R=.30f,JACKET_G=.39f,JACKET_B=.48f;
-static constexpr float PANTS_R=.22f,PANTS_G=.25f,PANTS_B=.29f;
-static constexpr float SHOE_R=.16f,SHOE_G=.14f,SHOE_B=.13f;
+static float JACKET_R=.30f,JACKET_G=.39f,JACKET_B=.48f;
+static float PANTS_R=.22f,PANTS_G=.25f,PANTS_B=.29f;
+static float SHOE_R=.16f,SHOE_G=.14f,SHOE_B=.13f;
+static int outfitStyle=0;
+static const char* outfitNames[4]={"BLUE WINTER","OLIVE WORKER","BURGUNDY","LIGHT PARKA"};
+static void setOutfit(int style){
+ outfitStyle=std::clamp(style,0,3);
+ static const float palette[4][9]={
+  {.30f,.39f,.48f,.22f,.25f,.29f,.16f,.14f,.13f},
+  {.31f,.37f,.25f,.27f,.25f,.19f,.17f,.15f,.12f},
+  {.43f,.20f,.24f,.20f,.21f,.27f,.13f,.12f,.13f},
+  {.66f,.62f,.49f,.25f,.29f,.34f,.19f,.17f,.14f}
+ };
+ JACKET_R=palette[outfitStyle][0];JACKET_G=palette[outfitStyle][1];JACKET_B=palette[outfitStyle][2];
+ PANTS_R=palette[outfitStyle][3];PANTS_G=palette[outfitStyle][4];PANTS_B=palette[outfitStyle][5];
+ SHOE_R=palette[outfitStyle][6];SHOE_G=palette[outfitStyle][7];SHOE_B=palette[outfitStyle][8];
+}
 static void rigLimb(float x,float y,float z,float upper,float lower,float swing,float r,float g,float b,bool arm){
  glPushMatrix();glTranslatef(x,y,z);glRotatef(swing*57.29578f,1,0,0);
  float cr=arm?JACKET_R:PANTS_R,cg=arm?JACKET_G:PANTS_G,cb=arm?JACKET_B:PANTS_B;
@@ -758,11 +780,8 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  facetedBall(0,.94f,.025f,.385f*ts,.55f*ts,.29f*ts,furR,furG,furB);
  facetedBall(0,1.30f,-.015f,.245f,.245f,.235f,furR*1.04f,furG*1.04f,furB*1.04f);
  if(!bear&&!bunny)facetedBall(0,.96f,-.17f,.20f,.30f,.15f,.96f,.88f,.76f);                // cream belly
- // delivery kit: scarf + backpack with a parcel
- facetedBall(0,1.42f,-.01f,.275f,.085f,.255f,.82f,.20f,.23f);
- facetedBall(.15f+std::sin(phase*2)*.02f*(w+run),1.26f,.19f,.075f,.20f,.05f,.74f,.17f,.20f);
- cube(0,1.02f,.33f,.42f,.46f,.22f,.28f,.45f,.62f);cube(0,1.02f,.445f,.30f,.30f,.04f,.22f,.36f,.50f);
- cube(0,1.34f,.33f,.32f,.22f,.22f,.82f,.66f,.42f);cube(0,1.34f,.33f,.05f,.23f,.23f,.95f,.30f,.30f);
+ // Wardrobe-selected winter outfit replaces the old delivery uniform.
+ drawOutfitTorso(phase,w+run);
  glPushMatrix();glTranslatef(0,1.64f,-.045f);glRotatef(bodyPitch*.24f+idleNod,1,0,0);glRotatef(idleLook,0,1,0);
  facetedBall(0,0,0,bear?.43f:(bunny?.36f:.405f),bear?.37f:(bunny?.34f:.365f),bear?.35f:(bunny?.30f:.325f),headR,headG,headB);
  if(bear){
@@ -877,7 +896,7 @@ void main(){
 })";
 static const char* LIT_FS=R"(#version 120
 uniform sampler2D uShadow; uniform int uMode;
-uniform vec3 uLightDir,uUp,uFogCol; uniform float uFogDen,uTime,uShadowTexel;
+uniform vec3 uLightDir,uUp,uFogCol; uniform float uFogDen,uTime,uShadowTexel,uDaylight;
 uniform vec3 uLampPos[8]; uniform vec3 uLampCol[8];
 varying vec4 vShadow; varying vec3 vNormal; varying vec3 vPos; varying vec3 vWorld; varying vec4 vColor;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -902,8 +921,9 @@ void main(){
    float edge=min(min(q.x,1.0-q.x),min(q.y,1.0-q.y)); lit=mix(1.0,lit,smoothstep(0.0,0.05,edge));
   }
   float wrap=clamp((ndl+0.18)/1.18,0.0,1.0);
-  vec3 sunCol=vec3(0.95,0.74,0.58)*0.62;
-  vec3 amb=mix(vec3(0.16,0.16,0.26),vec3(0.20,0.27,0.46),dot(n,uUp)*0.5+0.5)*0.85;
+  vec3 sunCol=vec3(0.95,0.74,0.58)*0.62*uDaylight;
+  vec3 dayAmb=mix(vec3(0.16,0.16,0.26),vec3(0.20,0.27,0.46),dot(n,uUp)*0.5+0.5)*0.85;
+  vec3 amb=mix(vec3(0.045,0.055,0.095),dayAmb,uDaylight);
   vec3 light=amb+sunCol*wrap*lit;
   for(int i=0;i<8;++i){
    vec3 d=uLampPos[i]-vPos; float r=length(d);
@@ -932,7 +952,7 @@ static const char* DEPTH_VS="#version 120\nuniform mat4 uLight; void main(){ gl_
 static const char* DEPTH_FS="#version 120\nvoid main(){ }";
 static const char* SKY_VS="#version 120\nvarying vec2 vN; void main(){ gl_Position=gl_Vertex; vN=gl_Vertex.xy; }";
 static const char* SKY_FS=R"(#version 120
-uniform vec3 uR,uU,uF,uSun,uFogCol; uniform vec2 uTan; uniform float uTime;
+uniform vec3 uR,uU,uF,uSun,uFogCol; uniform vec2 uTan; uniform float uTime,uDaylight;
 varying vec2 vN;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 void main(){
@@ -942,8 +962,10 @@ void main(){
  float s=max(dot(r,uSun),0.0);
  sky+=vec3(0.9,0.45,0.28)*(pow(s,5.0)*0.12+pow(s,48.0)*0.10)*(1.0-smoothstep(0.0,0.6,e)*0.4);
  vec2 g=vec2(atan(r.z,r.x)*70.0,e*140.0); vec2 c=floor(g);
- float st=step(0.994,hash(c))*smoothstep(0.30,0.65,e)*(0.6+0.4*sin(uTime*3.0+hash(c+3.0)*50.0));
+ float st=step(0.994,hash(c))*smoothstep(0.30,0.65,e)*(0.6+0.4*sin(uTime*3.0+hash(c+3.0)*50.0))*(1.0-uDaylight);
  sky+=vec3(st);
+ vec3 daySky=mix(vec3(0.58,0.66,0.76),vec3(0.22,0.32,0.47),smoothstep(0.0,0.85,e));
+ sky=mix(sky,daySky,uDaylight);
  gl_FragColor=vec4(sky,0.0);
 })";
 static const char* POST_VS="#version 120\nvarying vec2 vUV; void main(){ gl_Position=gl_Vertex; vUV=gl_Vertex.xy*0.5+0.5; }";
@@ -981,7 +1003,7 @@ static int rtW=0,rtH=0,pixMode=1;static const int pixModes[]={270,360,540,0};
 static bool fancy=false;
 static constexpr int SHADOW_SIZE=1024;static const float SHADOW_HALF=18.0f;
 static float sunX=-.62f,sunY=.46f,sunZ=.30f;
-static const float FOG_COL[3]={.17f,.19f,.27f};
+static float FOG_COL[3]={.17f,.19f,.27f};
 
 static void matMul(const GLfloat*a,const GLfloat*b,GLfloat*r){
  for(int c=0;c<4;++c)for(int row=0;row<4;++row){r[c*4+row]=0;for(int k=0;k<4;++k)r[c*4+row]+=a[k*4+row]*b[c*4+k];}
@@ -1054,8 +1076,32 @@ static void renderInterior(){
   pUseProgram(0);glEnable(GL_DEPTH_TEST);
  }
  drawTVSubtitle();
+ if(wardrobeOpen){
+  glPushAttrib(GL_ALL_ATTRIB_BITS);if(pUseProgram)pUseProgram(0);
+  glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+  glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,width,0,height,-1,1);
+  glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
+  glColor4f(.025f,.03f,.035f,.92f);glBegin(GL_QUADS);glVertex2f(width*.28f,height*.25f);glVertex2f(width*.72f,height*.25f);glVertex2f(width*.72f,height*.75f);glVertex2f(width*.28f,height*.75f);glEnd();
+  if(subtitleFont){glListBase(subtitleFont);glColor3f(.92f,.89f,.80f);
+   const char* title="WARDROBE - CHOOSE YOUR CLOTHES";glRasterPos2f(width*.32f,height*.68f);glCallLists((GLsizei)std::strlen(title),GL_UNSIGNED_BYTE,title);
+   for(int i=0;i<4;++i){char line[96];std::sprintf(line,"%d  %s%s",i+1,outfitNames[i],i==outfitStyle?"   < SELECTED >":"");glRasterPos2f(width*.34f,height*(.59f-i*.075f));glCallLists((GLsizei)std::strlen(line),GL_UNSIGNED_BYTE,line);}
+   const char* hint="PRESS 1-4 TO CHANGE | E TO CLOSE";glRasterPos2f(width*.32f,height*.31f);glCallLists((GLsizei)std::strlen(hint),GL_UNSIGNED_BYTE,hint);
+  }
+  glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
+ }
 }
 static void drawWorld(){glCallList(listWorld);drawCharacters();}
+static void drawClockOverlay(){
+ if(!subtitleFont)return;
+ int hh=int(worldHour),mm=int((worldHour-hh)*60.0f);char clock[64];std::sprintf(clock,"DAY %02d   %02d:%02d",dayNumber,hh,mm);
+ glPushAttrib(GL_ALL_ATTRIB_BITS);if(pUseProgram)pUseProgram(0);
+ glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+ glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,width,0,height,-1,1);
+ glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
+ glColor4f(.015f,.02f,.025f,.62f);glBegin(GL_QUADS);glVertex2f(width-190,height-42);glVertex2f(width-18,height-42);glVertex2f(width-18,height-12);glVertex2f(width-190,height-12);glEnd();
+ glColor3f(.88f,.88f,.82f);glListBase(subtitleFont);glRasterPos2f(width-178,height-32);glCallLists((GLsizei)std::strlen(clock),GL_UNSIGNED_BYTE,clock);
+ glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
+}
 
 static void render(){
  if(interiorActive){renderInterior();return;}
@@ -1066,6 +1112,8 @@ static void render(){
   glMatrixMode(GL_PROJECTION);glLoadIdentity();glFrustum(-top*aspect,top*aspect,-top,top,.5,220);
   glMatrixMode(GL_MODELVIEW);glLoadIdentity();glTranslatef(0,0,-dist);glRotatef(CAM_PITCH,1,0,0);glRotatef(camYaw*57.29578f,0,1,0);glTranslatef(-camX,-(terrainHeight(camX,camZ)+.9f+camRunBob),-camZ);
   GLfloat lp[]={sunX,sunY,sunZ,0};glLightfv(GL_LIGHT0,GL_POSITION,lp);
+  GLfloat amb[]={.045f+.38f*daylight,.055f+.43f*daylight,.095f+.50f*daylight,1};
+  GLfloat dif[]={.20f+.80f*daylight,.22f+.58f*daylight,.30f+.42f*daylight,1};glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);
   glEnable(GL_FOG);glFogi(GL_FOG_MODE,GL_EXP2);glFogf(GL_FOG_DENSITY,.02f);glFogfv(GL_FOG_COLOR,FOG_COL);
   glEnable(GL_LIGHTING);glCallList(listTerrain);drawSnowTrail();drawWorld();glDisable(GL_LIGHTING);glDisable(GL_FOG);return;
  }
@@ -1110,6 +1158,7 @@ static void render(){
  pUniform3f(pGetUniformLocation(progSky,"uR"),rg[0],rg[1],rg[2]);pUniform3f(pGetUniformLocation(progSky,"uU"),up[0],up[1],up[2]);
  pUniform3f(pGetUniformLocation(progSky,"uF"),fw[0],fw[1],fw[2]);pUniform3f(pGetUniformLocation(progSky,"uSun"),sx,sy,sz);
  pUniform3f(pGetUniformLocation(progSky,"uFogCol"),FOG_COL[0],FOG_COL[1],FOG_COL[2]);
+ pUniform1f(pGetUniformLocation(progSky,"uDaylight"),daylight);
  pUniform2f(pGetUniformLocation(progSky,"uTan"),tanH*aspect,tanH);pUniform1f(pGetUniformLocation(progSky,"uTime"),gTime);
  glMatrixMode(GL_PROJECTION);glLoadIdentity();glMatrixMode(GL_MODELVIEW);glLoadIdentity();
  glBegin(GL_QUADS);glVertex2f(-1,-1);glVertex2f(1,-1);glVertex2f(1,1);glVertex2f(-1,1);glEnd();
@@ -1126,6 +1175,7 @@ static void render(){
  float ld[3],uv[3];rotV(mv,sx,sy,sz,ld);rotV(mv,0,1,0,uv);
  pUniform3f(pGetUniformLocation(progLit,"uLightDir"),ld[0],ld[1],ld[2]);pUniform3f(pGetUniformLocation(progLit,"uUp"),uv[0],uv[1],uv[2]);
  pUniform3f(pGetUniformLocation(progLit,"uFogCol"),FOG_COL[0],FOG_COL[1],FOG_COL[2]);
+ pUniform1f(pGetUniformLocation(progLit,"uDaylight"),daylight);
  pUniform1f(pGetUniformLocation(progLit,"uFogDen"),.034f);pUniform1f(pGetUniformLocation(progLit,"uTime"),gTime);
  pUniform1f(pGetUniformLocation(progLit,"uShadowTexel"),1.0f/SHADOW_SIZE);pUniform1i(pGetUniformLocation(progLit,"uShadow"),0);
  // nearest 8 lights, converted to view space
@@ -1155,9 +1205,10 @@ static void render(){
 }
 
 static void drawTransitionFade(){
- if(!transitionActive)return;
- float t=std::clamp(transitionTime/.36f,0.0f,1.0f);
- float alpha=t<.5f?t*2.0f:(1.0f-t)*2.0f;
+ if(!transitionActive&&!sleepActive)return;
+ float alpha=0.0f;
+ if(sleepActive){float t=std::clamp(sleepTime/.90f,0.0f,1.0f);alpha=t<.5f?t*2.0f:(1.0f-t)*2.0f;}
+ else{float t=std::clamp(transitionTime/.36f,0.0f,1.0f);alpha=t<.5f?t*2.0f:(1.0f-t)*2.0f;}
  if(alpha<=0.001f)return;
  glPushAttrib(GL_ALL_ATTRIB_BITS);
  glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_FOG);glDisable(GL_TEXTURE_2D);
@@ -1169,8 +1220,23 @@ static void drawTransitionFade(){
  glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);
  glPopAttrib();
 }
+static void updateDayLighting(){
+ float a=(worldHour-6.0f)*(2.0f*PI/24.0f);
+ sunY=std::sin(a);sunX=-.78f*std::cos(a);sunZ=.34f;
+ daylight=sstep(-.16f,.20f,sunY);
+ float night=1.0f-daylight;
+ FOG_COL[0]=.42f*daylight+.055f*night;FOG_COL[1]=.49f*daylight+.065f*night;FOG_COL[2]=.60f*daylight+.12f*night;
+}
 static void update(float dt){
  dt=std::clamp(dt,0.0f,.05f);gTime+=dt;
+ if(sleepActive){
+  sleepTime+=dt;
+  if(!sleepSwitched&&sleepTime>=.45f){worldHour=7.0f;dayNumber++;sleepSwitched=true;updateDayLighting();}
+  if(sleepTime>=.90f){sleepActive=false;sleepTime=0.0f;sleepSwitched=false;moveVX=moveVZ=0;}
+  return;
+ }
+ worldHour+=dt*(24.0f/900.0f);if(worldHour>=24.0f)worldHour-=24.0f;
+ updateDayLighting();
  if(transitionActive){
   transitionTime+=dt;
   if(!transitionSwitched&&transitionTime>=.18f){
@@ -1182,8 +1248,12 @@ static void update(float dt){
   return;
  }
  if(interiorActive){
-  if(interiorKind==2){for(int k='1';k<='4';++k)if(keys[k]){tvChannel=k-'1';keys[k]=false;}}
-  updateInteriorMovement(dt);return;
+  if(interiorKind==2){
+   if(wardrobeOpen){for(int k='1';k<='4';++k)if(keys[k]){setOutfit(k-'1');keys[k]=false;}}
+   else for(int k='1';k<='4';++k)if(keys[k]){tvChannel=k-'1';keys[k]=false;}
+  }
+  if(!wardrobeOpen)updateInteriorMovement(dt);else{moveVX=moveVZ=0;walkWeight=runWeight=0;}
+  return;
  }
  float mx=0,mz=0;
  if(keys['W']||keys[VK_UP])mz-=1;if(keys['S']||keys[VK_DOWN])mz+=1;
@@ -1264,10 +1334,15 @@ static LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l){
  case WM_MOUSEWHEEL:cameraViewH*=(GET_WHEEL_DELTA_WPARAM(w)>0)?0.88f:1.13636f;cameraViewH=std::clamp(cameraViewH,7.0f,30.0f);return 0;
  case WM_SIZE:width=std::max(1,int(LOWORD(l)));height=std::max(1,int(HIWORD(l)));return 0;
  case WM_KEYDOWN:
-  if(w=='E'&&!keys['E']&&!transitionActive){
-   bool canExit=interiorActive&&std::fabs(px)<1.65f&&pz>3.0f;
-   bool canEnter=!interiorActive&&nearInteriorDoor();
-   if(canExit||canEnter){transitionActive=true;transitionToInterior=canEnter;transitionSwitched=false;transitionTime=0;}
+  if(w=='E'&&!keys['E']&&!transitionActive&&!sleepActive){
+   if(interiorActive&&interiorKind==2&&wardrobeOpen)wardrobeOpen=false;
+   else if(interiorActive&&interiorKind==2&&std::fabs(px-5.12f)<1.65f&&std::fabs(pz-.45f)<1.65f)wardrobeOpen=true;
+   else if(interiorActive&&interiorKind==2&&std::fabs(px-3.35f)<1.65f&&std::fabs(pz+2.25f)<1.75f){sleepActive=true;sleepTime=0.0f;sleepSwitched=false;wardrobeOpen=false;}
+   else{
+    bool canExit=interiorActive&&!wardrobeOpen&&std::fabs(px)<1.65f&&pz>3.0f;
+    bool canEnter=!interiorActive&&nearInteriorDoor();
+    if(canExit||canEnter){transitionActive=true;transitionToInterior=canEnter;transitionSwitched=false;transitionTime=0;}
+   }
   }
   if(w<256)keys[w]=true;
   if(!interiorActive){if(w=='1')playerSpecies=SPECIES_CAT;if(w=='2')playerSpecies=SPECIES_BEAR;if(w=='3')playerSpecies=SPECIES_BUNNY;}
@@ -1293,6 +1368,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
  initRenderer();
  {HFONT font=CreateFontA(18,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,ANSI_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,FF_DONTCARE,"Arial");
   HGDIOBJ old=SelectObject(g_dc,font);subtitleFont=glGenLists(256);if(subtitleFont)wglUseFontBitmapsA(g_dc,0,256,subtitleFont);SelectObject(g_dc,old);DeleteObject(font);}
+ updateDayLighting();
 
  { typedef BOOL(WINAPI*SWAP)(int);SWAP sw=(SWAP)(void*)wglGetProcAddress("wglSwapIntervalEXT");if(sw)sw(1); }   // vsync
  QueryPerformanceFrequency(&freq);QueryPerformanceCounter(&lastTick);
@@ -1302,7 +1378,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
   while(PeekMessage(&msg,nullptr,0,0,PM_REMOVE)){TranslateMessage(&msg);DispatchMessage(&msg);}
   LARGE_INTEGER now;QueryPerformanceCounter(&now);
   float dt=float(double(now.QuadPart-lastTick.QuadPart)/double(freq.QuadPart));lastTick=now;dt=std::clamp(dt,0.0f,.05f);
-  update(dt);render();drawTransitionFade();SwapBuffers(g_dc);
+  update(dt);render();drawClockOverlay();drawTransitionFade();SwapBuffers(g_dc);
  }
  wglMakeCurrent(nullptr,nullptr);wglDeleteContext(g_gl);ReleaseDC(g_hwnd,g_dc);
  return 0;
