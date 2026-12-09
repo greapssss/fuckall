@@ -150,8 +150,8 @@ static void makeTexture(GLuint &id,int size,bool snow){
   else{int v=n+(((x%4==0)||(y%4==0))?-9:0);p[i]=(unsigned char)std::clamp(48+v,0,255);p[i+1]=(unsigned char)std::clamp(43+v,0,255);p[i+2]=(unsigned char)std::clamp(55+v,0,255);}
  }
  glGenTextures(1,&id);glBindTexture(GL_TEXTURE_2D,id);
- glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
- glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);
  glTexImage2D(GL_TEXTURE_2D,0,GL_RGB,size,size,0,GL_RGB,GL_UNSIGNED_BYTE,p);
@@ -165,7 +165,7 @@ static void render(){
  glMatrixMode(GL_PROJECTION);
  glLoadIdentity();
  float aspect=float(width)/float(height);
- float viewH=10.5f;
+ float viewH=16.0f;
  glOrtho(-viewH*aspect*.5f,viewH*aspect*.5f,-viewH*.5f,viewH*.5f,-80,80);
 
  glMatrixMode(GL_MODELVIEW);
@@ -186,7 +186,7 @@ static void render(){
  drawCharacter(); glDisable(GL_TEXTURE_2D);
  // Layered translucent oval contact shadow.
  glDisable(GL_LIGHTING); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
- for(int q=0;q<7;++q){ float r=.55f+q*.10f; glColor4f(.07f,.09f,.13f,.10f); glBegin(GL_TRIANGLE_FAN); glVertex3f(px,.012f+q*.0005f,pz); for(int i=0;i<=32;++i){float a=2*PI*i/32;glVertex3f(px+std::cos(a)*r,.012f+q*.0005f,pz+std::sin(a)*r*.58f);} glEnd(); }
+ for(int q=0;q<5;++q){ float r=.42f+q*.13f; glColor4f(.035f,.045f,.065f,.13f); glBegin(GL_TRIANGLE_FAN); glVertex3f(px+.30f,.014f+q*.0005f,pz+.38f); for(int i=0;i<=40;++i){float a=2*PI*i/40;glVertex3f(px+.30f+std::cos(a)*r,.014f+q*.0005f,pz+.38f+std::sin(a)*r*.48f);} glEnd(); }
  glDisable(GL_BLEND); glEnable(GL_LIGHTING);
  SwapBuffers(g_dc);
 }
@@ -195,8 +195,8 @@ static void update(float dt){
  float mx=0,mz=0;
  if(keys['W']||keys[VK_UP])mz-=1;
  if(keys['S']||keys[VK_DOWN])mz+=1;
- if(keys['A']||keys[VK_LEFT])mx+=1;
- if(keys['D']||keys[VK_RIGHT])mx-=1;
+ if(keys['A']||keys[VK_LEFT])mx-=1;
+ if(keys['D']||keys[VK_RIGHT])mx+=1;
  float len=std::sqrt(mx*mx+mz*mz);
  float target=len>0?1.0f:0.0f;
  walkBlend+=(target-walkBlend)*std::min(1.0f,dt*12.0f);
@@ -205,7 +205,7 @@ static void update(float dt){
   float speed=(keys[VK_SHIFT]?5.0f:2.8f);
   px+=mx*speed*dt;
   pz+=mz*speed*dt;
-  facing=std::atan2(mx,-mz);
+  facing=std::atan2(-mx,-mz);
   walkTime+=dt*10.0f;
  }
  // Smooth camera follow.
@@ -270,8 +270,8 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
  glEnable(GL_NORMALIZE);
  glLightfv(GL_LIGHT0,GL_AMBIENT,ambient);
  glLightfv(GL_LIGHT0,GL_DIFFUSE,diffuse);
- glDisable(GL_COLOR_MATERIAL);
- glDisable(GL_NORMALIZE);
+ glEnable(GL_COLOR_MATERIAL);
+ glEnable(GL_NORMALIZE);
  glDisable(GL_DITHER);
  makeTexture(floorTex,64,true); makeTexture(clothTex,32,false);
 
