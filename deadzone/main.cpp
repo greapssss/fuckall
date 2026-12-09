@@ -1098,6 +1098,7 @@ static void update(float dt){
   transitionTime+=dt;
   if(!transitionSwitched&&transitionTime>=.18f){
    if(transitionToInterior)enterNearbyInterior();else leaveInterior();
+   transitionTime=.18f; // hold a fully black frame while the scene changes
    transitionSwitched=true;
   }
   if(transitionTime>=.36f){transitionActive=false;transitionTime=0;transitionSwitched=false;}
