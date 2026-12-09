@@ -13,6 +13,8 @@ static bool running=true;
 static bool keys[256]{};
 static int width=1280,height=720;
 static float px=0.0f,pz=0.0f;
+static float camX=0.0f,camZ=0.0f;
+static GLuint floorTex=0,clothTex=0;
 static float facing=0.0f;
 static float walkTime=0.0f;
 static float walkBlend=0.0f;
@@ -40,6 +42,7 @@ static void sphere(float x,float y,float z,float sx,float sy,float sz,
     float ny=std::sin(a);
     float nz=std::cos(a)*std::sin(t);
     glNormal3f(nx,ny,nz);
+    glTexCoord2f(float(i)/slices,float(j+k)/stacks);
     glVertex3f(nx,ny,nz);
    }
   }
@@ -137,6 +140,24 @@ static void drawCharacter(){
  glPopMatrix();
 }
 
+static void makeTexture(GLuint &id,int size,bool snow){
+ unsigned char *p=new unsigned char[size*size*3];
+ unsigned int seed=snow?0x1234567u:0x7654321u;
+ for(int y=0;y<size;++y)for(int x=0;x<size;++x){
+  seed=seed*1664525u+1013904223u; int n=int((seed>>24)&31)-15;
+  int i=(y*size+x)*3;
+  if(snow){int v=n+(((x/8+y/8)&1)?-4:3);p[i]=(unsigned char)std::clamp(218+v,0,255);p[i+1]=(unsigned char)std::clamp(226+v,0,255);p[i+2]=(unsigned char)std::clamp(232+v,0,255);}
+  else{int v=n+(((x%4==0)||(y%4==0))?-9:0);p[i]=(unsigned char)std::clamp(48+v,0,255);p[i+1]=(unsigned char)std::clamp(43+v,0,255);p[i+2]=(unsigned char)std::clamp(55+v,0,255);}
+ }
+ glGenTextures(1,&id);glBindTexture(GL_TEXTURE_2D,id);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);
+ glTexImage2D(GL_TEXTURE_2D,0,GL_RGB,size,size,0,GL_RGB,GL_UNSIGNED_BYTE,p);
+ delete[] p;
+}
+
 static void render(){
  glViewport(0,0,width,height);
  glClearColor(.35f,.48f,.62f,1.0f);
@@ -151,17 +172,22 @@ static void render(){
  glLoadIdentity();
  // Fixed Animal Crossing-like elevated camera, following the player.
  glRotatef(43.0f,1,0,0);
- glTranslatef(-px,-11.2f,-pz-12.0f);
+ glTranslatef(-camX,-11.2f,-camZ-12.0f);
 
  // One uninterrupted, flat ground plane.
- setColor(.48f,.66f,.43f);
+ glEnable(GL_TEXTURE_2D); glBindTexture(GL_TEXTURE_2D,floorTex); glColor3f(1,1,1);
  glBegin(GL_QUADS);
  glNormal3f(0,1,0);
- glVertex3f(-100,0,-100);glVertex3f(100,0,-100);
- glVertex3f(100,0,100);glVertex3f(-100,0,100);
- glEnd();
+ glTexCoord2f(0,0);glVertex3f(-100,0,-100);glTexCoord2f(32,0);glVertex3f(100,0,-100);
+ glTexCoord2f(32,32);glVertex3f(100,0,100);glTexCoord2f(0,32);glVertex3f(-100,0,100);
+ glEnd(); glDisable(GL_TEXTURE_2D);
 
- drawCharacter();
+ glEnable(GL_TEXTURE_2D); glBindTexture(GL_TEXTURE_2D,clothTex);
+ drawCharacter(); glDisable(GL_TEXTURE_2D);
+ // Layered translucent oval contact shadow.
+ glDisable(GL_LIGHTING); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+ for(int q=0;q<7;++q){ float r=.55f+q*.10f; glColor4f(.07f,.09f,.13f,.10f); glBegin(GL_TRIANGLE_FAN); glVertex3f(px,.012f+q*.0005f,pz); for(int i=0;i<=32;++i){float a=2*PI*i/32;glVertex3f(px+std::cos(a)*r,.012f+q*.0005f,pz+std::sin(a)*r*.58f);} glEnd(); }
+ glDisable(GL_BLEND); glEnable(GL_LIGHTING);
  SwapBuffers(g_dc);
 }
 
@@ -169,8 +195,8 @@ static void update(float dt){
  float mx=0,mz=0;
  if(keys['W']||keys[VK_UP])mz-=1;
  if(keys['S']||keys[VK_DOWN])mz+=1;
- if(keys['A']||keys[VK_LEFT])mx-=1;
- if(keys['D']||keys[VK_RIGHT])mx+=1;
+ if(keys['A']||keys[VK_LEFT])mx+=1;
+ if(keys['D']||keys[VK_RIGHT])mx-=1;
  float len=std::sqrt(mx*mx+mz*mz);
  float target=len>0?1.0f:0.0f;
  walkBlend+=(target-walkBlend)*std::min(1.0f,dt*12.0f);
@@ -182,6 +208,8 @@ static void update(float dt){
   facing=std::atan2(mx,-mz);
   walkTime+=dt*10.0f;
  }
+ // Smooth camera follow.
+ float follow=1.0f-std::exp(-dt*5.5f); camX+=(px-camX)*follow; camZ+=(pz-camZ)*follow;
  // Keep the prototype on a generous, open plateau.
  px=std::clamp(px,-45.0f,45.0f);
  pz=std::clamp(pz,-45.0f,45.0f);
@@ -231,17 +259,21 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
  glEnable(GL_DEPTH_TEST);
  glDisable(GL_CULL_FACE);
  glShadeModel(GL_SMOOTH);
- glDisable(GL_LIGHTING);
- glDisable(GL_LIGHT0);
+ glEnable(GL_LIGHTING);
+ glEnable(GL_LIGHT0);
+ glEnable(GL_COLOR_MATERIAL); glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
+ GLfloat globalAmbient[]={.42f,.42f,.46f,1.0f}; glLightModelfv(GL_LIGHT_MODEL_AMBIENT,globalAmbient);
  GLfloat lightPos[]={-0.4f,1.0f,0.5f,0.0f};
  GLfloat ambient[]={.55f,.55f,.58f,1.0f};
  GLfloat diffuse[]={.75f,.75f,.72f,1.0f};
  glLightfv(GL_LIGHT0,GL_POSITION,lightPos);
+ glEnable(GL_NORMALIZE);
  glLightfv(GL_LIGHT0,GL_AMBIENT,ambient);
  glLightfv(GL_LIGHT0,GL_DIFFUSE,diffuse);
  glDisable(GL_COLOR_MATERIAL);
  glDisable(GL_NORMALIZE);
  glDisable(GL_DITHER);
+ makeTexture(floorTex,64,true); makeTexture(clothTex,32,false);
 
  QueryPerformanceFrequency(&freq);
  QueryPerformanceCounter(&lastTick);
