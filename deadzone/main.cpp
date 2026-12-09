@@ -732,8 +732,8 @@ static void update(float dt){
  const float targetRun=wantsRun?1.0f:0.0f,targetWalk=(!wantsRun&&velocity>.15f)?1.0f:0.0f;
  const float gaitBlend=1.0f-std::exp(-dt*12.0f);
  walkWeight+=(targetWalk-walkWeight)*gaitBlend;runWeight+=(targetRun-runWeight)*gaitBlend;
- if(walkWeight>.001f)walkPhase+=dt*(9.6f+velocity*1.1f);
- if(runWeight>.001f)runPhase+=dt*(14.5f+velocity*1.4f);
+ if(walkWeight>.001f)walkPhase+=dt*(8.2f+velocity*.65f);
+ if(runWeight>.001f)runPhase+=dt*(12.0f+velocity*.90f);
  if(velocity>.05f){
   float tf=std::atan2(-moveVX,-moveVZ),ad=std::atan2(std::sin(tf-facing),std::cos(tf-facing));
   facing+=ad*(1.0f-std::exp(-dt*9.0f));
