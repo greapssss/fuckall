@@ -91,7 +91,7 @@ static void spike(float bx,float by,float bz,float dx,float dy,float dz,float le
 
 static void drawCharacter(){
  glPushMatrix();
- glTranslatef(px,0.0f,pz);
+ glTranslatef(px,-.285f,pz);
  glRotatef(facing*180.0f/PI,0,1,0);
 
  float swing=std::sin(walkTime)*.22f*walkBlend;
@@ -223,7 +223,6 @@ static bool shadowsReady=false;
 static GLfloat lightViewMatrix[16]{};
 static GLint lightDirLoc=-1;
 static float worldLightX=.42f,worldLightY=.82f,worldLightZ=.38f;
-static float dayClock=0.0f;
 static constexpr int SHADOW_SIZE=1024;
 static bool loadGLProc(void** out,const char* name){
  *out=(void*)wglGetProcAddress(name);
@@ -284,7 +283,7 @@ static void initShadowSystem(){
  const char* dvs="#version 120\nuniform mat4 uLight; void main(){ gl_Position=uLight*gl_ModelViewMatrix*gl_Vertex; }";
  const char* dfs="#version 120\nvoid main(){ }";
  const char* lvs="#version 120\nuniform mat4 uLight; varying vec4 vShadow; varying vec3 vNormal; varying vec2 vUV; varying vec4 vColor; void main(){ gl_Position=ftransform(); vShadow=uLight*gl_ModelViewMatrix*gl_Vertex; vNormal=normalize(gl_NormalMatrix*gl_Normal); vUV=gl_MultiTexCoord0.xy; vColor=gl_Color; }";
- const char* lfs="#version 120\nuniform sampler2D uShadow; uniform sampler2D uAlbedo; uniform vec3 uLightDir; varying vec4 vShadow; varying vec3 vNormal; varying vec2 vUV; varying vec4 vColor; void main(){ vec3 n=normalize(vNormal); vec3 l=normalize(uLightDir); float diff=max(dot(n,l),0.0); vec3 q=vShadow.xyz/vShadow.w*0.5+0.5; float shade=1.0; if(q.x>0.0&&q.x<1.0&&q.y>0.0&&q.y<1.0&&q.z>0.0&&q.z<1.0){ float bias=max(0.0015*(1.0-dot(n,l)),0.00045); float sum=0.0; vec2 texel=1.0/vec2(1024.0); for(int x=-1;x<=1;++x)for(int y=-1;y<=1;++y){ float d=texture2D(uShadow,q.xy+vec2(float(x),float(y))*texel).r; sum+=(q.z-bias<=d)?1.0:0.0; } shade=0.22+0.78*(sum/9.0); } vec4 tex=texture2D(uAlbedo,vUV); vec3 base=vColor.rgb*tex.rgb; float light=0.32+0.68*diff; gl_FragColor=vec4(base*light*shade, vColor.a); }";
+ const char* lfs="#version 120\nuniform sampler2D uShadow; uniform sampler2D uAlbedo; uniform vec3 uLightDir; varying vec4 vShadow; varying vec3 vNormal; varying vec2 vUV; varying vec4 vColor; void main(){ vec3 n=normalize(vNormal); vec3 l=normalize(uLightDir); float diff=max(dot(n,l),0.0); vec3 q=vShadow.xyz/vShadow.w*0.5+0.5; float shade=1.0; if(q.x>0.0&&q.x<1.0&&q.y>0.0&&q.y<1.0&&q.z>0.0&&q.z<1.0){ float bias=max(0.0025*(1.0-dot(n,l)),0.0012); float sum=0.0; vec2 texel=1.0/vec2(1024.0); for(int x=-1;x<=1;++x)for(int y=-1;y<=1;++y){ float d=texture2D(uShadow,q.xy+vec2(float(x),float(y))*texel).r; sum+=(q.z-bias<=d)?1.0:0.0; } shade=0.48+0.52*(sum/9.0); } vec4 tex=texture2D(uAlbedo,vUV); vec3 base=vColor.rgb; float light=0.58+0.42*diff; gl_FragColor=vec4(base*light*shade, vColor.a); }";
  depthProgram=makeProgram(dvs,dfs);lightingProgram=makeProgram(lvs,lfs);
  if(!depthProgram||!lightingProgram)return;
  lightMatrixLoc=pGetUniformLocation(depthProgram,"uLight");
@@ -344,13 +343,6 @@ static void render(){
  SwapBuffers(g_dc);
 }
 static void update(float dt){
- dayClock+=dt*.10f;
- float sunA=dayClock;
- worldLightX=.42f+std::sin(sunA)*.22f;
- worldLightY=.78f+std::sin(sunA*.7f)*.10f;
- worldLightZ=.38f+std::cos(sunA)*.22f;
- float sunLen=std::sqrt(worldLightX*worldLightX+worldLightY*worldLightY+worldLightZ*worldLightZ);
- worldLightX/=sunLen;worldLightY/=sunLen;worldLightZ/=sunLen;
  float mx=0,mz=0;
  if(keys['W']||keys[VK_UP])mz-=1;
  if(keys['S']||keys[VK_DOWN])mz+=1;
