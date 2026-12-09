@@ -458,7 +458,7 @@ static void drawSnowTrail(){
 }
 static const int NFLAKE=460;static float flake[NFLAKE][3];static bool flakesInit=false;
 static void updateFlakes(float dt){
- const float floorY=terrainHeight(px,pz)+.2f;
+ const float floorY=snowSurface(px,pz)+.08f;
  if(!flakesInit){for(int i=0;i<NFLAKE;++i){flake[i][0]=px+rr(-16,16);flake[i][1]=rr(0,10);flake[i][2]=pz+rr(-16,16);}flakesInit=true;}
  for(int i=0;i<NFLAKE;++i){
   flake[i][1]-=dt*(1.1f+.5f*float(i%5)/4);
@@ -737,7 +737,7 @@ static void update(float dt){
  const float gaitBlend=1.0f-std::exp(-dt*12.0f);
  walkWeight+=(targetWalk-walkWeight)*gaitBlend;runWeight+=(targetRun-runWeight)*gaitBlend;
  if(walkWeight>.001f)walkPhase+=dt*(8.2f+velocity*.65f);
- if(runWeight>.001f)runPhase+=dt*(12.0f+velocity*.90f);
+ if(runWeight>.001f)runPhase+=dt*(13.3f+velocity*1.12f);
  if(velocity>.05f){
   float tf=std::atan2(-moveVX,-moveVZ),ad=std::atan2(std::sin(tf-facing),std::cos(tf-facing));
   facing+=ad*(1.0f-std::exp(-dt*9.0f));
