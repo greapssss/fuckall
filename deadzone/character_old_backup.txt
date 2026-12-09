@@ -1,0 +1,58 @@
+// Archived procedural hooded-character model from main.cpp before the PSX cat replacement.
+// Depends on sphere(), spike(), px, pz, facing, walkTime, walkBlend, PI and OpenGL.
+
+static void drawCharacter(){
+ glPushMatrix();
+ glTranslatef(px,-.285f,pz);
+ glRotatef(facing*180.0f/PI,0,1,0);
+
+ float swing=std::sin(walkTime)*.48f*walkBlend;
+ float bob=std::abs(std::sin(walkTime*2.0f))*.045f*walkBlend;
+ // Short legs and chunky boots stay planted at ground level.
+ glPushMatrix();glTranslatef(-.19f,.43f,0);glRotatef(swing*45.0f,1,0,0);
+ sphere(0,.12f,0,.15f,.23f,.16f,.055f,.052f,.065f);
+ sphere(0,-.015f,-.075f,.22f,.13f,.29f,.045f,.043f,.052f);
+ glPopMatrix();
+ glPushMatrix();glTranslatef(.19f,.43f,0);glRotatef(-swing*45.0f,1,0,0);
+ sphere(0,.12f,0,.15f,.23f,.16f,.055f,.052f,.065f);
+ sphere(0,-.015f,-.075f,.22f,.13f,.29f,.045f,.043f,.052f);
+ glPopMatrix();
+ // Upper body gently follows the walking rhythm.
+ glPushMatrix();glTranslatef(0,bob,0);
+ // Oversized dark hoodie/body.
+ sphere(0,.91f,0,.39f,.48f,.31f,.085f,.078f,.095f);
+ // Stubby sleeves / hands.
+ glPushMatrix();glTranslatef(-.39f,1.02f,0);glRotatef(-swing*35.0f,1,0,0);
+ sphere(0,0,0,.20f,.30f,.22f,.075f,.068f,.083f);
+ glPopMatrix();
+ glPushMatrix();glTranslatef(.39f,1.02f,0);glRotatef(swing*35.0f,1,0,0);
+ sphere(0,0,0,.20f,.30f,.22f,.075f,.068f,.083f);
+ glPopMatrix();
+
+ // Large spiky hood/head.
+ sphere(0,1.82f,0,.68f,.65f,.59f,.085f,.078f,.095f,14,10);
+ // Silhouette spikes around the hood.
+ spike(-.42f,2.18f,0,-.9f,.45f,0,.39f,.19f);
+ spike(.42f,2.18f,0,.9f,.45f,0,.39f,.19f);
+ spike(-.58f,1.92f,0,-1,0,0,.36f,.18f);
+ spike(.58f,1.92f,0,1,0,0,.36f,.18f);
+ spike(-.43f,1.53f,0,-.8f,-.65f,0,.34f,.17f);
+ spike(.43f,1.53f,0,.8f,-.65f,0,.34f,.17f);
+ spike(-.18f,2.38f,0,-.45f,.9f,0,.28f,.15f);
+ spike(.18f,2.38f,0,.45f,.9f,0,.28f,.15f);
+ spike(0,1.82f,.48f,0,.05f,1,.28f,.16f);
+ // Face: two simple white vertical eyes and dark pupils, facing -Z.
+ sphere(-.245f,1.79f,-.525f,.145f,.235f,.055f,.91f,.90f,.84f);
+ sphere(.245f,1.79f,-.525f,.145f,.235f,.055f,.91f,.90f,.84f);
+ sphere(-.235f,1.78f,-.575f,.065f,.16f,.035f,.025f,.023f,.03f);
+ sphere(.255f,1.78f,-.575f,.065f,.16f,.035f,.025f,.023f,.03f);
+ // Studded collar.
+ for(int i=0;i<7;++i){
+  float a=PI*float(i)/6.0f;
+  sphere(std::sin(a)*.32f,1.30f,std::cos(a)*.27f,
+         .075f,.075f,.075f,.52f,.52f,.50f,7,5);
+ }
+ glPopMatrix();
+ glPopMatrix();
+}
+
