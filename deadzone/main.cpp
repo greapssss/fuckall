@@ -227,7 +227,7 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float phase,f
    // Long ears are articulated from the skull and lag gently behind motion.
    for(int side=-1;side<=1;side+=2){
     glPushMatrix();glTranslatef(side*.19f,.27f,.005f);
-    glRotatef(float(side)*(-9.0f+stride*9.0f)*57.29578f,0,0,1);
+    glRotatef(float(side)*(-9.0f+stride*5.0f),0,0,1);
     facetedBall(0,.22f,0,.105f,.31f,.09f,.78f,.69f,.60f);
     facetedBall(0,.23f,-.071f,.045f,.22f,.018f,.87f,.49f,.52f);
     glPopMatrix();
