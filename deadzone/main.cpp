@@ -573,6 +573,38 @@ static void drawStreetProps(){
  }
 }
 // Concrete entry steps and small benches beside apartment entrances.
+static void drawWasteProps(){
+ // Public litter bins: battered dark metal bodies, open rims and snow-dusted lids.
+ const float binPts[9][2]={{-22,7},{-10,9},{5,10},{20,8},{-29,-20},{-17,-22},{-3,-20},{12,-21},{28,-17}};
+ for(int i=0;i<9;++i){float x=binPts[i][0],z=binPts[i][1],y=snowSurface(x,z);
+  cube(x,y+.48f,z,.72f,.92f,.68f,.19f,.22f,.22f);
+  cube(x,y+.96f,z,.82f,.12f,.76f,.12f,.14f,.14f);
+  cube(x,y+.99f,z-.02f,.42f,.035f,.12f,.055f,.065f,.065f);
+  cube(x,y+.22f,z+.345f,.38f,.12f,.025f,.38f,.39f,.35f);
+ }
+ // Communal refuse area beside the apartment blocks: concrete pad, fence and dumpsters.
+ for(int i=0;i<3;++i){float x=-8.0f+i*16.0f,z=-8.5f,y=snowSurface(x,z);
+  cube(x,y+.09f,z,7.8f,.18f,5.2f,.34f,.35f,.34f);
+  cube(x-3.8f,y+1.05f,z, .16f,2.1f,5.2f,.24f,.25f,.24f);
+  cube(x,y+1.05f,z-2.55f,7.8f,2.1f,.16f,.24f,.25f,.24f);
+  for(int side=-1;side<=1;side+=2)cube(x+side*3.8f,y+1.05f,z, .16f,2.1f,5.2f,.24f,.25f,.24f);
+  for(int d=0;d<2;++d){float bx=x-1.65f+d*3.25f;
+   cube(bx,y+.92f,z,2.45f,1.72f,2.25f,.20f,.25f,.24f);
+   cube(bx,y+1.82f,z,2.55f,.16f,2.35f,.13f,.17f,.16f);
+   cube(bx,y+1.0f,z+1.14f,.72f,.54f,.045f,.09f,.12f,.11f);
+   for(int q=-1;q<=1;++q)cube(bx+q*.78f,y+.24f,z+1.16f,.09f,.30f,.04f,.12f,.15f,.14f);
+  }
+  // Loose bags and flattened cardboard near the enclosure, never arranged too neatly.
+  facetedBall(x-3.1f,y+.32f,z+2.0f,.38f,.32f,.34f,.12f,.14f,.13f);
+  facetedBall(x+3.0f,y+.28f,z+1.8f,.32f,.28f,.30f,.16f,.15f,.13f);
+  cube(x+2.7f,y+.10f,z+2.45f,.85f,.12f,.62f,.39f,.31f,.22f);
+ }
+ // A few scraps caught along curbs and beside benches.
+ for(int i=0;i<14;++i){float x=-30.0f+i*4.4f,z=(i%2)?12.0f:-25.0f,y=snowSurface(x,z);
+  if(i%3==0)facetedBall(x,y+.07f,z,.12f,.07f,.10f,.42f,.40f,.34f);
+  else cube(x,y+.045f,z,.22f,.07f,.16f,.34f,.32f,.27f);
+ }
+}
 static void drawApartmentEntries(){
  for(int i=0;i<NAPART;++i){const CityBlock&B=apartments[i];float y=snowSurface(B.x,B.z),z=B.z+B.d*.5f+.55f;
   for(int k=0;k<4;++k)cube(B.x,y+.12f+k*.16f,z+k*.32f,1.65f,.24f,.38f,.39f,.39f,.37f);
@@ -623,7 +655,7 @@ static void buildWorld(){
  for(int i=0;i<NH;++i)drawHouse(i);
  for(int i=0;i<NAPART;++i)drawApartment(apartments[i]);
  for(int i=0;i<NSHOP;++i)drawShop(shops[i],i);
- drawGarageRow();drawStreetProps();drawApartmentEntries();drawPark();
+ drawGarageRow();drawStreetProps();drawWasteProps();drawApartmentEntries();drawPark();
  for(int i=0;i<NLAMP;++i)lamp(lampPts[i][0],lampPts[i][1]);
  for(int ti=0;ti<treeCount;++ti){const TreeInfo&t=trees[ti];pine(t.x,t.z,t.s,rnd()*6.0f);}
  snowman(6.2f,-3.0f);
