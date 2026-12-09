@@ -1,0 +1,3 @@
+D:/fuckall/fuckall/deadzone/build/CMakeFiles/DEADZONE.dir
+D:/fuckall/fuckall/deadzone/build/CMakeFiles/edit_cache.dir
+D:/fuckall/fuckall/deadzone/build/CMakeFiles/rebuild_cache.dir
