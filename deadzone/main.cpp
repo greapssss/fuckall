@@ -172,52 +172,118 @@ static void facetedBall(float x,float y,float z,float sx,float sy,float sz,float
  }
  glEnd();
 }
-static void drawCharacter(){
+// Shared articulated character rig. Species only supplies proportions, colors and head details.
+enum CharacterSpecies { SPECIES_CAT=0, SPECIES_BEAR=1, SPECIES_BUNNY=2 };
+static int playerSpecies=SPECIES_CAT; // Cat is the default playable character.
+static float moveVX=0.0f,moveVZ=0.0f;
+static float animationPhase=0.0f;
+static float animationWeight=0.0f;
+static void rigLimb(float x,float y,float z,float upper,float lower,float swing,
+                    float r,float g,float b,bool arm){
  glPushMatrix();
- glTranslatef(px,terrainHeight(px,pz)+.065f,pz);
- glRotatef(facing*180.0f/PI,0,1,0);
- const float stride=std::sin(walkTime)*walkBlend;
- const float bob=std::abs(std::sin(walkTime*2.0f))*.022f*walkBlend;
- glPushMatrix();glTranslatef(0,bob,0);
- // Natural-fur biped cat. No clothes: the body is one continuous soft, faceted silhouette.
- facetedBall(0,.98f,.015f,.385f,.57f,.285f,.68f,.60f,.51f);
- // Neck blends head and torso; triangular ears keep the cat-like outline.
- facetedBall(0,1.30f,-.015f,.245f,.24f,.235f,.72f,.65f,.56f);
- facetedBall(0,1.63f,-.035f,.405f,.365f,.325f,.76f,.69f,.60f);
- spike(-.245f,1.88f,-.015f,-.42f,1.0f,0,.34f,.145f);
- spike(.245f,1.88f,-.015f,.42f,1.0f,0,.34f,.145f);
- // Eyes and nose sit just proud of the front surface, following its curvature.
- facetedBall(-.135f,1.66f,-.331f,.052f,.073f,.035f,.12f,.105f,.10f);
- facetedBall(.135f,1.66f,-.331f,.052f,.073f,.035f,.12f,.105f,.10f);
- facetedBall(-.145f,1.685f,-.362f,.015f,.021f,.012f,.96f,.91f,.80f);
- facetedBall(.125f,1.685f,-.362f,.015f,.021f,.012f,.96f,.91f,.80f);
- facetedBall(0,1.49f,-.365f,.047f,.032f,.028f,.35f,.22f,.22f);
- // Muzzle pads, same fur family, not clothing or accessories.
- facetedBall(-.065f,1.455f,-.342f,.085f,.058f,.045f,.84f,.77f,.68f);
- facetedBall(.065f,1.455f,-.342f,.085f,.058f,.045f,.84f,.77f,.68f);
- // Arms are tapered, rounded low-poly limbs with a small walking swing.
- for(int side=-1;side<=1;side+=2){
-  float swing=-stride*side*.28f;
-  glPushMatrix();glTranslatef(side*.285f,1.12f,-.005f);glRotatef(swing*57.2958f,1,0,0);
-  facetedBall(0,-.17f,0,.105f,.245f,.115f,.69f,.61f,.52f);
-  facetedBall(0,-.365f,-.018f,.105f,.105f,.112f,.78f,.69f,.59f);
-  glPopMatrix();
+ glTranslatef(x,y,z);
+ glRotatef(swing*57.29578f,1,0,0);
+ facetedBall(0,-upper*.43f,0,arm?.105f:.125f,upper*.59f,arm?.115f:.135f,r,g,b);
+ glTranslatef(0,-upper*.88f,0);
+ glRotatef(-swing*.20f*57.29578f,1,0,0);
+ facetedBall(0,-lower*.40f,arm?-.012f:-.035f,arm?.095f:.13f,lower*.48f,arm?.105f:.15f,r*.98f,g*.98f,b*.98f);
+ glTranslatef(0,-lower*.78f,arm?-.015f:-.075f);
+ facetedBall(0,0,0,arm?.105f:.15f,arm?.095f:.10f,arm?.11f:.19f,r*1.08f,g*1.07f,b*1.05f);
+ glPopMatrix();
+}
+static void drawRigCharacter(int species,float x,float z,float yaw,float phase,float amount){
+ const bool bear=species==SPECIES_BEAR;
+ const bool bunny=species==SPECIES_BUNNY;
+ const float furR=bear?.49f:(bunny?.78f:.68f);
+ const float furG=bear?.34f:(bunny?.70f:.60f);
+ const float furB=bear?.25f:(bunny?.60f:.51f);
+ const float headR=bear?.53f:(bunny?.82f:.76f);
+ const float headG=bear?.38f:(bunny?.75f:.69f);
+ const float headB=bear?.28f:(bunny?.66f:.60f);
+ const float stride=std::sin(phase)*amount;
+  const float bounce=(.5f-.5f*std::cos(phase*2.0f))*0.035f*amount;
+ const float torsoScale=bear?1.12f:(bunny?.91f:1.0f);
+ glPushMatrix();
+ glTranslatef(x,terrainHeight(x,z)+.065f,z);
+ glRotatef(yaw*180.0f/PI,0,1,0);
+ // Root and torso are the rig's pelvis/spine chain. The head counter-rotates subtly.
+ glPushMatrix();
+ glTranslatef(0,bounce,0);
+ glRotatef(-stride*.035f*57.29578f,1,0,0);
+ facetedBall(0,.94f,.025f,.385f*torsoScale,.55f*torsoScale,.29f*torsoScale,furR,furG,furB);
+ facetedBall(0,1.30f,-.015f,.245f,.245f,.235f,furR*1.04f,furG*1.04f,furB*1.04f);
+ glPushMatrix();
+ glTranslatef(0,1.64f,-.045f);
+ glRotatef(std::sin(phase*.5f)*.025f*amount*57.29578f,0,0,1);
+ facetedBall(0,0,0,bear?.43f:(bunny?.36f:.405f),bear?.37f:(bunny?.34f:.365f),bear?.35f:(bunny?.30f:.325f),headR,headG,headB);
+ if(bear){
+  // Small round ears and a broad muzzle.
+  facetedBall(-.30f,.285f,-.005f,.145f,.15f,.12f,furR*.92f,furG*.92f,furB*.92f);
+  facetedBall(.30f,.285f,-.005f,.145f,.15f,.12f,furR*.92f,furG*.92f,furB*.92f);
+  facetedBall(0,-.13f,-.292f,.19f,.125f,.105f,.76f,.63f,.51f);
+  facetedBall(0,-.075f,-.384f,.052f,.04f,.028f,.19f,.13f,.12f);
+ }else{
+  if(bunny){
+   // Long ears are articulated from the skull and lag gently behind motion.
+   for(int side=-1;side<=1;side+=2){
+    glPushMatrix();glTranslatef(side*.19f,.27f,.005f);
+    glRotatef(float(side)*(-9.0f+stride*9.0f)*57.29578f,0,0,1);
+    facetedBall(0,.22f,0,.105f,.31f,.09f,.78f,.69f,.60f);
+    facetedBall(0,.23f,-.071f,.045f,.22f,.018f,.87f,.49f,.52f);
+    glPopMatrix();
+   }
+   facetedBall(0,-.13f,-.275f,.16f,.105f,.08f,.88f,.78f,.69f);
+  }else{
+   // Cat ears.
+   spike(-.245f,.20f,-.015f,-.42f,1.0f,0,.34f,.145f);
+   spike(.245f,.20f,-.015f,.42f,1.0f,0,.34f,.145f);
+   facetedBall(-.065f,-.18f,-.305f,.085f,.058f,.045f,.84f,.77f,.68f);
+   facetedBall(.065f,-.18f,-.305f,.085f,.058f,.045f,.84f,.77f,.68f);
+  }
  }
- // Two legs and broad paws; no boots or trousers.
+ // Eyes share the same rig-space anchors; spacing adapts to the head width.
+ const float eyeX=bear?.145f:.125f;
+ const float eyeY=bear?-.015f:.025f;
+ const float eyeZ=bear?-.315f:-.292f;
  for(int side=-1;side<=1;side+=2){
-  float swing=stride*side*.30f;
-  glPushMatrix();glTranslatef(side*.12f,.47f,.015f);glRotatef(swing*57.2958f,1,0,0);
-  facetedBall(0,-.125f,0,.125f,.30f,.135f,.63f,.55f,.47f);
-  facetedBall(0,-.355f,-.065f,.15f,.10f,.19f,.76f,.67f,.57f);
-  glPopMatrix();
+  facetedBall(side*eyeX,eyeY,eyeZ,.047f,.064f,.032f,.105f,.085f,.08f);
+  facetedBall(side*eyeX-.012f,eyeY+.018f,eyeZ-.029f,.013f,.018f,.01f,.96f,.91f,.80f);
  }
- // A flexible-looking tail made from a few faceted sections.
- facetedBall(0,.78f,.285f,.095f,.12f,.22f,.68f,.60f,.52f);
- facetedBall(0,.91f,.445f,.09f,.19f,.17f,.72f,.64f,.55f);
- facetedBall(0,1.075f,.49f,.085f,.12f,.12f,.76f,.68f,.59f);
+ if(!bear)facetedBall(0,-.105f,-.345f,.04f,.028f,.025f,bunny?.84f:.35f,bunny?.48f:.22f,bunny?.52f:.22f);
+ glPopMatrix();
+ // Shoulder joints and arms counter-swing against the legs; elbows have a small delayed follow-through.
+ for(int side=-1;side<=1;side+=2){
+  float armSwing=-stride*side*.48f;
+  rigLimb(side*.29f,1.13f,0,.27f,.20f,armSwing, float(side),furR,furG,furB,true);
+ }
+ // Hip joints. Feet remain close to the snow plane while the knees lift in a soft arc.
+ for(int side=-1;side<=1;side+=2){
+  float legSwing=stride*side*.40f;
+  rigLimb(side*.135f,.52f,.025f,.28f,.22f,legSwing,furR*.96f,furG*.96f,furB*.96f,false);
+ }
+ // Tail is a species-specific continuation of the pelvis.
+ if(bear){
+  facetedBall(0,.82f,.31f,.13f,.13f,.13f,.57f,.42f,.32f);
+ }else if(bunny){
+  facetedBall(0,.82f,.32f,.13f,.13f,.13f,.91f,.85f,.77f);
+ }else{
+  facetedBall(0,.78f,.30f,.095f,.12f,.22f,furR,furG,furB);
+  facetedBall(0,.93f,.46f,.09f,.18f,.17f,furR*1.05f,furG*1.05f,furB*1.05f);
+ }
  glPopMatrix();
  glPopMatrix();
 }
+static void drawCharacters(){
+ // The selected species occupies the player slot; the other two remain as neighbours.
+ drawRigCharacter(playerSpecies,px,pz,facing,animationPhase,animationWeight);
+ if(playerSpecies!=SPECIES_CAT)
+  drawRigCharacter(SPECIES_CAT,-5.1f,-3.3f,0.25f,1.7f,.10f);
+ if(playerSpecies!=SPECIES_BEAR)
+  drawRigCharacter(SPECIES_BEAR,-3.8f,-2.4f,0.65f,1.1f,.12f);
+ if(playerSpecies!=SPECIES_BUNNY)
+  drawRigCharacter(SPECIES_BUNNY,3.7f,-4.1f,-0.45f,2.4f,.08f);
+}
+static void drawCharacter(){ drawCharacters(); }
 
 static void makeTexture(GLuint &id,int size,bool snow){
  unsigned char *p=new unsigned char[size*size*3];
@@ -457,24 +523,39 @@ static void update(float dt){
  if(keys['A']||keys[VK_LEFT])mx-=1;
  if(keys['D']||keys[VK_RIGHT])mx+=1;
  float len=std::sqrt(mx*mx+mz*mz);
- float targetWalk=len>0?1.0f:0.0f;
- walkBlend+=(targetWalk-walkBlend)*(1.0f-std::exp(-dt*9.0f));
- if(len>0){
-  mx/=len;mz/=len;
-  float speed=(keys[VK_SHIFT]?5.0f:2.8f);
-  float oldX=px,oldZ=pz;px+=mx*speed*dt;pz+=mz*speed*dt;
-  float moved=std::sqrt((px-oldX)*(px-oldX)+(pz-oldZ)*(pz-oldZ));trailDistance+=moved;
-  while(trailDistance>=.28f){addTrailPoint(px-mx*(trailDistance-.28f),pz-mz*(trailDistance-.28f),std::atan2(-mx,-mz));trailDistance-=.28f;}
-  float targetFacing=std::atan2(-mx,-mz);
-  float angleDelta=std::atan2(std::sin(targetFacing-facing),std::cos(targetFacing-facing));
-  facing+=angleDelta*(1.0f-std::exp(-dt*8.0f));
-  walkTime+=dt*(keys[VK_SHIFT]?13.0f:10.0f);
+ if(len>0){mx/=len;mz/=len;}
+ const float speed=keys[VK_SHIFT]?4.2f:2.55f;
+ float targetVX=mx*speed,targetVZ=mz*speed;
+ // Acceleration and braking are critically damped-looking rather than instantly snapping to input.
+ float response=(len>0)?7.0f:9.5f;
+ float blend=1.0f-std::exp(-response*dt);
+ moveVX+=(targetVX-moveVX)*blend;
+ moveVZ+=(targetVZ-moveVZ)*blend;
+ float oldX=px,oldZ=pz;
+ px+=moveVX*dt;pz+=moveVZ*dt;
+ px=std::clamp(px,-45.0f,45.0f);pz=std::clamp(pz,-45.0f,45.0f);
+ float vx=px-oldX,vz=pz-oldZ;
+ float moved=std::sqrt(vx*vx+vz*vz);
+ trailDistance+=moved;
+ while(trailDistance>=.28f){
+  float back=trailDistance-.28f;
+  float d=moved>.00001f?back/moved:0.0f;
+  addTrailPoint(px-vx*d,pz-vz*d,std::atan2(-moveVX,-moveVZ));
+  trailDistance-=.28f;
  }
- // Smooth camera follow.
- float follow=1.0f-std::exp(-dt*5.5f); camX+=(px-camX)*follow; camZ+=(pz-camZ)*follow;
- // Keep the prototype on a generous, open plateau.
- px=std::clamp(px,-45.0f,45.0f);
- pz=std::clamp(pz,-45.0f,45.0f);
+ float velocity=std::sqrt(moveVX*moveVX+moveVZ*moveVZ);
+ float targetWeight=std::clamp(velocity/2.0f,0.0f,1.0f);
+ animationWeight+=(targetWeight-animationWeight)*(1.0f-std::exp(-dt*8.0f));
+ if(velocity>.035f){
+  float targetFacing=std::atan2(-moveVX,-moveVZ);
+  float angleDelta=std::atan2(std::sin(targetFacing-facing),std::cos(targetFacing-facing));
+  facing+=angleDelta*(1.0f-std::exp(-dt*7.5f));
+  // Phase follows distance travelled, keeping footfalls coherent at every frame rate and speed.
+  animationPhase+=moved*(keys[VK_SHIFT]?3.9f:2.8f);
+ }
+ walkTime=animationPhase;
+ float follow=1.0f-std::exp(-dt*4.8f);
+ camX+=(px-camX)*follow;camZ+=(pz-camZ)*follow;
 }
 
 static LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l){
@@ -489,6 +570,9 @@ static LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l){
   return 0;
  case WM_KEYDOWN:
   if(w<256)keys[w]=true;
+  if(w=='1')playerSpecies=SPECIES_CAT;
+  if(w=='2')playerSpecies=SPECIES_BEAR;
+  if(w=='3')playerSpecies=SPECIES_BUNNY;
   if(w==VK_ESCAPE){running=false;}
   return 0;
  case WM_KEYUP:
