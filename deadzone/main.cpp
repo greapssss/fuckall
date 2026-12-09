@@ -177,7 +177,7 @@ enum CharacterSpecies { SPECIES_CAT=0, SPECIES_BEAR=1, SPECIES_BUNNY=2 };
 static float moveVX=0.0f,moveVZ=0.0f;
 static float animationPhase=0.0f;
 static float animationWeight=0.0f;
-static void rigLimb(float x,float y,float z,float upper,float lower,float swing,float side,
+static void rigLimb(float x,float y,float z,float upper,float lower,float swing,
                     float r,float g,float b,bool arm){
  glPushMatrix();
  glTranslatef(x,y,z);
@@ -200,8 +200,7 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float phase,f
  const float headG=bear?.38f:(bunny?.75f:.69f);
  const float headB=bear?.28f:(bunny?.66f:.60f);
  const float stride=std::sin(phase)*amount;
- const float counter=std::sin(phase+PI)*amount;
- const float bounce=(.5f-.5f*std::cos(phase*2.0f))*0.035f*amount;
+  const float bounce=(.5f-.5f*std::cos(phase*2.0f))*0.035f*amount;
  const float torsoScale=bear?1.12f:(bunny?.91f:1.0f);
  glPushMatrix();
  glTranslatef(x,terrainHeight(x,z)+.065f,z);
@@ -259,7 +258,7 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float phase,f
  // Hip joints. Feet remain close to the snow plane while the knees lift in a soft arc.
  for(int side=-1;side<=1;side+=2){
   float legSwing=stride*side*.40f;
-  rigLimb(side*.135f,.52f,.025f,.28f,.22f,legSwing,float(side),furR*.96f,furG*.96f,furB*.96f,false);
+  rigLimb(side*.135f,.52f,.025f,.28f,.22f,legSwing,furR*.96f,furG*.96f,furB*.96f,false);
  }
  // Tail is a species-specific continuation of the pelvis.
  if(bear){
@@ -547,7 +546,7 @@ static void update(float dt){
   float angleDelta=std::atan2(std::sin(targetFacing-facing),std::cos(targetFacing-facing));
   facing+=angleDelta*(1.0f-std::exp(-dt*7.5f));
   // Phase follows distance travelled, keeping footfalls coherent at every frame rate and speed.
-  animationPhase+=moved*(keys[VK_SHIFT]?5.8f:6.8f);
+  animationPhase+=moved*(keys[VK_SHIFT]?3.9f:2.8f);
  }
  walkTime=animationPhase;
  float follow=1.0f-std::exp(-dt*4.8f);
