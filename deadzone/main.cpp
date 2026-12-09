@@ -252,7 +252,8 @@ static void multiplyMatrix(const GLfloat* a,const GLfloat* b,GLfloat* r){
  }
 }
 static void buildLightMatrix(GLfloat* out){
- GLfloat proj[16],view[16],eyeX=px-8.0f,eyeY=15.0f,eyeZ=pz+10.0f;
+ GLfloat proj[16],view[16];
+ float eyeX=px+worldLightX*22.0f,eyeY=worldLightY*22.0f,eyeZ=pz+worldLightZ*22.0f;
  glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(-15,15,-15,15,1,55);glGetFloatv(GL_PROJECTION_MATRIX,proj);glPopMatrix();
  float dx=worldLightX,dy=worldLightY,dz=worldLightZ;
  float dl=std::sqrt(dx*dx+dy*dy+dz*dz);dx/=dl;dy/=dl;dz/=dl;
