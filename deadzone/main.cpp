@@ -89,58 +89,94 @@ static void spike(float bx,float by,float bz,float dx,float dy,float dz,float le
  glEnd();
 }
 
+
+static float terrainHeight(float x,float z){
+ auto mound=[](float x0,float z0,float radius,float height,float x,float z){
+  float dx=x-x0,dz=z-z0;
+  return height*std::exp(-(dx*dx+dz*dz)/(radius*radius));
+ };
+ float h=0.34f*std::sin(x*0.105f+0.4f)*std::cos(z*0.092f-0.7f)
+        +0.22f*std::sin((x+z)*0.065f)
+        +0.13f*std::cos(x*0.19f-z*0.14f);
+ h+=mound(-8,-5,5.8f,1.05f,x,z);
+ h+=mound(7,4,7.0f,1.35f,x,z);
+ h+=mound(-17,13,8.0f,1.1f,x,z);
+ h+=mound(19,-15,9.0f,1.45f,x,z);
+ h+=mound(1,21,6.0f,0.9f,x,z);
+ return h;
+}
+static void drawSnowTerrain(){
+ const int cells=96;
+ const float extent=60.0f;
+ const float step=(extent*2.0f)/cells;
+ float heights[97][97];
+ for(int iz=0;iz<=cells;++iz)for(int ix=0;ix<=cells;++ix){
+  float x=-extent+ix*step,z=-extent+iz*step;
+  heights[iz][ix]=terrainHeight(x,z);
+ }
+ glColor3f(1,1,1);
+ glBegin(GL_TRIANGLES);
+ for(int iz=0;iz<cells;++iz)for(int ix=0;ix<cells;++ix){
+  int vx[6]={ix,ix+1,ix+1,ix,ix+1,ix};
+  int vz[6]={iz,iz,iz+1,iz,iz+1,iz+1};
+  for(int k=0;k<6;++k){
+   int gx=vx[k],gz=vz[k];
+   int xm=std::max(0,gx-1),xp=std::min(cells,gx+1);
+   int zm=std::max(0,gz-1),zp=std::min(cells,gz+1);
+   float nx=-(heights[gz][xp]-heights[gz][xm])/((xp-xm)*step);
+   float nz=-(heights[zp][gx]-heights[zm][gx])/((zp-zm)*step);
+   float nl=std::sqrt(nx*nx+1.0f+nz*nz);
+   float x=-extent+gx*step,z=-extent+gz*step;
+   glNormal3f(nx/nl,1.0f/nl,nz/nl);
+   glTexCoord2f(x*.22f,z*.22f);
+   glVertex3f(x,heights[gz][gx],z);
+  }
+ }
+ glEnd();
+}
 static void drawCharacter(){
  glPushMatrix();
- glTranslatef(px,-.285f,pz);
+ glTranslatef(px,terrainHeight(px,pz)-.02f,pz);
  glRotatef(facing*180.0f/PI,0,1,0);
-
- float swing=std::sin(walkTime)*.48f*walkBlend;
- float bob=std::abs(std::sin(walkTime*2.0f))*.045f*walkBlend;
- // Short legs and chunky boots stay planted at ground level.
- glPushMatrix();glTranslatef(-.19f,.43f,0);glRotatef(swing*45.0f,1,0,0);
- sphere(0,.12f,0,.15f,.23f,.16f,.055f,.052f,.065f);
- sphere(0,-.015f,-.075f,.22f,.13f,.29f,.045f,.043f,.052f);
- glPopMatrix();
- glPushMatrix();glTranslatef(.19f,.43f,0);glRotatef(-swing*45.0f,1,0,0);
- sphere(0,.12f,0,.15f,.23f,.16f,.055f,.052f,.065f);
- sphere(0,-.015f,-.075f,.22f,.13f,.29f,.045f,.043f,.052f);
- glPopMatrix();
- // Upper body gently follows the walking rhythm.
- glPushMatrix();glTranslatef(0,bob,0);
- // Oversized dark hoodie/body.
- sphere(0,.91f,0,.39f,.48f,.31f,.085f,.078f,.095f);
- // Stubby sleeves / hands.
- glPushMatrix();glTranslatef(-.39f,1.02f,0);glRotatef(-swing*35.0f,1,0,0);
- sphere(0,0,0,.20f,.30f,.22f,.075f,.068f,.083f);
- glPopMatrix();
- glPushMatrix();glTranslatef(.39f,1.02f,0);glRotatef(swing*35.0f,1,0,0);
- sphere(0,0,0,.20f,.30f,.22f,.075f,.068f,.083f);
- glPopMatrix();
-
- // Large spiky hood/head.
- sphere(0,1.82f,0,.68f,.65f,.59f,.085f,.078f,.095f,14,10);
- // Silhouette spikes around the hood.
- spike(-.42f,2.18f,0,-.9f,.45f,0,.39f,.19f);
- spike(.42f,2.18f,0,.9f,.45f,0,.39f,.19f);
- spike(-.58f,1.92f,0,-1,0,0,.36f,.18f);
- spike(.58f,1.92f,0,1,0,0,.36f,.18f);
- spike(-.43f,1.53f,0,-.8f,-.65f,0,.34f,.17f);
- spike(.43f,1.53f,0,.8f,-.65f,0,.34f,.17f);
- spike(-.18f,2.38f,0,-.45f,.9f,0,.28f,.15f);
- spike(.18f,2.38f,0,.45f,.9f,0,.28f,.15f);
- spike(0,1.82f,.48f,0,.05f,1,.28f,.16f);
- // Face: two simple white vertical eyes and dark pupils, facing -Z.
- sphere(-.245f,1.79f,-.525f,.145f,.235f,.055f,.91f,.90f,.84f);
- sphere(.245f,1.79f,-.525f,.145f,.235f,.055f,.91f,.90f,.84f);
- sphere(-.235f,1.78f,-.575f,.065f,.16f,.035f,.025f,.023f,.03f);
- sphere(.255f,1.78f,-.575f,.065f,.16f,.035f,.025f,.023f,.03f);
- // Studded collar.
- for(int i=0;i<7;++i){
-  float a=PI*float(i)/6.0f;
-  sphere(std::sin(a)*.32f,1.30f,std::cos(a)*.27f,
-         .075f,.075f,.075f,.52f,.52f,.50f,7,5);
+ float stride=std::sin(walkTime)*walkBlend;
+ float bob=std::abs(std::sin(walkTime*2.0f))*.035f*walkBlend;
+ // Four legs are animated independently so their paws remain close to the snow.
+ // Compact warm-grey cat with an intentionally chunky PSX silhouette.
+ sphere(0,.70f,.015f,.37f,.43f,.52f,.57f,.56f,.52f,10,7);
+ sphere(0,.63f,-.405f,.23f,.25f,.055f,.78f,.73f,.64f,8,6);
+ for(int side=-1;side<=1;side+=2)for(int front=0;front<=1;++front){
+  float lx=side*.235f,lz=front?-.29f:.31f;
+  float phase=stride*(front?1.0f:-1.0f)*(side==1?1.0f:-1.0f);
+  glPushMatrix();glTranslatef(lx,.38f,lz);glRotatef(phase*24.0f,1,0,0);
+  sphere(0,-.12f,0,.125f,.23f,.14f,.48f,.47f,.44f,8,6);
+  sphere(0,-.285f,-.045f,.16f,.105f,.205f,.70f,.66f,.59f,8,5);
+  glPopMatrix();
  }
- glPopMatrix();
+ glPushMatrix();glTranslatef(0,bob,0);
+ // Curled tail behind the body.
+ sphere(0,.82f,.48f,.16f,.17f,.25f,.53f,.51f,.47f,8,5);
+ sphere(0,1.02f,.68f,.145f,.19f,.17f,.58f,.56f,.51f,8,5);
+ sphere(0,1.22f,.77f,.13f,.18f,.14f,.63f,.60f,.55f,8,5);
+ // Head, pointed ears and pink inner ears.
+ sphere(0,1.36f,-.20f,.52f,.48f,.43f,.68f,.66f,.61f,10,7);
+ spike(-.34f,1.66f,-.17f,-.38f,1.0f,0,.48f,.20f);
+ spike(.34f,1.66f,-.17f,.38f,1.0f,0,.48f,.20f);
+ sphere(-.39f,1.76f,-.245f,.09f,.16f,.055f,.78f,.48f,.47f,6,4);
+ sphere(.39f,1.76f,-.245f,.09f,.16f,.055f,.78f,.48f,.47f,6,4);
+ // Muzzle, nose, eyes and highlights.
+ sphere(-.16f,1.26f,-.585f,.16f,.12f,.09f,.88f,.83f,.75f,8,5);
+ sphere(.16f,1.26f,-.585f,.16f,.12f,.09f,.88f,.83f,.75f,8,5);
+ sphere(0,1.30f,-.676f,.055f,.045f,.035f,.25f,.19f,.19f,6,4);
+ sphere(-.205f,1.43f,-.565f,.065f,.095f,.045f,.12f,.11f,.12f,7,5);
+ sphere(.205f,1.43f,-.565f,.065f,.095f,.045f,.12f,.11f,.12f,7,5);
+ sphere(-.225f,1.465f,-.602f,.018f,.025f,.012f,.96f,.93f,.84f,5,4);
+ sphere(.185f,1.465f,-.602f,.018f,.025f,.012f,.96f,.93f,.84f,5,4);
+ for(int i=0;i<7;++i){
+  float t=PI*float(i)/6.0f;
+  sphere(std::sin(t)*.27f,1.00f,-.12f-std::cos(t)*.30f,
+         .045f,.05f,.045f,.36f,.34f,.31f,6,4);
+ }
+ sphere(0,.91f,-.45f,.065f,.07f,.05f,.82f,.66f,.35f,6,4);
  glPopMatrix();
 }
 
@@ -226,6 +262,7 @@ static GLint lightMatrixLoc=-1,shadowSamplerLoc=-1,albedoSamplerLoc=-1;
 static bool shadowsReady=false;
 static GLfloat lightViewMatrix[16]{};
 static GLint lightDirLoc=-1;
+static GLint useAlbedoLoc=-1;
 static float worldLightX=.42f,worldLightY=.82f,worldLightZ=.38f;
 static constexpr int SHADOW_SIZE=1024;
 static bool loadGLProc(void** out,const char* name){
@@ -287,7 +324,7 @@ static void initShadowSystem(){
  const char* dvs="#version 120\nuniform mat4 uLight; void main(){ gl_Position=uLight*gl_ModelViewMatrix*gl_Vertex; }";
  const char* dfs="#version 120\nvoid main(){ }";
  const char* lvs="#version 120\nuniform mat4 uLight; varying vec4 vShadow; varying vec3 vNormal; varying vec2 vUV; varying vec4 vColor; void main(){ gl_Position=ftransform(); vShadow=uLight*gl_ModelViewMatrix*gl_Vertex; vNormal=normalize(gl_NormalMatrix*gl_Normal); vUV=gl_MultiTexCoord0.xy; vColor=gl_Color; }";
- const char* lfs="#version 120\nuniform sampler2D uShadow; uniform sampler2D uAlbedo; uniform vec3 uLightDir; varying vec4 vShadow; varying vec3 vNormal; varying vec2 vUV; varying vec4 vColor; void main(){ vec3 n=normalize(vNormal); vec3 l=normalize(uLightDir); float diff=max(dot(n,l),0.0); vec3 q=vShadow.xyz/vShadow.w*0.5+0.5; float shade=1.0; if(q.x>0.0&&q.x<1.0&&q.y>0.0&&q.y<1.0&&q.z>0.0&&q.z<1.0){ float bias=max(0.0025*(1.0-dot(n,l)),0.0012); float sum=0.0; vec2 texel=1.0/vec2(1024.0); for(int x=-1;x<=1;++x)for(int y=-1;y<=1;++y){ float d=texture2D(uShadow,q.xy+vec2(float(x),float(y))*texel).r; sum+=(q.z-bias<=d)?1.0:0.0; } shade=0.48+0.52*(sum/9.0); } vec4 tex=texture2D(uAlbedo,vUV); float vertexBrightness=max(max(vColor.r,vColor.g),vColor.b); vec3 base=(vertexBrightness>0.70)?tex.rgb:vColor.rgb; float light=0.58+0.42*diff; gl_FragColor=vec4(base*light*shade, vColor.a); }";
+ const char* lfs="#version 120\nuniform sampler2D uShadow; uniform sampler2D uAlbedo; uniform int uUseAlbedo; uniform vec3 uLightDir; varying vec4 vShadow; varying vec3 vNormal; varying vec2 vUV; varying vec4 vColor; void main(){ vec3 n=normalize(vNormal); vec3 l=normalize(uLightDir); float diff=max(dot(n,l),0.0); vec3 q=vShadow.xyz/vShadow.w*0.5+0.5; float shade=1.0; if(q.x>0.0&&q.x<1.0&&q.y>0.0&&q.y<1.0&&q.z>0.0&&q.z<1.0){ float bias=max(0.0025*(1.0-dot(n,l)),0.0012); float sum=0.0; vec2 texel=1.0/vec2(1024.0); for(int x=-1;x<=1;++x)for(int y=-1;y<=1;++y){ float d=texture2D(uShadow,q.xy+vec2(float(x),float(y))*texel).r; sum+=(q.z-bias<=d)?1.0:0.0; } shade=0.62+0.38*(sum/9.0); } vec4 tex=texture2D(uAlbedo,vUV); vec3 base=(uUseAlbedo==1)?tex.rgb:vColor.rgb; float light=0.72+0.28*diff; gl_FragColor=vec4(base*light*shade, vColor.a); }";
  depthProgram=makeProgram(dvs,dfs);lightingProgram=makeProgram(lvs,lfs);
  if(!depthProgram||!lightingProgram)return;
  lightMatrixLoc=pGetUniformLocation(depthProgram,"uLight");
@@ -295,6 +332,7 @@ static void initShadowSystem(){
  GLint lm=pGetUniformLocation(lightingProgram,"uLight");
  shadowSamplerLoc=pGetUniformLocation(lightingProgram,"uShadow");
  albedoSamplerLoc=pGetUniformLocation(lightingProgram,"uAlbedo");
+ useAlbedoLoc=pGetUniformLocation(lightingProgram,"uUseAlbedo");
  pGenFramebuffers(1,&shadowFbo);
  glGenTextures(1,&shadowTex);glBindTexture(GL_TEXTURE_2D,shadowTex);
  glTexImage2D(GL_TEXTURE_2D,0,GL_DEPTH_COMPONENT24,SHADOW_SIZE,SHADOW_SIZE,0,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,nullptr);
@@ -339,10 +377,10 @@ static void render(){
   pActiveTexture(GL_TEXTURE1);glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,shadowTex);pActiveTexture(GL_TEXTURE0);
  }else{glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);}
  glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,floorTex);glColor3f(1,1,1);
- glBegin(GL_QUADS);glNormal3f(0,1,0);
- glTexCoord2f(0,0);glVertex3f(-100,0,-100);glTexCoord2f(32,0);glVertex3f(100,0,-100);
- glTexCoord2f(32,32);glVertex3f(100,0,100);glTexCoord2f(0,32);glVertex3f(-100,0,100);glEnd();
- glBindTexture(GL_TEXTURE_2D,clothTex);drawCharacter();glDisable(GL_TEXTURE_2D);
+ if(shadowsReady)pUniform1i(useAlbedoLoc,1);
+ drawSnowTerrain();
+ if(shadowsReady)pUniform1i(useAlbedoLoc,0);
+ glDisable(GL_TEXTURE_2D);drawCharacter();
  if(shadowsReady){pUseProgram(0);pActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,0);glDisable(GL_TEXTURE_2D);pActiveTexture(GL_TEXTURE0);}
  SwapBuffers(g_dc);
 }
