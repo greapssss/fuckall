@@ -4,204 +4,268 @@
 #include <gl/GL.h>
 #include <cmath>
 #include <cstdio>
-#include <string>
-#include <vector>
-#include <fstream>
-#include <sstream>
-#include "dz_resource_store.h"
-#include "dz_material.h"
+#include <algorithm>
 
-static HWND g_hwnd=nullptr; static HDC g_dc=nullptr; static HGLRC g_gl=nullptr;
-static bool running=true,focused=false,mouseLocked=false;
+static HWND g_hwnd=nullptr;
+static HDC g_dc=nullptr;
+static HGLRC g_gl=nullptr;
+static bool running=true;
 static bool keys[256]{};
-static float px=0,py=1.65f,pz=0,yaw=0,pitch=0,vy=0;
 static int width=1280,height=720;
+static float px=0.0f,pz=0.0f;
+static float facing=0.0f;
+static float walkTime=0.0f;
+static float walkBlend=0.0f;
 static LARGE_INTEGER freq,lastTick;
-static std::vector<std::string> mapRows;
-static std::string status="Loading compressed level...";
-static GLuint worldList=0, materialTexture=0;
 
-static void lockMouse(bool on){
- if(on&&focused&&!mouseLocked){
-  RECT r;GetClientRect(g_hwnd,&r);POINT a{r.left,r.top},b{r.right,r.bottom};
-  ClientToScreen(g_hwnd,&a);ClientToScreen(g_hwnd,&b);RECT s{a.x,a.y,b.x,b.y};
-  ClipCursor(&s);ShowCursor(FALSE);mouseLocked=true;
- }else if((!on||!focused)&&mouseLocked){ClipCursor(nullptr);ShowCursor(TRUE);mouseLocked=false;}
+static constexpr float PI=3.1415926535f;
+
+static void setColor(float r,float g,float b){ glColor3f(r,g,b); }
+
+static void sphere(float x,float y,float z,float sx,float sy,float sz,
+                   float r,float g,float b,int slices=12,int stacks=8){
+ glPushMatrix();
+ glTranslatef(x,y,z);
+ glScalef(sx,sy,sz);
+ setColor(r,g,b);
+ for(int j=0;j<stacks;++j){
+  float a0=-PI*0.5f+PI*float(j)/stacks;
+  float a1=-PI*0.5f+PI*float(j+1)/stacks;
+  glBegin(GL_QUAD_STRIP);
+  for(int i=0;i<=slices;++i){
+   float t=2.0f*PI*float(i)/slices;
+   for(int k=0;k<2;++k){
+    float a=k?a1:a0;
+    float nx=std::cos(a)*std::cos(t);
+    float ny=std::sin(a);
+    float nz=std::cos(a)*std::sin(t);
+    glNormal3f(nx,ny,nz);
+    glVertex3f(nx,ny,nz);
+   }
+  }
+  glEnd();
+ }
+ glPopMatrix();
 }
-static void drawCube(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b){
- float x0=x-sx/2,x1=x+sx/2,y0=y-sy/2,y1=y+sy/2,z0=z-sz/2,z1=z+sz/2;
- (void)r; (void)g; (void)b;
- glColor3f(1.0f,1.0f,1.0f);
+
+static void cube(float x,float y,float z,float sx,float sy,float sz,
+                 float r,float g,float b){
+ float x0=x-sx*.5f,x1=x+sx*.5f;
+ float y0=y-sy*.5f,y1=y+sy*.5f;
+ float z0=z-sz*.5f,z1=z+sz*.5f;
+ setColor(r,g,b);
  glBegin(GL_QUADS);
- glTexCoord2f(0,0);glVertex3f(x0,y0,z1);glTexCoord2f(1,0);glVertex3f(x1,y0,z1);glTexCoord2f(1,1);glVertex3f(x1,y1,z1);glTexCoord2f(0,1);glVertex3f(x0,y1,z1);
- glTexCoord2f(0,0);glVertex3f(x1,y0,z0);glTexCoord2f(1,0);glVertex3f(x0,y0,z0);glTexCoord2f(1,1);glVertex3f(x0,y1,z0);glTexCoord2f(0,1);glVertex3f(x1,y1,z0);
- glTexCoord2f(0,0);glVertex3f(x0,y0,z0);glTexCoord2f(1,0);glVertex3f(x0,y0,z1);glTexCoord2f(1,1);glVertex3f(x0,y1,z1);glTexCoord2f(0,1);glVertex3f(x0,y1,z0);
- glTexCoord2f(0,0);glVertex3f(x1,y0,z1);glTexCoord2f(1,0);glVertex3f(x1,y0,z0);glTexCoord2f(1,1);glVertex3f(x1,y1,z0);glTexCoord2f(0,1);glVertex3f(x1,y1,z1);
- glTexCoord2f(0,0);glVertex3f(x0,y1,z1);glTexCoord2f(1,0);glVertex3f(x1,y1,z1);glTexCoord2f(1,1);glVertex3f(x1,y1,z0);glTexCoord2f(0,1);glVertex3f(x0,y1,z0);
- glTexCoord2f(0,0);glVertex3f(x0,y0,z0);glTexCoord2f(1,0);glVertex3f(x1,y0,z0);glTexCoord2f(1,1);glVertex3f(x1,y0,z1);glTexCoord2f(0,1);glVertex3f(x0,y0,z1);
+ glNormal3f(0,0,1); glVertex3f(x0,y0,z1);glVertex3f(x1,y0,z1);glVertex3f(x1,y1,z1);glVertex3f(x0,y1,z1);
+ glNormal3f(0,0,-1);glVertex3f(x1,y0,z0);glVertex3f(x0,y0,z0);glVertex3f(x0,y1,z0);glVertex3f(x1,y1,z0);
+ glNormal3f(-1,0,0);glVertex3f(x0,y0,z0);glVertex3f(x0,y0,z1);glVertex3f(x0,y1,z1);glVertex3f(x0,y1,z0);
+ glNormal3f(1,0,0);glVertex3f(x1,y0,z1);glVertex3f(x1,y0,z0);glVertex3f(x1,y1,z0);glVertex3f(x1,y1,z1);
+ glNormal3f(0,1,0);glVertex3f(x0,y1,z1);glVertex3f(x1,y1,z1);glVertex3f(x1,y1,z0);glVertex3f(x0,y1,z0);
+ glNormal3f(0,-1,0);glVertex3f(x0,y0,z0);glVertex3f(x1,y0,z0);glVertex3f(x1,y0,z1);glVertex3f(x0,y0,z1);
  glEnd();
 }
 
-// All static level geometry is compiled once into an OpenGL display list.
-// This removes thousands of per-frame begin/end and draw calls.
-static void initMaterial(){
- DZMaterial m=dzLoadMaterial("assets/default.dzmat");
- auto maps=dzGenerateMaterial(m,512,512);
- glGenTextures(1,&materialTexture); glBindTexture(GL_TEXTURE_2D,materialTexture);
- glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
- glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
- glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
- glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);
- glTexImage2D(GL_TEXTURE_2D,0,GL_RGB,512,512,0,GL_RGB,GL_UNSIGNED_BYTE,maps.albedo.data());
- glEnable(GL_TEXTURE_2D); glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
+static void spike(float bx,float by,float bz,float dx,float dy,float dz,float length,float radius){
+ float dlen=std::sqrt(dx*dx+dy*dy+dz*dz);
+ dx/=dlen;dy/=dlen;dz/=dlen;
+ float ux=dy,uy=-dx,uz=0;
+ float ulen=std::sqrt(ux*ux+uy*uy+uz*uz);
+ if(ulen<.001f){ux=1;uy=0;uz=0;ulen=1;}
+ ux/=ulen;uy/=ulen;uz/=ulen;
+ float vx=dy*uz-dz*uy,vy=dz*ux-dx*uz,vz=dx*uy-dy*ux;
+ float tx=bx+dx*length,ty=by+dy*length,tz=bz+dz*length;
+ float ax=bx+ux*radius,ay=by+uy*radius,az=bz+uz*radius;
+ float cx=bx-ux*radius,cy=by-uy*radius,cz=bz-uz*radius;
+ float ex=bx+vx*radius,ey=by+vy*radius,ez=bz+vz*radius;
+ float fx=bx-vx*radius,fy=by-vy*radius,fz=bz-vz*radius;
+ setColor(.075f,.070f,.085f);
+ glBegin(GL_TRIANGLES);
+ glVertex3f(ax,ay,az);glVertex3f(ex,ey,ez);glVertex3f(tx,ty,tz);
+ glVertex3f(ex,ey,ez);glVertex3f(cx,cy,cz);glVertex3f(tx,ty,tz);
+ glVertex3f(cx,cy,cz);glVertex3f(fx,fy,fz);glVertex3f(tx,ty,tz);
+ glVertex3f(fx,fy,fz);glVertex3f(ax,ay,az);glVertex3f(tx,ty,tz);
+ glEnd();
 }
 
-static void buildWorld(){
- worldList=glGenLists(1);
- glNewList(worldList,GL_COMPILE);
- glBegin(GL_QUADS);
- for(int z=-18;z<=18;++z)for(int x=-18;x<=18;++x){
-  glColor3f(.78f,.80f,.82f);
-  glTexCoord2f(0,0);glVertex3f((float)x,0,(float)z);glTexCoord2f(1,0);glVertex3f((float)x+1,0,(float)z);
-  glTexCoord2f(1,1);glVertex3f((float)x+1,0,(float)z+1);glTexCoord2f(0,1);glVertex3f((float)x,0,(float)z+1);
- }
- glEnd();
+static void drawCharacter(){
+ glPushMatrix();
+ glTranslatef(px,0.0f,pz);
+ glRotatef(facing*180.0f/PI,0,1,0);
 
- drawCube(0,2.0f,-18.5f,38,4,1,.19f,.21f,.22f);
- drawCube(0,2.0f,18.5f,38,4,1,.16f,.18f,.19f);
- drawCube(-18.5f,2.0f,0,1,4,38,.17f,.19f,.20f);
- drawCube(18.5f,2.0f,0,1,4,38,.17f,.19f,.20f);
+ float swing=std::sin(walkTime)*.22f*walkBlend;
+ // Oversized dark hoodie/body.
+ sphere(0,.91f,0,.39f,.48f,.31f,.085f,.078f,.095f);
+ // Short legs and chunky boots.
+ glPushMatrix();glTranslatef(-.19f,.43f,0);glRotatef(swing*45.0f,1,0,0);
+ sphere(0,.12f,0,.15f,.23f,.16f,.055f,.052f,.065f);
+ sphere(0,-.015f,-.075f,.22f,.13f,.29f,.045f,.043f,.052f);
+ glPopMatrix();
+ glPushMatrix();glTranslatef(.19f,.43f,0);glRotatef(-swing*45.0f,1,0,0);
+ sphere(0,.12f,0,.15f,.23f,.16f,.055f,.052f,.065f);
+ sphere(0,-.015f,-.075f,.22f,.13f,.29f,.045f,.043f,.052f);
+ glPopMatrix();
+ // Stubby sleeves / hands.
+ glPushMatrix();glTranslatef(-.39f,1.02f,0);glRotatef(-swing*35.0f,1,0,0);
+ sphere(0,0,0,.20f,.30f,.22f,.075f,.068f,.083f);
+ glPopMatrix();
+ glPushMatrix();glTranslatef(.39f,1.02f,0);glRotatef(swing*35.0f,1,0,0);
+ sphere(0,0,0,.20f,.30f,.22f,.075f,.068f,.083f);
+ glPopMatrix();
 
- for(int z=-14;z<=14;z+=7)for(int x=-14;x<=14;x+=7){
-  if(std::abs(x)<4&&std::abs(z)<4)continue;
-  drawCube((float)x,1.6f,(float)z,1.0f,3.2f,1.0f,.22f,.24f,.25f);
-  drawCube((float)x,3.25f,(float)z,1.25f,.18f,1.25f,.34f,.25f,.13f);
+ // Large spiky hood/head.
+ sphere(0,1.82f,0,.68f,.65f,.59f,.085f,.078f,.095f,14,10);
+ // Silhouette spikes around the hood.
+ spike(-.42f,2.18f,0,-.9f,.45f,0,.39f,.19f);
+ spike(.42f,2.18f,0,.9f,.45f,0,.39f,.19f);
+ spike(-.58f,1.92f,0,-1,0,0,.36f,.18f);
+ spike(.58f,1.92f,0,1,0,0,.36f,.18f);
+ spike(-.43f,1.53f,0,-.8f,-.65f,0,.34f,.17f);
+ spike(.43f,1.53f,0,.8f,-.65f,0,.34f,.17f);
+ spike(-.18f,2.38f,0,-.45f,.9f,0,.28f,.15f);
+ spike(.18f,2.38f,0,.45f,.9f,0,.28f,.15f);
+ spike(0,1.82f,.48f,0,.05f,1,.28f,.16f);
+ // Face: two simple white vertical eyes and dark pupils, facing -Z.
+ sphere(-.245f,1.79f,-.525f,.145f,.235f,.055f,.91f,.90f,.84f);
+ sphere(.245f,1.79f,-.525f,.145f,.235f,.055f,.91f,.90f,.84f);
+ sphere(-.235f,1.78f,-.575f,.065f,.16f,.035f,.025f,.023f,.03f);
+ sphere(.255f,1.78f,-.575f,.065f,.16f,.035f,.025f,.023f,.03f);
+ // Studded collar.
+ for(int i=0;i<7;++i){
+  float a=PI*float(i)/6.0f;
+  sphere(std::sin(a)*.32f,1.30f,std::cos(a)*.27f,
+         .075f,.075f,.075f,.52f,.52f,.50f,7,5);
  }
- for(int z=-12;z<=12;z+=8){
-  drawCube(-5,0.65f,(float)z,2.2f,1.3f,1.5f,.24f,.20f,.14f);
-  drawCube(5,0.65f,(float)(z+3),2.2f,1.3f,1.5f,.20f,.22f,.23f);
- }
- for(int z=-15;z<=15;z+=5)drawCube(0,3.65f,(float)z,35,.16f,.16f,.29f,.30f,.29f);
- glEndList();
+ glPopMatrix();
 }
 
 static void render(){
  glViewport(0,0,width,height);
+ glClearColor(.48f,.54f,.61f,1.0f);
  glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
- glMatrixMode(GL_PROJECTION);glLoadIdentity();
- double aspect=double(width)/double(height);
- double nearP=.08,farP=180,top=nearP*std::tan(70.0*3.14159265/360.0);
- glFrustum(-top*aspect,top*aspect,-top,top,nearP,farP);
- glMatrixMode(GL_MODELVIEW);glLoadIdentity();
- glRotatef(-pitch*57.29578f,1,0,0);
- glRotatef(-yaw*57.29578f,0,1,0);
- glTranslatef(-px,-py,-pz);
- if(worldList)glCallList(worldList);
+ glMatrixMode(GL_PROJECTION);
+ glLoadIdentity();
+ float aspect=float(width)/float(height);
+ float viewH=10.5f;
+ glOrtho(-viewH*aspect*.5f,viewH*aspect*.5f,-viewH*.5f,viewH*.5f,-80,80);
+
+ glMatrixMode(GL_MODELVIEW);
+ glLoadIdentity();
+ // Fixed Animal Crossing-like elevated camera, following the player.
+ glRotatef(-43.0f,1,0,0);
+ glTranslatef(-px,-.65f,-pz);
+
+ // One uninterrupted, flat ground plane.
+ setColor(.72f,.76f,.78f);
+ glBegin(GL_QUADS);
+ glNormal3f(0,1,0);
+ glVertex3f(-100,0,-100);glVertex3f(100,0,-100);
+ glVertex3f(100,0,100);glVertex3f(-100,0,100);
+ glEnd();
+
+ drawCharacter();
  SwapBuffers(g_dc);
 }
 
 static void update(float dt){
- const float speed=keys[VK_SHIFT]?8.0f:4.5f;
- // Camera faces -Z at yaw=0. Keep movement basis identical to camera basis.
- const float fx=-std::sin(yaw),fz=-std::cos(yaw);
- const float rx=std::cos(yaw),rz=-std::sin(yaw);
  float mx=0,mz=0;
- if(keys['W']){mx+=fx;mz+=fz;}
- if(keys['S']){mx-=fx;mz-=fz;}
- if(keys['D']){mx+=rx;mz+=rz;}
- if(keys['A']){mx-=rx;mz-=rz;}
- const float len=std::sqrt(mx*mx+mz*mz);
- if(len>0){px+=mx/len*speed*dt;pz+=mz/len*speed*dt;}
-
- if(keys[VK_SPACE]&&py<=1.651f&&vy<=0)vy=6.0f;
- vy-=17.0f*dt;py+=vy*dt;
- if(py<1.65f){py=1.65f;vy=0;}
+ if(keys['W']||keys[VK_UP])mz-=1;
+ if(keys['S']||keys[VK_DOWN])mz+=1;
+ if(keys['A']||keys[VK_LEFT])mx-=1;
+ if(keys['D']||keys[VK_RIGHT])mx+=1;
+ float len=std::sqrt(mx*mx+mz*mz);
+ float target=len>0?1.0f:0.0f;
+ walkBlend+=(target-walkBlend)*std::min(1.0f,dt*12.0f);
+ if(len>0){
+  mx/=len;mz/=len;
+  float speed=(keys[VK_SHIFT]?5.0f:2.8f);
+  px+=mx*speed*dt;
+  pz+=mz*speed*dt;
+  facing=std::atan2(mx,-mz);
+  walkTime+=dt*10.0f;
+ }
+ // Keep the prototype on a generous, open plateau.
+ px=std::clamp(px,-45.0f,45.0f);
+ pz=std::clamp(pz,-45.0f,45.0f);
 }
 
 static LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l){
  switch(m){
  case WM_SIZE:
-  width=LOWORD(l);height=HIWORD(l);if(width<1)width=1;if(height<1)height=1;return 0;
- case WM_ACTIVATE:
-  focused=LOWORD(w)!=WA_INACTIVE;lockMouse(focused);return 0;
- case WM_INPUT:{
-  if(mouseLocked){
-   RAWINPUT ri;UINT sz=sizeof(ri);
-   if(GetRawInputData((HRAWINPUT)l,RID_INPUT,&ri,&sz,sizeof(RAWINPUTHEADER))==sz&&ri.header.dwType==RIM_TYPEMOUSE){
-    yaw-=ri.data.mouse.lLastX*.0025f;
-    // Raw mouse deltas are subtracted because the view matrix uses inverse camera rotation.
-    pitch-=ri.data.mouse.lLastY*.0025f;
-    if(pitch>1.45f)pitch=1.45f;
-    if(pitch< -1.45f)pitch=-1.45f;
-   }
-  }
+  width=LOWORD(l);height=HIWORD(l);
+  if(width<1)width=1;if(height<1)height=1;
   return 0;
- }
  case WM_KEYDOWN:
   if(w<256)keys[w]=true;
-  if(w==VK_ESCAPE){lockMouse(false);running=false;}
+  if(w==VK_ESCAPE){running=false;}
   return 0;
- case WM_KEYUP:if(w<256)keys[w]=false;return 0;
- case WM_LBUTTONDOWN:lockMouse(true);return 0;
- case WM_DESTROY:running=false;PostQuitMessage(0);return 0;
+ case WM_KEYUP:
+  if(w<256)keys[w]=false;
+  return 0;
+ case WM_DESTROY:
+  running=false;PostQuitMessage(0);return 0;
  }
  return DefWindowProc(h,m,w,l);
 }
 
 int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
- WNDCLASSA wc{};wc.style=CS_OWNDC;wc.lpfnWndProc=WndProc;wc.hInstance=inst;
- wc.lpszClassName="DEADZONE_WINDOW";wc.hCursor=LoadCursor(nullptr,IDC_ARROW);
+ WNDCLASSA wc{};
+ wc.style=CS_OWNDC;
+ wc.lpfnWndProc=WndProc;
+ wc.hInstance=inst;
+ wc.lpszClassName="DEADZONE_WINDOW";
+ wc.hCursor=LoadCursor(nullptr,IDC_ARROW);
  RegisterClassA(&wc);
- g_hwnd=CreateWindowA(wc.lpszClassName,"DEADZONE",WS_OVERLAPPEDWINDOW|WS_VISIBLE,
-  CW_USEDEFAULT,CW_USEDEFAULT,1280,720,nullptr,nullptr,inst,nullptr);
+ g_hwnd=CreateWindowA(wc.lpszClassName,"LITTLE TOWN - prototype",
+  WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,
+  1280,720,nullptr,nullptr,inst,nullptr);
  if(!g_hwnd)return 1;
  g_dc=GetDC(g_hwnd);
- PIXELFORMATDESCRIPTOR pfd{};pfd.nSize=sizeof(pfd);pfd.nVersion=1;
+ PIXELFORMATDESCRIPTOR pfd{};
+ pfd.nSize=sizeof(pfd);pfd.nVersion=1;
  pfd.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER;
- pfd.iPixelType=PFD_TYPE_RGBA;pfd.cColorBits=24;pfd.cDepthBits=24;pfd.iLayerType=PFD_MAIN_PLANE;
+ pfd.iPixelType=PFD_TYPE_RGBA;pfd.cColorBits=24;pfd.cDepthBits=24;
+ pfd.iLayerType=PFD_MAIN_PLANE;
  int pf=ChoosePixelFormat(g_dc,&pfd);
  if(!pf||!SetPixelFormat(g_dc,pf,&pfd))return 2;
  g_gl=wglCreateContext(g_dc);
  if(!g_gl||!wglMakeCurrent(g_dc,g_gl))return 3;
  glEnable(GL_DEPTH_TEST);
+ glDisable(GL_CULL_FACE);
+ glShadeModel(GL_SMOOTH);
+ glEnable(GL_LIGHTING);
+ glEnable(GL_LIGHT0);
+ GLfloat lightPos[]={-0.4f,1.0f,0.5f,0.0f};
+ GLfloat ambient[]={.55f,.55f,.58f,1.0f};
+ GLfloat diffuse[]={.75f,.75f,.72f,1.0f};
+ glLightfv(GL_LIGHT0,GL_POSITION,lightPos);
+ glLightfv(GL_LIGHT0,GL_AMBIENT,ambient);
+ glLightfv(GL_LIGHT0,GL_DIFFUSE,diffuse);
+ glEnable(GL_COLOR_MATERIAL);
+ glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
+ glEnable(GL_NORMALIZE);
  glDisable(GL_DITHER);
- initMaterial();
- buildWorld();
 
- RAWINPUTDEVICE rid{};rid.usUsagePage=1;rid.usUsage=2;rid.dwFlags=0;rid.hwndTarget=g_hwnd;
- RegisterRawInputDevices(&rid,1,sizeof(rid));
+ QueryPerformanceFrequency(&freq);
+ QueryPerformanceCounter(&lastTick);
+ ShowWindow(g_hwnd,SW_SHOW);
+ UpdateWindow(g_hwnd);
 
- DZResourceStore resources;std::string err;
- auto level=resources.loadPacked("assets/arena.txt.dzp",&err);
- if(level){
-  std::string s(level->begin(),level->end());std::istringstream in(s);
-  std::string line;while(std::getline(in,line))mapRows.push_back(line);
-  status="DZP level loaded: "+std::to_string(level->size())+" bytes";
- }else status="DZP level missing: "+err;
-
- QueryPerformanceFrequency(&freq);QueryPerformanceCounter(&lastTick);
- ShowWindow(g_hwnd,SW_SHOW);UpdateWindow(g_hwnd);focused=GetForegroundWindow()==g_hwnd;lockMouse(true);
-
- MSG msg{};LARGE_INTEGER fpsStart;QueryPerformanceCounter(&fpsStart);
- unsigned frames=0;char title[128];
+ MSG msg{};
  while(running){
-  while(PeekMessage(&msg,nullptr,0,0,PM_REMOVE)){TranslateMessage(&msg);DispatchMessage(&msg);}
-  LARGE_INTEGER now;QueryPerformanceCounter(&now);
+  while(PeekMessage(&msg,nullptr,0,0,PM_REMOVE)){
+   TranslateMessage(&msg);
+   DispatchMessage(&msg);
+  }
+  LARGE_INTEGER now;
+  QueryPerformanceCounter(&now);
   float dt=float(double(now.QuadPart-lastTick.QuadPart)/double(freq.QuadPart));
   lastTick=now;
   if(dt>.05f)dt=.05f;
   if(dt<0.0f)dt=0.0f;
-  update(dt);render();
-  ++frames;
-  const double elapsed=double(now.QuadPart-fpsStart.QuadPart)/double(freq.QuadPart);
-  if(elapsed>=1.0){
-   std::snprintf(title,sizeof(title),"DEADZONE | %u FPS | %.2f ms",unsigned(frames/elapsed),1000.0*elapsed/frames);
-   SetWindowTextA(g_hwnd,title);frames=0;fpsStart=now;
-  }
+  update(dt);
+  render();
  }
- lockMouse(false);
- if(worldList)glDeleteLists(worldList,1);
- if(materialTexture)glDeleteTextures(1,&materialTexture);
- wglMakeCurrent(nullptr,nullptr);wglDeleteContext(g_gl);ReleaseDC(g_hwnd,g_dc);
+ wglMakeCurrent(nullptr,nullptr);
+ wglDeleteContext(g_gl);
+ ReleaseDC(g_hwnd,g_dc);
  return 0;
 }
