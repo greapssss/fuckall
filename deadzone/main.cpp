@@ -188,6 +188,7 @@ typedef void (APIENTRY *PFNGLGETPROGRAMINFOLOGPROC)(GLuint,GLsizei,GLsizei*,GLch
 typedef void (APIENTRY *PFNGLUSEPROGRAMPROC)(GLuint);
 typedef GLint (APIENTRY *PFNGLGETUNIFORMLOCATIONPROC)(GLuint,const GLchar*);
 typedef void (APIENTRY *PFNGLUNIFORM1IPROC)(GLint,GLint);
+typedef void (APIENTRY *PFNGLUNIFORM3FPROC)(GLint,GLfloat,GLfloat,GLfloat);
 typedef void (APIENTRY *PFNGLUNIFORMMATRIX4FVPROC)(GLint,GLsizei,GLboolean,const GLfloat*);
 typedef void (APIENTRY *PFNGLACTIVETEXTUREPROC)(GLenum);
 typedef void (APIENTRY *PFNGLGENFRAMEBUFFERSPROC)(GLsizei,GLuint*);
@@ -208,6 +209,7 @@ static PFNGLGETPROGRAMINFOLOGPROC pGetProgramInfoLog;
 static PFNGLUSEPROGRAMPROC pUseProgram;
 static PFNGLGETUNIFORMLOCATIONPROC pGetUniformLocation;
 static PFNGLUNIFORM1IPROC pUniform1i;
+static PFNGLUNIFORM3FPROC pUniform3f;
 static PFNGLUNIFORMMATRIX4FVPROC pUniformMatrix4fv;
 static PFNGLACTIVETEXTUREPROC pActiveTexture;
 static PFNGLGENFRAMEBUFFERSPROC pGenFramebuffers;
@@ -219,6 +221,9 @@ static GLuint shadowFbo=0,shadowTex=0,lightingProgram=0,depthProgram=0;
 static GLint lightMatrixLoc=-1,shadowSamplerLoc=-1,albedoSamplerLoc=-1;
 static bool shadowsReady=false;
 static GLfloat lightViewMatrix[16]{};
+static GLint lightDirLoc=-1;
+static float worldLightX=.42f,worldLightY=.82f,worldLightZ=.38f;
+static float dayClock=0.0f;
 static constexpr int SHADOW_SIZE=1024;
 static bool loadGLProc(void** out,const char* name){
  *out=(void*)wglGetProcAddress(name);
@@ -247,9 +252,12 @@ static void multiplyMatrix(const GLfloat* a,const GLfloat* b,GLfloat* r){
  }
 }
 static void buildLightMatrix(GLfloat* out){
- GLfloat proj[16],view[16],eyeX=px-8.0f,eyeY=15.0f,eyeZ=pz+10.0f;
+ GLfloat proj[16],view[16];
+ float eyeX=px+worldLightX*22.0f,eyeY=worldLightY*22.0f,eyeZ=pz+worldLightZ*22.0f;
  glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(-15,15,-15,15,1,55);glGetFloatv(GL_PROJECTION_MATRIX,proj);glPopMatrix();
- float fx=8.0f,fy=-15.0f,fz=-10.0f;
+ float dx=worldLightX,dy=worldLightY,dz=worldLightZ;
+ float dl=std::sqrt(dx*dx+dy*dy+dz*dz);dx/=dl;dy/=dl;dz/=dl;
+ float fx=-dx,fy=-dy,fz=-dz;
  float fl=std::sqrt(fx*fx+fy*fy+fz*fz);fx/=fl;fy/=fl;fz/=fl;
  float sx=fz,sy=0,sz=-fx;float sl=std::sqrt(sx*sx+sz*sz);sx/=sl;sz/=sl;
  float ux=sy*fz-sz*fy,uy=sz*fx-sx*fz,uz=sx*fy-sy*fx;
@@ -268,18 +276,19 @@ static void initShadowSystem(){
  LOADPROC(pAttachShader,"glAttachShader");LOADPROC(pLinkProgram,"glLinkProgram");
  LOADPROC(pGetProgramiv,"glGetProgramiv");LOADPROC(pGetProgramInfoLog,"glGetProgramInfoLog");
  LOADPROC(pUseProgram,"glUseProgram");LOADPROC(pGetUniformLocation,"glGetUniformLocation");
- LOADPROC(pUniform1i,"glUniform1i");LOADPROC(pUniformMatrix4fv,"glUniformMatrix4fv");
+ LOADPROC(pUniform1i,"glUniform1i");LOADPROC(pUniform3f,"glUniform3f");LOADPROC(pUniformMatrix4fv,"glUniformMatrix4fv");
  LOADPROC(pActiveTexture,"glActiveTexture");LOADPROC(pGenFramebuffers,"glGenFramebuffers");
  LOADPROC(pBindFramebuffer,"glBindFramebuffer");LOADPROC(pFramebufferTexture2D,"glFramebufferTexture2D");
  LOADPROC(pCheckFramebufferStatus,"glCheckFramebufferStatus");LOADPROC(pDeleteFramebuffers,"glDeleteFramebuffers");
 #undef LOADPROC
- const char* dvs="#version 120\nuniform mat4 uLight; void main(){ gl_Position=uLight*gl_Vertex; }";
+ const char* dvs="#version 120\nuniform mat4 uLight; void main(){ gl_Position=uLight*gl_ModelViewMatrix*gl_Vertex; }";
  const char* dfs="#version 120\nvoid main(){ }";
- const char* lvs="#version 120\nuniform mat4 uLight; varying vec4 vShadow; varying vec3 vNormal; varying vec2 vUV; varying vec4 vColor; void main(){ gl_Position=ftransform(); vShadow=uLight*gl_Vertex; vNormal=normalize(gl_NormalMatrix*gl_Normal); vUV=gl_MultiTexCoord0.xy; vColor=gl_Color; }";
- const char* lfs="#version 120\nuniform sampler2D uShadow; uniform sampler2D uAlbedo; varying vec4 vShadow; varying vec3 vNormal; varying vec2 vUV; varying vec4 vColor; void main(){ vec3 n=normalize(vNormal); vec3 l=normalize(vec3(-0.42,0.82,0.38)); float diff=max(dot(n,l),0.0); vec3 q=vShadow.xyz/vShadow.w*0.5+0.5; float shade=1.0; if(q.x>0.0&&q.x<1.0&&q.y>0.0&&q.y<1.0&&q.z>0.0&&q.z<1.0){ float bias=max(0.0015*(1.0-dot(n,l)),0.00045); float sum=0.0; vec2 texel=1.0/vec2(1024.0); for(int x=-1;x<=1;++x)for(int y=-1;y<=1;++y){ float d=texture2D(uShadow,q.xy+vec2(float(x),float(y))*texel).r; sum+=(q.z-bias<=d)?1.0:0.0; } shade=0.22+0.78*(sum/9.0); } vec4 tex=texture2D(uAlbedo,vUV); vec3 base=vColor.rgb*tex.rgb; float light=0.32+0.68*diff; gl_FragColor=vec4(base*light*shade, vColor.a); }";
+ const char* lvs="#version 120\nuniform mat4 uLight; varying vec4 vShadow; varying vec3 vNormal; varying vec2 vUV; varying vec4 vColor; void main(){ gl_Position=ftransform(); vShadow=uLight*gl_ModelViewMatrix*gl_Vertex; vNormal=normalize(gl_NormalMatrix*gl_Normal); vUV=gl_MultiTexCoord0.xy; vColor=gl_Color; }";
+ const char* lfs="#version 120\nuniform sampler2D uShadow; uniform sampler2D uAlbedo; uniform vec3 uLightDir; varying vec4 vShadow; varying vec3 vNormal; varying vec2 vUV; varying vec4 vColor; void main(){ vec3 n=normalize(vNormal); vec3 l=normalize(uLightDir); float diff=max(dot(n,l),0.0); vec3 q=vShadow.xyz/vShadow.w*0.5+0.5; float shade=1.0; if(q.x>0.0&&q.x<1.0&&q.y>0.0&&q.y<1.0&&q.z>0.0&&q.z<1.0){ float bias=max(0.0015*(1.0-dot(n,l)),0.00045); float sum=0.0; vec2 texel=1.0/vec2(1024.0); for(int x=-1;x<=1;++x)for(int y=-1;y<=1;++y){ float d=texture2D(uShadow,q.xy+vec2(float(x),float(y))*texel).r; sum+=(q.z-bias<=d)?1.0:0.0; } shade=0.22+0.78*(sum/9.0); } vec4 tex=texture2D(uAlbedo,vUV); vec3 base=vColor.rgb*tex.rgb; float light=0.32+0.68*diff; gl_FragColor=vec4(base*light*shade, vColor.a); }";
  depthProgram=makeProgram(dvs,dfs);lightingProgram=makeProgram(lvs,lfs);
  if(!depthProgram||!lightingProgram)return;
  lightMatrixLoc=pGetUniformLocation(depthProgram,"uLight");
+ lightDirLoc=pGetUniformLocation(lightingProgram,"uLightDir");
  GLint lm=pGetUniformLocation(lightingProgram,"uLight");
  shadowSamplerLoc=pGetUniformLocation(lightingProgram,"uShadow");
  albedoSamplerLoc=pGetUniformLocation(lightingProgram,"uAlbedo");
@@ -297,44 +306,51 @@ static void initShadowSystem(){
 }
 
 static void render(){
- GLfloat lightVP[16]{};
+ GLfloat lightVP[16]{},cameraInverse[16]{},shadowTransform[16]{};
  if(shadowsReady){
   buildLightMatrix(lightVP);
   pBindFramebuffer(GL_FRAMEBUFFER,shadowFbo);
   glViewport(0,0,SHADOW_SIZE,SHADOW_SIZE);glDrawBuffer(GL_NONE);glClear(GL_DEPTH_BUFFER_BIT);
   glEnable(GL_DEPTH_TEST);glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
-  glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(-15,15,-15,15,1,55);
-  glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadMatrixf(lightViewMatrix);
+  glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();
+  glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
   pUseProgram(depthProgram);pUniformMatrix4fv(lightMatrixLoc,1,GL_FALSE,lightVP);
   drawCharacter();pUseProgram(0);
   glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);
-  glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
-  pBindFramebuffer(GL_FRAMEBUFFER,0);
+  glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);pBindFramebuffer(GL_FRAMEBUFFER,0);
  }
- glViewport(0,0,width,height);
- glClearColor(.35f,.48f,.62f,1.0f);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+ glViewport(0,0,width,height);glClearColor(.35f,.48f,.62f,1.0f);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  glMatrixMode(GL_PROJECTION);glLoadIdentity();
  float aspect=float(width)/float(height),viewH=16.0f;
  glOrtho(-viewH*aspect*.5f,viewH*aspect*.5f,-viewH*.5f,viewH*.5f,-80,80);
- glMatrixMode(GL_MODELVIEW);glLoadIdentity();
- glRotatef(43.0f,1,0,0);glTranslatef(-camX,-11.2f,-camZ-12.0f);
+ glMatrixMode(GL_MODELVIEW);glLoadIdentity();glRotatef(43.0f,1,0,0);glTranslatef(-camX,-9.38f,-camZ-8.78f);
  if(shadowsReady){
-  pUseProgram(lightingProgram);pUniformMatrix4fv(pGetUniformLocation(lightingProgram,"uLight"),1,GL_FALSE,lightVP);
-  pActiveTexture(GL_TEXTURE1);glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,shadowTex);
-  pActiveTexture(GL_TEXTURE0);
- }else{
-  glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);
- }
+  glPushMatrix();glLoadIdentity();glTranslatef(camX,9.38f,camZ+8.78f);glRotatef(-43.0f,1,0,0);
+  glGetFloatv(GL_MODELVIEW_MATRIX,cameraInverse);glPopMatrix();
+  multiplyMatrix(lightVP,cameraInverse,shadowTransform);
+  pUseProgram(lightingProgram);pUniformMatrix4fv(pGetUniformLocation(lightingProgram,"uLight"),1,GL_FALSE,shadowTransform);
+  float a=43.0f*PI/180.0f;
+  float ly=std::cos(a)*worldLightY-std::sin(a)*worldLightZ;
+  float lz=std::sin(a)*worldLightY+std::cos(a)*worldLightZ;
+  pUniform3f(lightDirLoc,worldLightX,ly,lz);
+  pActiveTexture(GL_TEXTURE1);glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,shadowTex);pActiveTexture(GL_TEXTURE0);
+ }else{glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);}
  glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,floorTex);glColor3f(1,1,1);
  glBegin(GL_QUADS);glNormal3f(0,1,0);
  glTexCoord2f(0,0);glVertex3f(-100,0,-100);glTexCoord2f(32,0);glVertex3f(100,0,-100);
  glTexCoord2f(32,32);glVertex3f(100,0,100);glTexCoord2f(0,32);glVertex3f(-100,0,100);glEnd();
- glBindTexture(GL_TEXTURE_2D,clothTex);drawCharacter();
- glDisable(GL_TEXTURE_2D);
- if(shadowsReady){pUseProgram(0);pActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,0);pActiveTexture(GL_TEXTURE0);}
+ glBindTexture(GL_TEXTURE_2D,clothTex);drawCharacter();glDisable(GL_TEXTURE_2D);
+ if(shadowsReady){pUseProgram(0);pActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,0);glDisable(GL_TEXTURE_2D);pActiveTexture(GL_TEXTURE0);}
  SwapBuffers(g_dc);
 }
 static void update(float dt){
+ dayClock+=dt*.10f;
+ float sunA=dayClock;
+ worldLightX=.42f+std::sin(sunA)*.22f;
+ worldLightY=.78f+std::sin(sunA*.7f)*.10f;
+ worldLightZ=.38f+std::cos(sunA)*.22f;
+ float sunLen=std::sqrt(worldLightX*worldLightX+worldLightY*worldLightY+worldLightZ*worldLightZ);
+ worldLightX/=sunLen;worldLightY/=sunLen;worldLightZ/=sunLen;
  float mx=0,mz=0;
  if(keys['W']||keys[VK_UP])mz-=1;
  if(keys['S']||keys[VK_DOWN])mz+=1;
