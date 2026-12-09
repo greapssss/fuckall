@@ -51,19 +51,26 @@ static void sphere(float x,float y,float z,float sx,float sy,float sz,
  glPopMatrix();
 }
 
+
 static void cube(float x,float y,float z,float sx,float sy,float sz,
                  float r,float g,float b){
- float x0=x-sx*.5f,x1=x+sx*.5f;
- float y0=y-sy*.5f,y1=y+sy*.5f;
- float z0=z-sz*.5f,z1=z+sz*.5f;
+ const float x0=x-sx*.5f,x1=x+sx*.5f,y0=y-sy*.5f,y1=y+sy*.5f,z0=z-sz*.5f,z1=z+sz*.5f;
+ const float v[6][4][3]={
+  {{x0,y0,z1},{x1,y0,z1},{x1,y1,z1},{x0,y1,z1}},
+  {{x1,y0,z0},{x0,y0,z0},{x0,y1,z0},{x1,y1,z0}},
+  {{x0,y0,z0},{x0,y0,z1},{x0,y1,z1},{x0,y1,z0}},
+  {{x1,y0,z1},{x1,y0,z0},{x1,y1,z0},{x1,y1,z1}},
+  {{x0,y1,z1},{x1,y1,z1},{x1,y1,z0},{x0,y1,z0}},
+  {{x0,y0,z0},{x1,y0,z0},{x1,y0,z1},{x0,y0,z1}}
+ };
+ const float n[6][3]={{0,0,1},{0,0,-1},{-1,0,0},{1,0,0},{0,1,0},{0,-1,0}};
+ const float uv[4][2]={{0,0},{1,0},{1,1},{0,1}};
  setColor(r,g,b);
  glBegin(GL_QUADS);
- glNormal3f(0,0,1); glVertex3f(x0,y0,z1);glVertex3f(x1,y0,z1);glVertex3f(x1,y1,z1);glVertex3f(x0,y1,z1);
- glNormal3f(0,0,-1);glVertex3f(x1,y0,z0);glVertex3f(x0,y0,z0);glVertex3f(x0,y1,z0);glVertex3f(x1,y1,z0);
- glNormal3f(-1,0,0);glVertex3f(x0,y0,z0);glVertex3f(x0,y0,z1);glVertex3f(x0,y1,z1);glVertex3f(x0,y1,z0);
- glNormal3f(1,0,0);glVertex3f(x1,y0,z1);glVertex3f(x1,y0,z0);glVertex3f(x1,y1,z0);glVertex3f(x1,y1,z1);
- glNormal3f(0,1,0);glVertex3f(x0,y1,z1);glVertex3f(x1,y1,z1);glVertex3f(x1,y1,z0);glVertex3f(x0,y1,z0);
- glNormal3f(0,-1,0);glVertex3f(x0,y0,z0);glVertex3f(x1,y0,z0);glVertex3f(x1,y0,z1);glVertex3f(x0,y0,z1);
+ for(int face=0;face<6;++face){
+  glNormal3fv(n[face]);
+  for(int k=0;k<4;++k){glTexCoord2f(uv[k][0],uv[k][1]);glVertex3fv(v[face][k]);}
+ }
  glEnd();
 }
 
@@ -151,7 +158,7 @@ static void facetedBall(float x,float y,float z,float sx,float sy,float sz,float
   float nz=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax);
   float nl=std::sqrt(nx*nx+ny*ny+nz*nz);if(nl<.0001f)nl=1;
   glNormal3f(nx/nl,ny/nl,nz/nl);
-  glVertex3f(x+ax,y+ay,z+az);glVertex3f(x+bx,y+by,z+bz);glVertex3f(x+cx,y+cy,z+cz);
+  glTexCoord2f(.5f+ax/(2*sx),.5f+ay/(2*sy));glVertex3f(x+ax,y+ay,z+az);glTexCoord2f(.5f+bx/(2*sx),.5f+by/(2*sy));glVertex3f(x+bx,y+by,z+bz);glTexCoord2f(.5f+cx/(2*sx),.5f+cy/(2*sy));glVertex3f(x+cx,y+cy,z+cz);
  }
  glEnd();
 }
