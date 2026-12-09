@@ -96,11 +96,7 @@ static void drawCharacter(){
 
  float swing=std::sin(walkTime)*.48f*walkBlend;
  float bob=std::abs(std::sin(walkTime*2.0f))*.045f*walkBlend;
- // Legs stay rooted; the upper body gets a small, soft walking bounce.
- glPushMatrix();glTranslatef(0,bob,0);
- // Oversized dark hoodie/body.
- sphere(0,.91f,0,.39f,.48f,.31f,.085f,.078f,.095f);
- // Short legs and chunky boots.
+ // Short legs and chunky boots stay planted at ground level.
  glPushMatrix();glTranslatef(-.19f,.43f,0);glRotatef(swing*45.0f,1,0,0);
  sphere(0,.12f,0,.15f,.23f,.16f,.055f,.052f,.065f);
  sphere(0,-.015f,-.075f,.22f,.13f,.29f,.045f,.043f,.052f);
@@ -109,6 +105,10 @@ static void drawCharacter(){
  sphere(0,.12f,0,.15f,.23f,.16f,.055f,.052f,.065f);
  sphere(0,-.015f,-.075f,.22f,.13f,.29f,.045f,.043f,.052f);
  glPopMatrix();
+ // Upper body gently follows the walking rhythm.
+ glPushMatrix();glTranslatef(0,bob,0);
+ // Oversized dark hoodie/body.
+ sphere(0,.91f,0,.39f,.48f,.31f,.085f,.078f,.095f);
  // Stubby sleeves / hands.
  glPushMatrix();glTranslatef(-.39f,1.02f,0);glRotatef(-swing*35.0f,1,0,0);
  sphere(0,0,0,.20f,.30f,.22f,.075f,.068f,.083f);
