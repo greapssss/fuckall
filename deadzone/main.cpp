@@ -3,6 +3,7 @@
 #include <windowsx.h>
 #include <gl/GL.h>
 #include <cmath>
+#include <cstdio>
 #include <string>
 #include <vector>
 #include <fstream>
