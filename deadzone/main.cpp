@@ -128,55 +128,81 @@ static void drawSnowTerrain(){
    float nl=std::sqrt(nx*nx+1.0f+nz*nz);
    float x=-extent+gx*step,z=-extent+gz*step;
    glNormal3f(nx/nl,1.0f/nl,nz/nl);
-   glTexCoord2f(x*.22f,z*.22f);
+   glTexCoord2f(x*.55f,z*.55f);
    glVertex3f(x,heights[gz][gx],z);
   }
  }
  glEnd();
 }
+
+static void facetedBall(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b){
+ // Deliberately flat-shaded octahedral form: no smooth normals or rounded sphere tessellation.
+ const float v[6][3]={{0,1,0},{0,-1,0},{-1,0,0},{1,0,0},{0,0,-1},{0,0,1}};
+ const int faces[8][3]={{0,2,4},{0,4,3},{0,3,5},{0,5,2},{1,4,2},{1,3,4},{1,5,3},{1,2,5}};
+ glBegin(GL_TRIANGLES);
+ for(int i=0;i<8;++i){
+  float shade=1.0f+((i*7%5)-2)*.045f;
+  glColor3f(r*shade,g*shade,b*shade);
+  float ax=v[faces[i][0]][0]*sx,ay=v[faces[i][0]][1]*sy,az=v[faces[i][0]][2]*sz;
+  float bx=v[faces[i][1]][0]*sx,by=v[faces[i][1]][1]*sy,bz=v[faces[i][1]][2]*sz;
+  float cx=v[faces[i][2]][0]*sx,cy=v[faces[i][2]][1]*sy,cz=v[faces[i][2]][2]*sz;
+  float nx=(by-ay)*(cz-az)-(bz-az)*(cy-ay);
+  float ny=(bz-az)*(cx-ax)-(bx-ax)*(cz-az);
+  float nz=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax);
+  float nl=std::sqrt(nx*nx+ny*ny+nz*nz);if(nl<.0001f)nl=1;
+  glNormal3f(nx/nl,ny/nl,nz/nl);
+  glVertex3f(x+ax,y+ay,z+az);glVertex3f(x+bx,y+by,z+bz);glVertex3f(x+cx,y+cy,z+cz);
+ }
+ glEnd();
+}
 static void drawCharacter(){
  glPushMatrix();
- glTranslatef(px,terrainHeight(px,pz)-.02f,pz);
+ glTranslatef(px,terrainHeight(px,pz)-.015f,pz);
  glRotatef(facing*180.0f/PI,0,1,0);
- float stride=std::sin(walkTime)*walkBlend;
- float bob=std::abs(std::sin(walkTime*2.0f))*.035f*walkBlend;
- // Four legs are animated independently so their paws remain close to the snow.
- // Compact warm-grey cat with an intentionally chunky PSX silhouette.
- sphere(0,.70f,.015f,.37f,.43f,.52f,.57f,.56f,.52f,10,7);
- sphere(0,.63f,-.405f,.23f,.25f,.055f,.78f,.73f,.64f,8,6);
- for(int side=-1;side<=1;side+=2)for(int front=0;front<=1;++front){
-  float lx=side*.235f,lz=front?-.29f:.31f;
-  float phase=stride*(front?1.0f:-1.0f)*(side==1?1.0f:-1.0f);
-  glPushMatrix();glTranslatef(lx,.38f,lz);glRotatef(phase*24.0f,1,0,0);
-  sphere(0,-.12f,0,.125f,.23f,.14f,.48f,.47f,.44f,8,6);
-  sphere(0,-.285f,-.045f,.16f,.105f,.205f,.70f,.66f,.59f,8,5);
+ const float stride=std::sin(walkTime)*walkBlend;
+ const float bob=std::abs(std::sin(walkTime*2.0f))*.025f*walkBlend;
+ // Bipedal Animal-Crossing-like proportions, built from hard-edged PSX pieces.
+ glPushMatrix();glTranslatef(0,bob,0);
+ // Head and ears: angular, flat-shaded low-poly shapes.
+ facetedBall(0,1.43f,-.04f,.43f,.40f,.35f,.72f,.68f,.61f);
+ spike(-.27f,1.70f,-.02f,-.28f,1.0f,0,.39f,.17f);
+ spike(.27f,1.70f,-.02f,.28f,1.0f,0,.39f,.17f);
+ // Face facing -Z.
+ cube(-.145f,1.45f,-.365f,.075f,.105f,.035f,.10f,.09f,.10f);
+ cube(.145f,1.45f,-.365f,.075f,.105f,.035f,.10f,.09f,.10f);
+ cube(-.16f,1.48f,-.388f,.022f,.028f,.012f,.95f,.91f,.80f);
+ cube(.13f,1.48f,-.388f,.022f,.028f,.012f,.95f,.91f,.80f);
+ cube(0,1.30f,-.385f,.14f,.075f,.075f,.88f,.79f,.70f);
+ cube(0,1.32f,-.432f,.045f,.035f,.025f,.30f,.20f,.20f);
+ // Torso / winter tunic.
+ cube(0,.88f,.015f,.48f,.57f,.30f,.34f,.43f,.52f);
+ cube(0,.88f,-.151f,.18f,.48f,.025f,.52f,.59f,.64f);
+ // Two arms swing opposite to the legs.
+ for(int side=-1;side<=1;side+=2){
+  float armSwing=-stride*side*.30f;
+  glPushMatrix();glTranslatef(side*.30f,1.04f,-.005f);
+  glRotatef(armSwing*57.2958f,1,0,0);
+  cube(0,-.17f,0,.17f,.38f,.19f,.42f,.49f,.57f);
+  cube(0,-.37f,-.025f,.18f,.15f,.20f,.76f,.67f,.57f);
   glPopMatrix();
  }
- glPushMatrix();glTranslatef(0,bob,0);
- // Curled tail behind the body.
- sphere(0,.82f,.48f,.16f,.17f,.25f,.53f,.51f,.47f,8,5);
- sphere(0,1.02f,.68f,.145f,.19f,.17f,.58f,.56f,.51f,8,5);
- sphere(0,1.22f,.77f,.13f,.18f,.14f,.63f,.60f,.55f,8,5);
- // Head, pointed ears and pink inner ears.
- sphere(0,1.36f,-.20f,.52f,.48f,.43f,.68f,.66f,.61f,10,7);
- spike(-.34f,1.66f,-.17f,-.38f,1.0f,0,.48f,.20f);
- spike(.34f,1.66f,-.17f,.38f,1.0f,0,.48f,.20f);
- sphere(-.39f,1.76f,-.245f,.09f,.16f,.055f,.78f,.48f,.47f,6,4);
- sphere(.39f,1.76f,-.245f,.09f,.16f,.055f,.78f,.48f,.47f,6,4);
- // Muzzle, nose, eyes and highlights.
- sphere(-.16f,1.26f,-.585f,.16f,.12f,.09f,.88f,.83f,.75f,8,5);
- sphere(.16f,1.26f,-.585f,.16f,.12f,.09f,.88f,.83f,.75f,8,5);
- sphere(0,1.30f,-.676f,.055f,.045f,.035f,.25f,.19f,.19f,6,4);
- sphere(-.205f,1.43f,-.565f,.065f,.095f,.045f,.12f,.11f,.12f,7,5);
- sphere(.205f,1.43f,-.565f,.065f,.095f,.045f,.12f,.11f,.12f,7,5);
- sphere(-.225f,1.465f,-.602f,.018f,.025f,.012f,.96f,.93f,.84f,5,4);
- sphere(.185f,1.465f,-.602f,.018f,.025f,.012f,.96f,.93f,.84f,5,4);
- for(int i=0;i<7;++i){
-  float t=PI*float(i)/6.0f;
-  sphere(std::sin(t)*.27f,1.00f,-.12f-std::cos(t)*.30f,
-         .045f,.05f,.045f,.36f,.34f,.31f,6,4);
+ // Two legs only; feet are broad and planted at y=0.
+ for(int side=-1;side<=1;side+=2){
+  float legSwing=stride*side*.34f;
+  glPushMatrix();glTranslatef(side*.14f,.40f,0);
+  glRotatef(legSwing*57.2958f,1,0,0);
+  cube(0,-.16f,0,.19f,.40f,.22f,.43f,.39f,.35f);
+  cube(0,-.365f,-.055f,.23f,.13f,.34f,.67f,.60f,.52f);
+  glPopMatrix();
  }
- sphere(0,.91f,-.45f,.065f,.07f,.05f,.82f,.66f,.35f,6,4);
+ // Tail, angular and segmented, attached to the back.
+ cube(0,.78f,.24f,.13f,.13f,.34f,.55f,.52f,.47f);
+ cube(0,.91f,.49f,.13f,.26f,.16f,.60f,.57f,.51f);
+ cube(0,1.06f,.55f,.13f,.15f,.13f,.65f,.61f,.54f);
+ // Pixel-noise accents: small irregular patches on the coat.
+ cube(-.14f,.91f,-.171f,.055f,.07f,.012f,.42f,.51f,.59f);
+ cube(.12f,.76f,-.171f,.045f,.045f,.012f,.28f,.37f,.46f);
+ glPopMatrix();
  glPopMatrix();
 }
 
