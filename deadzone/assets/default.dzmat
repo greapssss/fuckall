@@ -1,8 +1,7 @@
-DZMAT1
-type=concrete
+DZMAT3
 color=656765
-noise=55
-grime=45
-roughness=85
-scale=4
+roughness=82
 seed=7319
+node=circle,0.7,1,7,1,0.18,0.79,0.07,0.07,b9b7a9,
+node=noise,0.84,20,7319,1,0.5,0.5,1,1,777777,
+node=scratches,0.15,31,7401,1,0.5,0.5,1,1,777777,

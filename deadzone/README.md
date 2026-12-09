@@ -1,64 +1,46 @@
-# DEADZONE — integrated 3D + DZP build
+# DEADZONE / LITTLE TOWN — cozy low-poly winter delivery town
 
-Это единый игровой проект: Win32 + OpenGL 1.x fixed-function для настоящей
-полигональной 3D-сцены и встроенный DZP1 runtime-декодер для сжатых ресурсов.
+Win32 + OpenGL 2.1 (GLSL 1.20), один `main.cpp`, **ноль внешних ассетов** — всё процедурное.
+Exe ≈ 80 КБ (раньше ≈ 110 КБ).
 
 ## Сборка (MSYS2 UCRT64)
-
-Установи инструменты, если их нет:
 ```bash
 pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
-```
-
-Открой терминал **MSYS2 UCRT64**, перейди в папку DEADZONE и выполни:
-```bash
-cmake -S . -B build -G Ninja
-cmake --build build
-./build/DEADZONE.exe
+cmake -S . -B build -G Ninja && cmake --build build && ./build/DEADZONE.exe
 ```
 
 ## Управление
-- WASD — ходьба
-- Shift — бег
-- Space — прыжок (удержание повторяет прыжок при приземлении)
-- Мышь — обзор на 360°
-- ЛКМ — захват мыши
-- Esc — выход и освобождение курсора
+WASD/стрелки — ход (относительно камеры), Shift — бег, **Q/E — поворот камеры**, колесо — зум,
+1/2/3 — кот/медведь/заяц, **P — внутреннее разрешение (270 / 360 / 540 / native)**, Esc — выход.
 
-## Procedural Material Graph (DZMAT3)
+## Камера и настроение (v3)
+- Камера сверху под 45°, пружинно плывёт за котом с упреждением по движению (как в Animal Crossing).
+- Мрачный холодный сумрак: тусклое солнце, тёмный ambient, тёплые фонари/окна как единственные акценты.
+- Хроматическая аберрация (растёт к краям), плёночное зерно, сильная виньетка, десатурация, холодный грейд.
+- Оптимизация: следы хранят высоту (не считают каждый кадр), 5-угольные отпечатки, отсечение по дальности,
+  снежинки без тяжёлых вызовов, сглаживание dt против микрофризов, 12-tap bloom.
 
-Открой `tools/material_graph.html` в браузере — редактор работает офлайн. Он сохраняет не изображения, а компактный текстовый рецепт `DZMAT3`: базовый цвет, параметры и последовательность процедурных операций. Доступны шум/зерно, пятна, ржавчина, царапины, трещины, сколы, прямоугольники, контуры панелей, окружности, полосы, сетки и bitmap-типографика (латиница и цифры).
+## Что в картинке (ориентир — Easy Delivery Co.)
+- Рендер в низкое разрешение (360p по умолчанию) + апскейл nearest = «пиксельный» PS1-вайб.
+- Перспективная камера от третьего лица (раньше — ортогональная).
+- Закатное небо (градиент, свечение солнца, звёзды), туман, плавно переходящий в цвет горизонта.
+- Тёплое низкое солнце + холодные цветные тени, полусферический ambient, мягкие тени (PCF, 2048,
+  привязка к текселям — не мерцают), тени от ВСЕХ объектов, а не только от персонажа.
+- Точечные источники света от фонарей и окон (8 ближайших выбираются каждый кадр), мерцание.
+- Bloom по маске эмиссии (окна, фонари, искры снега), цветокор, виньетка, Bayer-дизеринг 40 уровней.
+- Снег: шумовая фактура в шейдере (вместо клетчатой текстуры), блики-искры, уплотнённый снег на тропах,
+  запечённый AO по вершинам, следы, снегопад.
+- Мир: 5 домов (светящиеся окна, снег на крышах, трубы, почтовые ящики), фонари, ~150 ёлок со снегом,
+  камни, кусты, снеговик, посылки. Всё статично в display lists.
+- Персонажи: шарф + рюкзак с посылкой, плавный хвост, ground-contact как раньше.
 
-Экспортируй `default.dzmat` и положи в `assets/default.dzmat`. Runtime читает рецепт и генерирует карты при запуске. Preview в редакторе — только визуализация вычисленного результата; PNG не является исходным ассетом и не экспортируется.
+## Что я нашёл в проекте
+- README описывал DZMAT/DZP как интегрированные, но `main.cpp` их не использовал — убрал из сборки
+  (`dzpack.cpp`/`dz_resource_store.cpp` лежат рядом, подключишь, когда уровень начнёт читаться из .dzp).
+- Терраин пересчитывался каждый кадр (96×96 синусов) — теперь один раз в display list.
+- Закомментирован баг `facetedBall`: `(i*7%7)` всегда 0 → у граней не было вариации тона. Исправлено.
+- Удалены: `build/` (артефакты), `dz_shadow.h` (дубликат, нигде не include'ился), `character_old_backup.txt`.
 
-## Что интегрировано
-- OpenGL 3D-сцена: перспектива, depth buffer, геометрия пола, стен, колонн,
-  укрытий и труб.
-- Процедурный генератор текстур на CPU: шум, пятна/грязь и вариации для бетона, ржавого металла, пола и краски.\n- OpenGL загружает полученную текстуру и применяет её к полу и геометрии сцены.\n- Рецепт материала читается из `assets/default.dzmat`.\n- DZP1-декодер компилируется непосредственно в игру.
-- `DZResourceStore` читает `assets/arena.txt.dzp`, распаковывает ресурс
-  и кэширует его в памяти.
-- Сжатый уровень находится в `assets/arena.txt.dzp`.
-
-## Примечания
-Это ранний интеграционный билд для проверки запуска, управления и связки
-движка с DZP. Уровень пока тестовый; загруженный конфиг ещё не управляет
-генерацией геометрии. OpenGL используется напрямую, без готового игрового
-движка. Нужна Windows и OpenGL-совместимый драйвер.
-
-Если сборка выдаст ошибку, пришли весь вывод терминала и я поправлю проект.
-
-
-## Legacy Material Graph (DZMAT2)
-
-Open `tools/material_graph.html` in a browser. It works offline. Add operators
-to the graph, enable/disable them, change strength, scale and seed, and reorder
-the stack. The editor previews Albedo, Normal, Roughness and AO maps and exports
-a `DZMAT2` procedural recipe.
-
-Export `default.dzmat` and copy it over `assets/default.dzmat`. Run the game
-from the `deadzone` directory so its relative asset paths resolve.
-
-The runtime evaluates the DZMAT2 legacy operator stack and the DZMAT3 shape/typography operators and uploads the generated
-Albedo map. Normal, Roughness and AO are generated by the shared material
-generator and previewed in the editor; shader-based use of those maps is a
-separate renderer integration step and is not claimed complete in this build.
+## Headless-превью (для разработки)
+`tools/headless_preview.cpp` + `tools/headless_shim` рендерят кадры на Linux через OSMesa — `previews/*.png`
+сделаны именно так (без GPU). Сборка: `g++ -std=c++17 -Itools/headless_shim -I. tools/headless_preview.cpp -lOSMesa`.
