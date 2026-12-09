@@ -94,7 +94,10 @@ static void drawCharacter(){
  glTranslatef(px,-.285f,pz);
  glRotatef(facing*180.0f/PI,0,1,0);
 
- float swing=std::sin(walkTime)*.22f*walkBlend;
+ float swing=std::sin(walkTime)*.48f*walkBlend;
+ float bob=std::abs(std::sin(walkTime*2.0f))*.045f*walkBlend;
+ // Legs stay rooted; the upper body gets a small, soft walking bounce.
+ glPushMatrix();glTranslatef(0,bob,0);
  // Oversized dark hoodie/body.
  sphere(0,.91f,0,.39f,.48f,.31f,.085f,.078f,.095f);
  // Short legs and chunky boots.
@@ -137,6 +140,7 @@ static void drawCharacter(){
   sphere(std::sin(a)*.32f,1.30f,std::cos(a)*.27f,
          .075f,.075f,.075f,.52f,.52f,.50f,7,5);
  }
+ glPopMatrix();
  glPopMatrix();
 }
 
@@ -283,7 +287,7 @@ static void initShadowSystem(){
  const char* dvs="#version 120\nuniform mat4 uLight; void main(){ gl_Position=uLight*gl_ModelViewMatrix*gl_Vertex; }";
  const char* dfs="#version 120\nvoid main(){ }";
  const char* lvs="#version 120\nuniform mat4 uLight; varying vec4 vShadow; varying vec3 vNormal; varying vec2 vUV; varying vec4 vColor; void main(){ gl_Position=ftransform(); vShadow=uLight*gl_ModelViewMatrix*gl_Vertex; vNormal=normalize(gl_NormalMatrix*gl_Normal); vUV=gl_MultiTexCoord0.xy; vColor=gl_Color; }";
- const char* lfs="#version 120\nuniform sampler2D uShadow; uniform sampler2D uAlbedo; uniform vec3 uLightDir; varying vec4 vShadow; varying vec3 vNormal; varying vec2 vUV; varying vec4 vColor; void main(){ vec3 n=normalize(vNormal); vec3 l=normalize(uLightDir); float diff=max(dot(n,l),0.0); vec3 q=vShadow.xyz/vShadow.w*0.5+0.5; float shade=1.0; if(q.x>0.0&&q.x<1.0&&q.y>0.0&&q.y<1.0&&q.z>0.0&&q.z<1.0){ float bias=max(0.0025*(1.0-dot(n,l)),0.0012); float sum=0.0; vec2 texel=1.0/vec2(1024.0); for(int x=-1;x<=1;++x)for(int y=-1;y<=1;++y){ float d=texture2D(uShadow,q.xy+vec2(float(x),float(y))*texel).r; sum+=(q.z-bias<=d)?1.0:0.0; } shade=0.48+0.52*(sum/9.0); } vec4 tex=texture2D(uAlbedo,vUV); vec3 base=vColor.rgb; float light=0.58+0.42*diff; gl_FragColor=vec4(base*light*shade, vColor.a); }";
+ const char* lfs="#version 120\nuniform sampler2D uShadow; uniform sampler2D uAlbedo; uniform vec3 uLightDir; varying vec4 vShadow; varying vec3 vNormal; varying vec2 vUV; varying vec4 vColor; void main(){ vec3 n=normalize(vNormal); vec3 l=normalize(uLightDir); float diff=max(dot(n,l),0.0); vec3 q=vShadow.xyz/vShadow.w*0.5+0.5; float shade=1.0; if(q.x>0.0&&q.x<1.0&&q.y>0.0&&q.y<1.0&&q.z>0.0&&q.z<1.0){ float bias=max(0.0025*(1.0-dot(n,l)),0.0012); float sum=0.0; vec2 texel=1.0/vec2(1024.0); for(int x=-1;x<=1;++x)for(int y=-1;y<=1;++y){ float d=texture2D(uShadow,q.xy+vec2(float(x),float(y))*texel).r; sum+=(q.z-bias<=d)?1.0:0.0; } shade=0.48+0.52*(sum/9.0); } vec4 tex=texture2D(uAlbedo,vUV); float vertexBrightness=max(max(vColor.r,vColor.g),vColor.b); vec3 base=(vertexBrightness>0.70)?tex.rgb:vColor.rgb; float light=0.58+0.42*diff; gl_FragColor=vec4(base*light*shade, vColor.a); }";
  depthProgram=makeProgram(dvs,dfs);lightingProgram=makeProgram(lvs,lfs);
  if(!depthProgram||!lightingProgram)return;
  lightMatrixLoc=pGetUniformLocation(depthProgram,"uLight");
@@ -349,15 +353,17 @@ static void update(float dt){
  if(keys['A']||keys[VK_LEFT])mx-=1;
  if(keys['D']||keys[VK_RIGHT])mx+=1;
  float len=std::sqrt(mx*mx+mz*mz);
- float target=len>0?1.0f:0.0f;
- walkBlend+=(target-walkBlend)*std::min(1.0f,dt*12.0f);
+ float targetWalk=len>0?1.0f:0.0f;
+ walkBlend+=(targetWalk-walkBlend)*(1.0f-std::exp(-dt*9.0f));
  if(len>0){
   mx/=len;mz/=len;
   float speed=(keys[VK_SHIFT]?5.0f:2.8f);
   px+=mx*speed*dt;
   pz+=mz*speed*dt;
-  facing=std::atan2(-mx,-mz);
-  walkTime+=dt*10.0f;
+  float targetFacing=std::atan2(-mx,-mz);
+  float angleDelta=std::atan2(std::sin(targetFacing-facing),std::cos(targetFacing-facing));
+  facing+=angleDelta*(1.0f-std::exp(-dt*8.0f));
+  walkTime+=dt*(keys[VK_SHIFT]?13.0f:10.0f);
  }
  // Smooth camera follow.
  float follow=1.0f-std::exp(-dt*5.5f); camX+=(px-camX)*follow; camZ+=(pz-camZ)*follow;
