@@ -361,7 +361,6 @@ static void rigLimb(float x,float y,float z,float upper,float lower,float swing,
 static void drawRigCharacter(int species,float x,float z,float yaw,float wp,float rp,float walkW,float runW,int idleKind,float idleT){
  const float w=std::clamp(walkW,0.0f,1.0f),run=std::clamp(runW,0.0f,1.0f),idle=std::clamp(1.0f-w-run,0.0f,1.0f);
  const float walkS=std::sin(wp),runS=std::sin(rp),phase=wp*w+rp*run;
- const float stride=walkS*.52f*w+runS*.92f*run;
  const float bounce=(.5f-.5f*std::cos(wp*2.0f))*.018f*w+(.5f-.5f*std::cos(rp*2.0f))*.05f*run;
  const float bodyPitch=1.8f*w+9.5f*run+std::sin(rp)*1.7f*run;
  const float bodySway=std::sin(wp*2.0f)*1.4f*w+std::sin(rp*2.0f)*4.2f*run+
@@ -372,7 +371,6 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  const bool bear=species==SPECIES_BEAR,bunny=species==SPECIES_BUNNY;
  const float furR=bear?.52f:(bunny?.82f:.80f),furG=bear?.34f:(bunny?.72f:.55f),furB=bear?.24f:(bunny?.62f:.34f);
  const float headR=furR*1.05f,headG=furG*1.05f,headB=furB*1.05f;
- const float stride=std::sin(phase)*amount,bounce=(.5f-.5f*std::cos(phase*2.0f))*0.035f*amount;
  const float ts=bear?1.12f:(bunny?.91f:1.0f);
  glPushMatrix();glTranslatef(x,terrainHeight(x,z)+.065f,z);glRotatef(yaw*180.0f/PI,0,1,0);
  glPushMatrix();glTranslatef(0,bounce+breath,0);glRotatef(-bodyPitch,1,0,0);glRotatef(bodySway,0,0,1);
@@ -381,7 +379,7 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  if(!bear&&!bunny)facetedBall(0,.96f,-.17f,.20f,.30f,.15f,.96f,.88f,.76f);                // cream belly
  // delivery kit: scarf + backpack with a parcel
  facetedBall(0,1.42f,-.01f,.275f,.085f,.255f,.82f,.20f,.23f);
- facetedBall(.15f+std::sin(phase*2)*.02f*amount,1.26f,.19f,.075f,.20f,.05f,.74f,.17f,.20f);
+ facetedBall(.15f+std::sin(phase*2)*.02f*(w+run),1.26f,.19f,.075f,.20f,.05f,.74f,.17f,.20f);
  cube(0,1.02f,.33f,.42f,.46f,.22f,.28f,.45f,.62f);cube(0,1.02f,.445f,.30f,.30f,.04f,.22f,.36f,.50f);
  cube(0,1.34f,.33f,.32f,.22f,.22f,.82f,.66f,.42f);cube(0,1.34f,.33f,.05f,.23f,.23f,.95f,.30f,.30f);
  glPushMatrix();glTranslatef(0,1.64f,-.045f);glRotatef(bodyPitch*.24f+idleNod,1,0,0);glRotatef(idleLook,0,1,0);
@@ -454,7 +452,7 @@ static void drawSnowTrail(){
  }
  glDepthFunc(GL_LESS);
 }
-static const int NFLAKE=700;static float flake[NFLAKE][3];static bool flakesInit=false;
+static const int NFLAKE=460;static float flake[NFLAKE][3];static bool flakesInit=false;
 static void updateFlakes(float dt){
  const float floorY=terrainHeight(px,pz)+.2f;
  if(!flakesInit){for(int i=0;i<NFLAKE;++i){flake[i][0]=px+rr(-16,16);flake[i][1]=rr(0,10);flake[i][2]=pz+rr(-16,16);}flakesInit=true;}
@@ -495,12 +493,17 @@ void main(){
  else{
   vec3 l=normalize(uLightDir); float ndl=dot(n,l);
   vec3 q=vShadow.xyz/vShadow.w*0.5+0.5; float lit=1.0;
-  if(q.x>0.0&&q.x<1.0&&q.y>0.0&&q.y<1.0&&q.z<1.0){
-   float bias=0.0010+0.0020*(1.0-clamp(ndl,0.0,1.0)); float s=0.0;
-   for(int x=-1;x<=1;++x)for(int y=-1;y<=1;++y){
-    float d=texture2D(uShadow,q.xy+vec2(float(x),float(y))*uShadowTexel*1.3).r; s+=(q.z-bias<=d)?1.0:0.0; }
-   lit=s/9.0;
-   float edge=min(min(q.x,1.0-q.x),min(q.y,1.0-q.y)); lit=mix(1.0,lit,smoothstep(0.0,0.06,edge));
+  if(q.x>0.0&&q.x<1.0&&q.y>0.0&&q.y<1.0&&q.z>0.0&&q.z<1.0){
+   float bias=0.0016+0.0028*(1.0-clamp(ndl,0.0,1.0));
+   vec2 t=vec2(uShadowTexel*1.35);
+   float s=0.0;
+   s+=(q.z-bias<=texture2D(uShadow,q.xy).r)?1.0:0.0;
+   s+=(q.z-bias<=texture2D(uShadow,q.xy+vec2(t.x,0.0)).r)?1.0:0.0;
+   s+=(q.z-bias<=texture2D(uShadow,q.xy-vec2(t.x,0.0)).r)?1.0:0.0;
+   s+=(q.z-bias<=texture2D(uShadow,q.xy+vec2(0.0,t.y)).r)?1.0:0.0;
+   s+=(q.z-bias<=texture2D(uShadow,q.xy-vec2(0.0,t.y)).r)?1.0:0.0;
+   lit=s*0.2;
+   float edge=min(min(q.x,1.0-q.x),min(q.y,1.0-q.y)); lit=mix(1.0,lit,smoothstep(0.0,0.05,edge));
   }
   float wrap=clamp((ndl+0.18)/1.18,0.0,1.0);
   vec3 sunCol=vec3(0.95,0.74,0.58)*0.62;
@@ -520,7 +523,7 @@ void main(){
   col=base*light;
   if(uMode==1){
    vec2 cell=floor(vWorld.xz*7.0); float h=hash(cell);
-   float tw=step(0.994,h)*(0.5+0.5*sin(uTime*2.5+h*60.0))*(0.35+0.65*lit);
+   float tw=step(0.994,h)*0.42*(0.35+0.65*lit);
    col+=vec3(0.8,0.88,1.0)*tw*0.55; emis=tw*0.18;
   }
   col=mix(col,vColor.rgb*1.15,emis);
@@ -560,16 +563,16 @@ void main(){
  vec4 cg=texture2D(uTex,snap(vUV));
  vec3 col=vec3(texture2D(uTex,snap(vUV+off)).r,cg.g,texture2D(uTex,snap(vUV-off)).b);
  vec3 bl=vec3(0.0); float tw=0.0;
- for(int i=0;i<12;++i){
-  float a=float(i)*2.39996; float r=sqrt((float(i)+0.5)/12.0)*9.0;
-  vec4 s=texture2D(uTex,vUV+vec2(cos(a),sin(a))*r/uRes); float w=1.0-r/10.0;
+ for(int i=0;i<8;++i){
+  float a=float(i)*2.39996; float r=sqrt((float(i)+0.5)/8.0)*7.0;
+  vec4 s=texture2D(uTex,vUV+vec2(cos(a),sin(a))*r/uRes); float w=1.0-r/8.0;
   bl+=s.rgb*s.a*w; tw+=w; }
  col=clamp(col+bl/tw*1.25,0.0,1.0);
  float l=dot(col,vec3(0.299,0.587,0.114)); col=mix(vec3(l),col,0.80);       // desaturate
  col=mix(col,col*col*(3.0-2.0*col),0.55);                                   // heavier contrast
  col*=vec3(0.90,0.97,1.08);                                                 // cold grade
  col*=1.0-r2*1.5;                                                           // vignette
- col+=(hash(floor(vUV*uRes)+fract(uTime)*91.0)-0.5)*0.045;                  // film grain
+ col+=(hash(floor(vUV*uRes))-0.5)*0.025;                  // film grain
  float d=bayer4(floor(vUV*uRes))-0.47;
  col=floor(max(col,0.0)*40.0+d+0.5)/40.0;
  gl_FragColor=vec4(col,1.0);
@@ -580,7 +583,7 @@ static GLuint shadowFbo=0,shadowTex=0,rtFbo=0,rtColor=0,rtDepth=0;
 static GLuint progLit=0,progDepth=0,progSky=0,progPost=0;
 static int rtW=0,rtH=0,pixMode=1;static const int pixModes[]={270,360,540,0};
 static bool fancy=false;
-static constexpr int SHADOW_SIZE=2048;static const float SHADOW_HALF=15.0f;
+static constexpr int SHADOW_SIZE=1024;static const float SHADOW_HALF=18.0f;
 static float sunX=-.62f,sunY=.46f,sunZ=.30f;
 static const float FOG_COL[3]={.17f,.19f,.27f};
 
@@ -608,7 +611,7 @@ static void ensureTargets(){
  if(pCheckFramebufferStatus(K_FB)!=K_FB_OK)fancy=false;
  pBindFramebuffer(K_FB,0);
 }
-static void drawWorld(){glCallList(listWorld);drawSnowTrail();drawCharacters();}
+static void drawWorld(){glCallList(listWorld);drawCharacters();}
 
 static void render(){
  float aspect=float(width)/float(height);
@@ -619,7 +622,7 @@ static void render(){
   glMatrixMode(GL_MODELVIEW);glLoadIdentity();glTranslatef(0,0,-dist);glRotatef(CAM_PITCH,1,0,0);glRotatef(camYaw*57.29578f,0,1,0);glTranslatef(-camX,-(terrainHeight(camX,camZ)+.9f),-camZ);
   GLfloat lp[]={sunX,sunY,sunZ,0};glLightfv(GL_LIGHT0,GL_POSITION,lp);
   glEnable(GL_FOG);glFogi(GL_FOG_MODE,GL_EXP2);glFogf(GL_FOG_DENSITY,.02f);glFogfv(GL_FOG_COLOR,FOG_COL);
-  glEnable(GL_LIGHTING);glCallList(listTerrain);drawWorld();glDisable(GL_LIGHTING);glDisable(GL_FOG);return;
+  glEnable(GL_LIGHTING);glCallList(listTerrain);drawSnowTrail();drawWorld();glDisable(GL_LIGHTING);glDisable(GL_FOG);return;
  }
  ensureTargets();
  const float sl=std::sqrt(sunX*sunX+sunY*sunY+sunZ*sunZ),sx=sunX/sl,sy=sunY/sl,sz=sunZ/sl;
@@ -639,17 +642,20 @@ static void render(){
   glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(-SHADOW_HALF,SHADOW_HALF,-SHADOW_HALF,SHADOW_HALF,1,90);glGetFloatv(GL_PROJECTION_MATRIX,proj);glPopMatrix();
   matMul(proj,view,lightVP);
  }
- // ---- shadow pass
- pBindFramebuffer(K_FB,shadowFbo);glViewport(0,0,SHADOW_SIZE,SHADOW_SIZE);glClear(GL_DEPTH_BUFFER_BIT);
- glEnable(GL_DEPTH_TEST);glColorMask(0,0,0,0);
- glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
+  // ---- shadow pass
+ pBindFramebuffer(K_FB,shadowFbo);
+ glViewport(0,0,SHADOW_SIZE,SHADOW_SIZE);
+ glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);glDisable(GL_BLEND);
+ glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);glClearDepth(1.0);glClear(GL_DEPTH_BUFFER_BIT);
+ glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();
+ glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
  pUseProgram(progDepth);pUniformMatrix4fv(pGetUniformLocation(progDepth,"uLight"),1,GL_FALSE,lightVP);
- glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(2,4);
+ glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(1.0f,1.5f);
  glCallList(listWorld);drawCharacters();
  glDisable(GL_POLYGON_OFFSET_FILL);
  glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);
- glColorMask(1,1,1,1);
- // ---- main pass into the low-res target
+ glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
+// ---- main pass into the low-res target
  pBindFramebuffer(K_FB,rtFbo);glViewport(0,0,rtW,rtH);glClearColor(FOG_COL[0],FOG_COL[1],FOG_COL[2],0);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  float cy=std::cos(camYaw),sy_=std::sin(camYaw),cp=std::cos(pitchR),sp=std::sin(pitchR);
  float fw[3]={cp*sy_,-sp,-cp*cy},rg[3]={cy,0,sy_},up[3]={sy_*sp,cp,-cy*sp};
@@ -684,13 +690,13 @@ static void render(){
   std::sort(o.begin(),o.end());float lp[24]{},lc[24]{};
   for(int k=0;k<8&&k<n;++k){const float*L=&lightsW[o[k].second*6];
    lp[k*3]=mv[0]*L[0]+mv[4]*L[1]+mv[8]*L[2]+mv[12];lp[k*3+1]=mv[1]*L[0]+mv[5]*L[1]+mv[9]*L[2]+mv[13];lp[k*3+2]=mv[2]*L[0]+mv[6]*L[1]+mv[10]*L[2]+mv[14];
-   float fl=.92f+.08f*std::sin(gTime*7.0f+k*2.3f);lc[k*3]=L[3]*fl;lc[k*3+1]=L[4]*fl;lc[k*3+2]=L[5]*fl;}
+   float fl=1.0f;lc[k*3]=L[3]*fl;lc[k*3+1]=L[4]*fl;lc[k*3+2]=L[5]*fl;}
   pUniform3fv(pGetUniformLocation(progLit,"uLampPos"),8,lp);pUniform3fv(pGetUniformLocation(progLit,"uLampCol"),8,lc);
  }
  glBindTexture(GL_TEXTURE_2D,shadowTex);
  GLint modeLoc=pGetUniformLocation(progLit,"uMode");
  pUniform1i(modeLoc,1);glCallList(listTerrain);
- pUniform1i(modeLoc,0);drawWorld();
+ pUniform1i(modeLoc,0);drawSnowTrail();drawWorld();
  pUniform1i(modeLoc,2);drawFlakes();
  pUseProgram(0);
  // ---- post: nearest-neighbour upscale, bloom, grade, dither
@@ -765,7 +771,9 @@ static void initRenderer(){
    pGenFramebuffers(1,&shadowFbo);glGenTextures(1,&shadowTex);glBindTexture(GL_TEXTURE_2D,shadowTex);
    glTexImage2D(GL_TEXTURE_2D,0,K_DEPTH24,SHADOW_SIZE,SHADOW_SIZE,0,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,nullptr);
    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
-   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,K_CLAMP_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,K_CLAMP_EDGE);
+   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,0x812D);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,0x812D);
+   const GLfloat shadowBorder[4]={1.0f,1.0f,1.0f,1.0f};glTexParameterfv(GL_TEXTURE_2D,0x1004,shadowBorder);
+   glTexParameteri(GL_TEXTURE_2D,0x884C,0);
    pBindFramebuffer(K_FB,shadowFbo);glDrawBuffer(GL_NONE);glReadBuffer(GL_NONE);
    pFramebufferTexture2D(K_FB,K_DEPTH_ATT,GL_TEXTURE_2D,shadowTex,0);
    fancy=pCheckFramebufferStatus(K_FB)==K_FB_OK;pBindFramebuffer(K_FB,0);
