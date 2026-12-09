@@ -109,21 +109,27 @@ static void drawSnowTerrain(){
  const int cells=96;
  const float extent=60.0f;
  const float step=(extent*2.0f)/cells;
+ float heights[97][97];
+ for(int iz=0;iz<=cells;++iz)for(int ix=0;ix<=cells;++ix){
+  float x=-extent+ix*step,z=-extent+iz*step;
+  heights[iz][ix]=terrainHeight(x,z);
+ }
  glColor3f(1,1,1);
  glBegin(GL_TRIANGLES);
  for(int iz=0;iz<cells;++iz)for(int ix=0;ix<cells;++ix){
-  float x0=-extent+ix*step,z0=-extent+iz*step;
-  float x1=x0+step,z1=z0+step;
-  float coords[6][2]={{x0,z0},{x1,z0},{x1,z1},{x0,z0},{x1,z1},{x0,z1}};
+  int vx[6]={ix,ix+1,ix+1,ix,ix+1,ix};
+  int vz[6]={iz,iz,iz+1,iz,iz+1,iz+1};
   for(int k=0;k<6;++k){
-   float x=coords[k][0],z=coords[k][1];
-   float y=terrainHeight(x,z),e=.12f;
-   float nx=-(terrainHeight(x+e,z)-terrainHeight(x-e,z))/(2*e);
-   float nz=-(terrainHeight(x,z+e)-terrainHeight(x,z-e))/(2*e);
+   int gx=vx[k],gz=vz[k];
+   int xm=std::max(0,gx-1),xp=std::min(cells,gx+1);
+   int zm=std::max(0,gz-1),zp=std::min(cells,gz+1);
+   float nx=-(heights[gz][xp]-heights[gz][xm])/((xp-xm)*step);
+   float nz=-(heights[zp][gx]-heights[zm][gx])/((zp-zm)*step);
    float nl=std::sqrt(nx*nx+1.0f+nz*nz);
+   float x=-extent+gx*step,z=-extent+gz*step;
    glNormal3f(nx/nl,1.0f/nl,nz/nl);
    glTexCoord2f(x*.22f,z*.22f);
-   glVertex3f(x,y,z);
+   glVertex3f(x,heights[gz][gx],z);
   }
  }
  glEnd();
@@ -134,7 +140,8 @@ static void drawCharacter(){
  glRotatef(facing*180.0f/PI,0,1,0);
  float stride=std::sin(walkTime)*walkBlend;
  float bob=std::abs(std::sin(walkTime*2.0f))*.035f*walkBlend;
- // Four legs are animated independently so their paws remain close to the snow.\n // Compact warm-grey cat with an intentionally chunky PSX silhouette.
+ // Four legs are animated independently so their paws remain close to the snow.
+ // Compact warm-grey cat with an intentionally chunky PSX silhouette.
  sphere(0,.70f,.015f,.37f,.43f,.52f,.57f,.56f,.52f,10,7);
  sphere(0,.63f,-.405f,.23f,.25f,.055f,.78f,.73f,.64f,8,6);
  for(int side=-1;side<=1;side+=2)for(int front=0;front<=1;++front){
@@ -145,7 +152,8 @@ static void drawCharacter(){
   sphere(0,-.285f,-.045f,.16f,.105f,.205f,.70f,.66f,.59f,8,5);
   glPopMatrix();
  }
- glPushMatrix();glTranslatef(0,bob,0);\n // Curled tail behind the body.
+ glPushMatrix();glTranslatef(0,bob,0);
+ // Curled tail behind the body.
  sphere(0,.82f,.48f,.16f,.17f,.25f,.53f,.51f,.47f,8,5);
  sphere(0,1.02f,.68f,.145f,.19f,.17f,.58f,.56f,.51f,8,5);
  sphere(0,1.22f,.77f,.13f,.18f,.14f,.63f,.60f,.55f,8,5);
