@@ -81,6 +81,30 @@ static const int NH=int(sizeof(houses)/sizeof(houses[0]));
 static const float PLAZA_X=0,PLAZA_Z=-6;
 static const float lampPts[][2]={{-2.9f,3.5f},{2.9f,3.5f},{-5.4f,-8.5f},{5.4f,-8.5f},{-3.2f,-14.5f},{3.2f,-14.5f},{-1.5f,13},{2.5f,21}};
 static const int NLAMP=int(sizeof(lampPts)/sizeof(lampPts[0]));
+// New town districts: apartment blocks, shops, garages and a small park.
+struct CityBlock{float x,z,w,d,h;float r,g,b;};
+static const CityBlock apartments[]={
+ {-25.0f,31.0f,13.0f,8.0f,8.8f,.55f,.57f,.58f},
+ {-7.0f,39.0f,14.0f,8.5f,9.4f,.66f,.58f,.48f},
+ {14.0f,31.0f,13.0f,8.0f,8.6f,.49f,.56f,.59f},
+ {32.0f,24.0f,12.0f,8.0f,8.2f,.61f,.53f,.49f}
+};
+static const int NAPART=int(sizeof(apartments)/sizeof(apartments[0]));
+static const CityBlock shops[]={
+ {-14.0f,10.0f,7.0f,6.0f,3.8f,.62f,.48f,.38f},
+ { -5.0f,12.0f,7.0f,6.0f,4.0f,.43f,.52f,.54f},
+ {  5.0f,12.0f,7.0f,6.0f,3.8f,.60f,.43f,.36f},
+ { 14.0f,10.0f,7.0f,6.0f,3.9f,.48f,.51f,.42f}
+};
+static const int NSHOP=int(sizeof(shops)/sizeof(shops[0]));
+struct Road{float ax,az,bx,bz;};
+static const Road cityRoads[]={
+ {-34,43,34,43},{-34,20,34,20},{-34,-2,34,-2},
+ {-34,43,-34,-2},{-12,43,-12,-2},{10,43,10,-2},{32,43,32,-2},
+ {-12,20,10,20},{10,20,32,20}
+};
+static const int NROAD=int(sizeof(cityRoads)/sizeof(cityRoads[0]));
+
 
 static float houseYaw(int i){return std::atan2(PLAZA_X-houses[i].x,PLAZA_Z-houses[i].z);}
 static void doorPos(int i,float off,float&x,float&z){
@@ -105,6 +129,14 @@ static float pathDist(float x,float z){
  return std::max(0.0f,std::min(best,pd));
 }
 
+static float roadDist(float x,float z){
+ float best=1e9f;
+ for(int i=0;i<NROAD;++i){const Road&r=cityRoads[i];float dx=r.bx-r.ax,dz=r.bz-r.az;
+  float t=((x-r.ax)*dx+(z-r.az)*dz)/(dx*dx+dz*dz);t=std::clamp(t,0.0f,1.0f);
+  float ex=r.ax+dx*t-x,ez=r.az+dz*t-z;best=std::min(best,std::sqrt(ex*ex+ez*ez));
+ }
+ return best;
+}
 static float terrainHeight(float x,float z){
  auto mound=[&](float x0,float z0,float r,float h){float dx=x-x0,dz=z-z0;return h*std::exp(-(dx*dx+dz*dz)/(r*r));};
  float h=0.42f*std::sin(x*0.105f+0.4f)*std::cos(z*0.092f-0.7f)+0.27f*std::sin((x+z)*0.065f)+0.17f*std::cos(x*0.19f-z*0.14f);
@@ -113,6 +145,8 @@ static float terrainHeight(float x,float z){
  // flatten building sites and the plaza so houses sit on level ground
  float w=sstep(4.0f,9.5f,std::sqrt((x-PLAZA_X)*(x-PLAZA_X)+(z-PLAZA_Z)*(z-PLAZA_Z)));
  for(int i=0;i<NH;++i){float dx=x-houses[i].x,dz=z-houses[i].z;w*=sstep(houses[i].w*.8f,houses[i].w*.8f+4.5f,std::sqrt(dx*dx+dz*dz));}
+ for(int i=0;i<NAPART;++i){float dx=x-apartments[i].x,dz=z-apartments[i].z;w*=sstep(6.0f,10.0f,std::sqrt(dx*dx+dz*dz));}
+ for(int i=0;i<NSHOP;++i){float dx=x-shops[i].x,dz=z-shops[i].z;w*=sstep(4.0f,7.5f,std::sqrt(dx*dx+dz*dz));}
  return 0.12f+(h-0.12f)*w;
 }
 static float snowDepth(float x,float z){
@@ -293,11 +327,84 @@ static void drawHouse(int i){
  float mz=H.z+std::cos(houseYaw(i))*(D*.5f+1.5f)-std::sin(houseYaw(i))*(W*.5f+.2f);
  mailbox(mx,mz,houseYaw(i));
 }
+static void drawApartment(const CityBlock&B){
+ float y=snowSurface(B.x,B.z),W=B.w,D=B.d,H=B.h;
+ cube(B.x,y+H*.5f,B.z,W,H,D,B.r,B.g,B.b);
+ cube(B.x,y+.22f,B.z,W+.35f,.44f,D+.35f,.31f,.32f,.34f);
+ // Flat roof with a low parapet: austere panel-block silhouette.
+ cube(B.x,y+H+.12f,B.z,W+.35f,.24f,D+.35f,.34f,.35f,.36f);
+ for(int floor=0;floor<3;++floor){
+  float wy=y+1.65f+floor*2.15f;
+  for(int side=-1;side<=1;++side){
+   float wx=B.x+side*W*.31f;
+   cube(wx,wy,B.z+D*.5f+.035f,1.22f,1.12f,.07f,.20f,.25f,.29f);
+   cube(wx,wy,B.z+D*.5f+.08f,1.02f,.91f,.035f,.77f,.68f,.48f,.12f);
+   cube(wx,wy,B.z+D*.5f+.105f,.055f,.94f,.025f,.24f,.27f,.29f);
+  }
+  for(int side=-1;side<=1;++side){
+   float wz=B.z+side*D*.30f;
+   cube(B.x+W*.5f+.035f,wy,wz,.07f,1.12f,1.18f,.20f,.24f,.28f);
+   cube(B.x+W*.5f+.08f,wy,wz,.035f,.91f,.98f,.74f,.66f,.47f,.10f);
+  }
+ }
+ // Entrance and shallow canopy.
+ cube(B.x,y+1.05f,B.z+D*.5f+.10f,1.05f,2.1f,.12f,.25f,.27f,.28f);
+ cube(B.x,y+2.25f,B.z+D*.5f+.38f,2.0f,.18f,.8f,.35f,.37f,.38f);
+}
+static void drawShop(const CityBlock&B,int index){
+ float y=snowSurface(B.x,B.z);
+ cube(B.x,y+B.h*.5f,B.z,B.w,B.h,B.d,B.r,B.g,B.b);
+ cube(B.x,y+B.h+.16f,B.z,B.w+.35f,.32f,B.d+.35f,.25f,.27f,.29f);
+ // Recessed storefront and a coloured sign band.
+ cube(B.x,y+1.35f,B.z+B.d*.5f+.035f,B.w*.70f,1.85f,.08f,.18f,.22f,.24f);
+ cube(B.x,y+1.45f,B.z+B.d*.5f+.09f,B.w*.59f,1.48f,.04f,.62f,.68f,.65f,.14f);
+ cube(B.x,y+B.h-.48f,B.z+B.d*.5f+.12f,B.w*.92f,.62f,.16f,.72f,.39f,.22f);
+ cube(B.x,y+B.h-.48f,B.z+B.d*.5f+.22f,B.w*.68f,.12f,.04f,.92f,.83f,.65f);
+ cube(B.x-B.w*.34f,y+.72f,B.z+B.d*.5f+.13f,.72f,1.44f,.14f,.29f,.22f,.18f);
+}
+static void drawGarageRow(){
+ for(int i=0;i<9;++i){
+  float x=24.0f+i*3.0f,z=-13.0f,y=snowSurface(x,z);
+  cube(x,y+1.35f,z,2.8f,2.7f,5.0f,.39f,.40f,.42f);
+  cube(x,y+1.15f,z+2.53f,2.45f,2.15f,.08f,.28f,.30f,.32f);
+  for(int k=-1;k<=1;++k)cube(x+k*.72f,y+1.1f,z+2.59f,.045f,1.9f,.025f,.49f,.50f,.51f);
+  cube(x,y+2.78f,z,2.9f,.16f,5.1f,.26f,.28f,.30f);
+ }
+}
+static void drawStreetProps(){
+ // Parking bays and a few angular, deliberately low-poly cars.
+ for(int i=0;i<5;++i){
+  float x=-27.0f+i*3.4f,z=4.2f,y=snowSurface(x,z);
+  cube(x,y+.48f,z,2.45f,.78f,4.0f,.28f+.035f*i,.31f,.34f);
+  cube(x,y+.98f,z-.25f,1.85f,.72f,2.15f,.39f,.43f,.47f);
+  cube(x,y+1.0f,z-.25f,1.55f,.48f,1.75f,.30f,.38f,.43f);
+  for(int side=-1;side<=1;side+=2)for(int end=-1;end<=1;end+=2)
+   facetedBall(x+side*1.05f,y+.34f,z+end*1.35f,.24f,.27f,.24f,.09f,.10f,.12f);
+ }
+}
+static void drawPark(){
+ // A small, quiet park between the old edge and the apartment district.
+ for(int i=0;i<7;++i){
+  float x=-31.0f+i*3.0f,z=-23.0f;
+  float y=snowSurface(x,z);
+  cube(x,y+.28f,z,2.1f,.42f,.55f,.34f,.25f,.19f);
+  cube(x,y+.53f,z-.18f,2.1f,.12f,.18f,.27f,.20f,.16f);
+ }
+ for(int i=0;i<5;++i){
+  float x=-30.0f+i*5.0f,z=-30.0f;
+  float y=snowSurface(x,z);
+  prism(x,y,z,.12f,2.8f,6,.22f,.24f,.25f);
+  cube(x,y+2.65f,z,.38f,.30f,.38f,.92f,.72f,.43f,.12f);
+  addWorldLight(x,y+2.6f,z,.65f,.58f,.42f);
+ }
+}
 static bool blocked(float x,float z,float m){
  if(std::sqrt(x*x+(z-2)*(z-2))<3.5f)return true;
  if(pathDist(x,z)<m+1.8f)return true;
  if(std::sqrt((x-PLAZA_X)*(x-PLAZA_X)+(z-PLAZA_Z)*(z-PLAZA_Z))<7.0f+m)return true;
  for(int i=0;i<NH;++i){float dx=x-houses[i].x,dz=z-houses[i].z;if(std::sqrt(dx*dx+dz*dz)<std::max(houses[i].w,houses[i].d)*.75f+m+1.2f)return true;}
+ for(int i=0;i<NAPART;++i){float dx=x-apartments[i].x,dz=z-apartments[i].z;if(std::fabs(dx)<apartments[i].w*.62f+m&&std::fabs(dz)<apartments[i].d*.62f+m)return true;}
+ for(int i=0;i<NSHOP;++i){float dx=x-shops[i].x,dz=z-shops[i].z;if(std::fabs(dx)<shops[i].w*.62f+m&&std::fabs(dz)<shops[i].d*.62f+m)return true;}
  return false;
 }
 
@@ -312,6 +419,9 @@ static void buildWorld(){
  }
  listWorld=glGenLists(1);glNewList(listWorld,GL_COMPILE);
  for(int i=0;i<NH;++i)drawHouse(i);
+ for(int i=0;i<NAPART;++i)drawApartment(apartments[i]);
+ for(int i=0;i<NSHOP;++i)drawShop(shops[i],i);
+ drawGarageRow();drawStreetProps();drawPark();
  for(int i=0;i<NLAMP;++i)lamp(lampPts[i][0],lampPts[i][1]);
  for(int ti=0;ti<treeCount;++ti){const TreeInfo&t=trees[ti];pine(t.x,t.z,t.s,rnd()*6.0f);}
  snowman(6.2f,-3.0f);
@@ -333,12 +443,14 @@ static void buildWorld(){
   float lap=(xm+xp+zm+zp-4*c)/(st*st);
   float ao=std::clamp(lap*2.2f,-.10f,.22f);
   float pm=1.0f-sstep(1.1f,2.5f,pathDist(x,z));
+  float rd=1.0f-sstep(3.0f,4.8f,roadDist(x,z));
   float blob=0;
   for(int ti=0;ti<treeCount;++ti){const TreeInfo&t=trees[ti];float dx=x-t.x,dz=z-t.z,d=std::sqrt(dx*dx+dz*dz);blob=std::max(blob,1.0f-sstep(.5f*t.s,1.9f*t.s,d));}
   for(int i=0;i<NH;++i){float dx=x-houses[i].x,dz=z-houses[i].z;float d=std::sqrt(dx*dx+dz*dz);blob=std::max(blob,.9f*(1.0f-sstep(houses[i].w*.5f,houses[i].w*.5f+2.2f,d)));}
   float dark=std::clamp(ao+blob*.20f,0.0f,.40f);
   float r=.80f,g=.85f,b=.93f;
-  r=r+(.84f-r)*pm;g=g+(.80f-g)*pm;b=b+(.86f-b)*pm;                 // packed path
+  r=r+(.84f-r)*pm;g=g+(.80f-g)*pm;b=b+(.86f-b)*pm;                 // packed footpaths
+  r=r+(.49f-r)*rd;g=g+(.53f-g)*rd;b=b+(.59f-b)*rd;                 // broad, cold asphalt under thin snow
   float k=1.0f-dark;
   CL(iz,ix)[0]=r*(k-dark*.15f);CL(iz,ix)[1]=g*(k-dark*.05f);CL(iz,ix)[2]=b*(k+dark*.06f);
  }
