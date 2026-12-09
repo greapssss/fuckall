@@ -174,6 +174,7 @@ static void facetedBall(float x,float y,float z,float sx,float sy,float sz,float
 }
 // Shared articulated character rig. Species only supplies proportions, colors and head details.
 enum CharacterSpecies { SPECIES_CAT=0, SPECIES_BEAR=1, SPECIES_BUNNY=2 };
+static int playerSpecies=SPECIES_CAT; // Cat is the default playable character.
 static float moveVX=0.0f,moveVZ=0.0f;
 static float animationPhase=0.0f;
 static float animationWeight=0.0f;
@@ -273,10 +274,14 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float phase,f
  glPopMatrix();
 }
 static void drawCharacters(){
- drawRigCharacter(SPECIES_CAT,px,pz,facing,animationPhase,animationWeight);
- // Two neighbours share the exact same rig and animation path, with distinct species proportions.
- drawRigCharacter(SPECIES_BEAR,-3.8f,-2.4f,0.65f,1.1f,.12f);
- drawRigCharacter(SPECIES_BUNNY,3.7f,-4.1f,-0.45f,2.4f,.08f);
+ // The selected species occupies the player slot; the other two remain as neighbours.
+ drawRigCharacter(playerSpecies,px,pz,facing,animationPhase,animationWeight);
+ if(playerSpecies!=SPECIES_CAT)
+  drawRigCharacter(SPECIES_CAT,-5.1f,-3.3f,0.25f,1.7f,.10f);
+ if(playerSpecies!=SPECIES_BEAR)
+  drawRigCharacter(SPECIES_BEAR,-3.8f,-2.4f,0.65f,1.1f,.12f);
+ if(playerSpecies!=SPECIES_BUNNY)
+  drawRigCharacter(SPECIES_BUNNY,3.7f,-4.1f,-0.45f,2.4f,.08f);
 }
 static void drawCharacter(){ drawCharacters(); }
 
@@ -565,6 +570,9 @@ static LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l){
   return 0;
  case WM_KEYDOWN:
   if(w<256)keys[w]=true;
+  if(w=='1')playerSpecies=SPECIES_CAT;
+  if(w=='2')playerSpecies=SPECIES_BEAR;
+  if(w=='3')playerSpecies=SPECIES_BUNNY;
   if(w==VK_ESCAPE){running=false;}
   return 0;
  case WM_KEYUP:
