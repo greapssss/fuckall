@@ -30,7 +30,7 @@ static void lockMouse(bool on){
 }
 static void drawCube(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b){
  float x0=x-sx/2,x1=x+sx/2,y0=y-sy/2,y1=y+sy/2,z0=z-sz/2,z1=z+sz/2;
- glColor3f(r,g,b);
+ glColor3f(1.0f,1.0f,1.0f);
  glBegin(GL_QUADS);
  glTexCoord2f(0,0);glVertex3f(x0,y0,z1);glTexCoord2f(1,0);glVertex3f(x1,y0,z1);glTexCoord2f(1,1);glVertex3f(x1,y1,z1);glTexCoord2f(0,1);glVertex3f(x0,y1,z1);
  glTexCoord2f(0,0);glVertex3f(x1,y0,z0);glTexCoord2f(1,0);glVertex3f(x0,y0,z0);glTexCoord2f(1,1);glVertex3f(x0,y1,z0);glTexCoord2f(0,1);glVertex3f(x1,y1,z0);
@@ -61,7 +61,7 @@ static void buildWorld(){
  glBegin(GL_QUADS);
  for(int z=-18;z<=18;++z)for(int x=-18;x<=18;++x){
   float shade=((x+z)&1)?0.105f:0.13f;
-  glColor3f(shade,shade*1.08f,shade*1.12f);
+  glColor3f(.78f,.80f,.82f);
   glTexCoord2f(0,0);glVertex3f((float)x,0,(float)z);glTexCoord2f(1,0);glVertex3f((float)x+1,0,(float)z);
   glTexCoord2f(1,1);glVertex3f((float)x+1,0,(float)z+1);glTexCoord2f(0,1);glVertex3f((float)x,0,(float)z+1);
  }
