@@ -21,6 +21,8 @@ static float moveVX=0,moveVZ=0;
 static bool interiorActive=false;
 static int interiorKind=0; // 1 = shop, 2 = rented room
 static float savedOutsideX=0,savedOutsideZ=0,savedOutsideFacing=0,savedCamX=0,savedCamZ=0,savedCamYaw=0,savedCamYawT=0;
+static bool transitionActive=false,transitionToInterior=false,transitionSwitched=false;
+static float transitionTime=0.0f;
 static float walkPhase=0,runPhase=0,walkWeight=0,runWeight=0,camRunBob=0;
 static float idleClock[3]={0.0f,1.7f,3.1f},idleNext[3]={4.2f,5.4f,4.8f};
 static int idleVariant[3]={0,1,2};
@@ -478,6 +480,13 @@ static void drawInteriorRoom(){
  cube(0,3.35f,-.02f,12.0f,.12f,.16f,.30f,.27f,.24f);
  cube(-5.82f,3.35f,0,.14f,.12f,9.8f,.30f,.27f,.24f);
  cube(5.82f,3.35f,0,.14f,.12f,9.8f,.30f,.27f,.24f);
+}
+static bool nearInteriorDoor(){
+ if(interiorActive)return false;
+ float best=3.0f;
+ for(int i=0;i<NSHOP;++i){float dx=px-shops[i].x,dz=pz-(shops[i].z+shops[i].d*.5f+1.35f);best=std::min(best,std::sqrt(dx*dx+dz*dz));}
+ for(int i=0;i<NH;++i){float x,z;doorPos(i,1.8f,x,z);float dx=px-x,dz=pz-z;best=std::min(best,std::sqrt(dx*dx+dz*dz));}
+ return best<3.0f;
 }
 static bool enterNearbyInterior(){
  if(interiorActive)return false;
@@ -1068,8 +1077,32 @@ static void render(){
  pUseProgram(0);glEnable(GL_DEPTH_TEST);
 }
 
+static void drawTransitionFade(){
+ if(!transitionActive)return;
+ float t=std::clamp(transitionTime/.36f,0.0f,1.0f);
+ float alpha=t<.5f?t*2.0f:(1.0f-t)*2.0f;
+ if(alpha<=0.001f)return;
+ glPushAttrib(GL_ALL_ATTRIB_BITS);
+ glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_FOG);glDisable(GL_TEXTURE_2D);
+ if(pUseProgram)pUseProgram(0);
+ glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+ glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(-1,1,-1,1,-1,1);
+ glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
+ glColor4f(0,0,0,alpha);glBegin(GL_QUADS);glVertex2f(-1,-1);glVertex2f(1,-1);glVertex2f(1,1);glVertex2f(-1,1);glEnd();
+ glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);
+ glPopAttrib();
+}
 static void update(float dt){
  dt=std::clamp(dt,0.0f,.05f);gTime+=dt;
+ if(transitionActive){
+  transitionTime+=dt;
+  if(!transitionSwitched&&transitionTime>=.18f){
+   if(transitionToInterior)enterNearbyInterior();else leaveInterior();
+   transitionSwitched=true;
+  }
+  if(transitionTime>=.36f){transitionActive=false;transitionTime=0;transitionSwitched=false;}
+  return;
+ }
  if(interiorActive){updateInteriorMovement(dt);return;}
  float mx=0,mz=0;
  if(keys['W']||keys[VK_UP])mz-=1;if(keys['S']||keys[VK_DOWN])mz+=1;
@@ -1150,7 +1183,11 @@ static LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l){
  case WM_MOUSEWHEEL:cameraViewH*=(GET_WHEEL_DELTA_WPARAM(w)>0)?0.88f:1.13636f;cameraViewH=std::clamp(cameraViewH,7.0f,30.0f);return 0;
  case WM_SIZE:width=std::max(1,int(LOWORD(l)));height=std::max(1,int(HIWORD(l)));return 0;
  case WM_KEYDOWN:
-  if(w=='E'&&!keys['E']){if(interiorActive){if(std::fabs(px)<1.65f&&pz>3.0f)leaveInterior();}else enterNearbyInterior();}
+  if(w=='E'&&!keys['E']&&!transitionActive){
+   bool canExit=interiorActive&&std::fabs(px)<1.65f&&pz>3.0f;
+   bool canEnter=!interiorActive&&nearInteriorDoor();
+   if(canExit||canEnter){transitionActive=true;transitionToInterior=canEnter;transitionSwitched=false;transitionTime=0;}
+  }
   if(w<256)keys[w]=true;
   if(w=='1')playerSpecies=SPECIES_CAT;if(w=='2')playerSpecies=SPECIES_BEAR;if(w=='3')playerSpecies=SPECIES_BUNNY;
   if(w=='P')pixMode=(pixMode+1)%4;              // cycle internal resolution: 270 / 360 / 540 / native
@@ -1181,7 +1218,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
   while(PeekMessage(&msg,nullptr,0,0,PM_REMOVE)){TranslateMessage(&msg);DispatchMessage(&msg);}
   LARGE_INTEGER now;QueryPerformanceCounter(&now);
   float dt=float(double(now.QuadPart-lastTick.QuadPart)/double(freq.QuadPart));lastTick=now;dt=std::clamp(dt,0.0f,.05f);
-  update(dt);render();SwapBuffers(g_dc);
+  update(dt);render();drawTransitionFade();SwapBuffers(g_dc);
  }
  wglMakeCurrent(nullptr,nullptr);wglDeleteContext(g_gl);ReleaseDC(g_hwnd,g_dc);
  return 0;
