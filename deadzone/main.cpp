@@ -10,6 +10,7 @@
 #include <gl/GL.h>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <algorithm>
 
 static HWND g_hwnd=nullptr; static HDC g_dc=nullptr; static HGLRC g_gl=nullptr;
@@ -23,6 +24,8 @@ static int interiorKind=0; // 1 = shop, 2 = rented room
 static float savedOutsideX=0,savedOutsideZ=0,savedOutsideFacing=0,savedCamX=0,savedCamZ=0,savedCamYaw=0,savedCamYawT=0;
 static bool transitionActive=false,transitionToInterior=false,transitionSwitched=false;
 static float transitionTime=0.0f;
+static int tvChannel=0;
+static GLuint subtitleFont=0;
 static float walkPhase=0,runPhase=0,walkWeight=0,runWeight=0,camRunBob=0;
 static float idleClock[3]={0.0f,1.7f,3.1f},idleNext[3]={4.2f,5.4f,4.8f};
 static int idleVariant[3]={0,1,2};
@@ -469,6 +472,18 @@ static void drawInteriorRoom(){
    cube(-4.93f,1.10f,z,.05f,.12f,.12f,.82f,.76f,.62f);
   }
   cube(-4.96f,1.34f,-.4f,1.55f,.12f,1.2f,.60f,.58f,.52f);
+  // Old television on a low stand; its picture is procedurally animated.
+  cube(2.55f,.42f,-4.30f,2.25f,.72f,.72f,.24f,.22f,.20f);
+  cube(2.55f,.84f,-4.30f,2.34f,.12f,.78f,.36f,.31f,.25f);
+  cube(2.55f,2.10f,-4.57f,2.18f,1.52f,.22f,.10f,.105f,.11f);
+  cube(2.55f,2.10f,-4.435f,1.92f,1.27f,.045f,.08f,.13f,.16f);
+  {float q=gTime*.55f;float r=.18f+.16f*std::sin(q+tvChannel),g=.22f+.18f*std::sin(q*1.3f+2+tvChannel),b=.28f+.2f*std::sin(q*.8f+4+tvChannel);
+   cube(2.55f,2.10f,-4.405f,1.78f,1.12f,.018f,r,g,b);
+   if(tvChannel==0){cube(2.55f,2.25f,-4.39f,.68f,.36f,.012f,.75f,.63f,.39f);cube(2.55f,1.82f,-4.39f,1.35f,.07f,.012f,.83f,.80f,.67f);}
+   else if(tvChannel==1){cube(2.30f,2.12f,-4.39f,.50f,.72f,.012f,.19f,.31f,.34f);cube(2.95f,2.12f,-4.39f,.72f,.72f,.012f,.62f,.47f,.31f);}
+   else if(tvChannel==2){for(int k=0;k<5;++k)cube(1.95f+k*.30f,2.10f,-4.39f,.16f,1.0f,.012f,.25f+.12f*k,.28f+.07f*k,.34f+.08f*k);}
+   else{cube(2.55f,2.1f,-4.39f,1.7f,.12f,.012f,.76f,.72f,.58f);cube(2.55f,2.1f,-4.38f,.12f,1.0f,.012f,.76f,.72f,.58f);}
+  }
   // Wardrobe and a standing lamp.
   cube(5.12f,1.25f,.45f,1.25f,2.5f,1.05f,.40f,.30f,.22f);
   cube(5.12f,1.25f,-.10f,.045f,2.25f,.04f,.78f,.65f,.43f);
@@ -557,6 +572,18 @@ static void drawStreetProps(){
    facetedBall(x+side*1.05f,y+.34f,z+end*1.35f,.24f,.27f,.24f,.09f,.10f,.12f);
  }
 }
+// Concrete entry steps and small benches beside apartment entrances.
+static void drawApartmentEntries(){
+ for(int i=0;i<NAPART;++i){const CityBlock&B=apartments[i];float y=snowSurface(B.x,B.z),z=B.z+B.d*.5f+.55f;
+  for(int k=0;k<4;++k)cube(B.x,y+.12f+k*.16f,z+k*.32f,1.65f,.24f,.38f,.39f,.39f,.37f);
+  cube(B.x,y+.76f,z+1.35f,2.0f,.16f,.18f,.31f,.32f,.31f);
+  if(i<3){float bx=B.x+B.w*.5f+1.65f,bz=B.z+B.d*.5f+1.0f,by=snowSurface(bx,bz);
+   cube(bx,by+.48f,bz,1.65f,.18f,.48f,.34f,.24f,.17f);
+   cube(bx,by+.86f,bz-.18f,1.65f,.62f,.14f,.29f,.21f,.16f);
+   for(int q=-1;q<=1;++q)cube(bx+q*.62f,by+.68f,bz-.18f,.08f,.42f,.12f,.25f,.18f,.14f);
+  }
+ }
+}
 static void drawPark(){
  // A small, quiet park between the old edge and the apartment district.
  for(int i=0;i<7;++i){
@@ -596,7 +623,7 @@ static void buildWorld(){
  for(int i=0;i<NH;++i)drawHouse(i);
  for(int i=0;i<NAPART;++i)drawApartment(apartments[i]);
  for(int i=0;i<NSHOP;++i)drawShop(shops[i],i);
- drawGarageRow();drawStreetProps();drawPark();
+ drawGarageRow();drawStreetProps();drawApartmentEntries();drawPark();
  for(int i=0;i<NLAMP;++i)lamp(lampPts[i][0],lampPts[i][1]);
  for(int ti=0;ti<treeCount;++ti){const TreeInfo&t=trees[ti];pine(t.x,t.z,t.s,rnd()*6.0f);}
  snowman(6.2f,-3.0f);
@@ -948,6 +975,23 @@ static void ensureTargets(){
  if(pCheckFramebufferStatus(K_FB)!=K_FB_OK)fancy=false;
  pBindFramebuffer(K_FB,0);
 }
+static void drawTVSubtitle(){
+ if(!subtitleFont||interiorKind!=2)return;
+ static const char* lines[4][4]={
+  {"...and the roads are still covered in ice.","The city council says repairs will wait until spring.","Temperatures will drop again overnight.","Stay inside if you can. More after the break."},
+  {"Welcome back. Here is tonight's local forecast.","A quiet evening across the district.","Visibility may be poor near the hills.","That is all for the weather tonight."},
+  {"This week's chart is climbing again.","A familiar song for a cold evening.","Listeners keep calling in from the north side.","You are listening to late-night radio TV."},
+  {"Please stand by. The signal is unstable.","A test pattern returns after the interference.","No further information is available.","Broadcast will resume shortly."}
+ };
+ int line=int(gTime/7.0f)%4;
+ glPushAttrib(GL_ALL_ATTRIB_BITS);if(pUseProgram)pUseProgram(0);
+ glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+ glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,width,0,height,-1,1);
+ glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
+ glColor4f(.015f,.018f,.02f,.88f);glBegin(GL_QUADS);glVertex2f(width*.18f,36);glVertex2f(width*.82f,36);glVertex2f(width*.82f,78);glVertex2f(width*.18f,78);glEnd();
+ glColor3f(.94f,.91f,.82f);glRasterPos2f(width*.20f,51);glListBase(subtitleFont);const char* msg=lines[tvChannel][line];glCallLists((GLsizei)std::strlen(msg),GL_UNSIGNED_BYTE,msg);
+ glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
+}
 static void renderInterior(){
  float aspect=float(width)/float(height);
  if(fancy)ensureTargets();
@@ -977,6 +1021,7 @@ static void renderInterior(){
   glBegin(GL_QUADS);glVertex2f(-1,-1);glVertex2f(1,-1);glVertex2f(1,1);glVertex2f(-1,1);glEnd();
   pUseProgram(0);glEnable(GL_DEPTH_TEST);
  }
+ drawTVSubtitle();
 }
 static void drawWorld(){glCallList(listWorld);drawCharacters();}
 
@@ -1104,7 +1149,10 @@ static void update(float dt){
   if(transitionTime>=.36f){transitionActive=false;transitionTime=0;transitionSwitched=false;}
   return;
  }
- if(interiorActive){updateInteriorMovement(dt);return;}
+ if(interiorActive){
+  if(interiorKind==2){for(int k='1';k<='4';++k)if(keys[k]){tvChannel=k-'1';keys[k]=false;}}
+  updateInteriorMovement(dt);return;
+ }
  float mx=0,mz=0;
  if(keys['W']||keys[VK_UP])mz-=1;if(keys['S']||keys[VK_DOWN])mz+=1;
  if(keys['A']||keys[VK_LEFT])mx-=1;if(keys['D']||keys[VK_RIGHT])mx+=1;
@@ -1211,6 +1259,9 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
  int pf=ChoosePixelFormat(g_dc,&pfd);if(!pf||!SetPixelFormat(g_dc,pf,&pfd))return 2;
  g_gl=wglCreateContext(g_dc);if(!g_gl||!wglMakeCurrent(g_dc,g_gl))return 3;
  initRenderer();
+ {HFONT font=CreateFontA(18,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,ANSI_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,FF_DONTCARE,"Arial");
+  HGDIOBJ old=SelectObject(g_dc,font);subtitleFont=glGenLists(256);if(subtitleFont)wglUseFontBitmapsA(g_dc,0,256,subtitleFont);SelectObject(g_dc,old);DeleteObject(font);}
+
  { typedef BOOL(WINAPI*SWAP)(int);SWAP sw=(SWAP)(void*)wglGetProcAddress("wglSwapIntervalEXT");if(sw)sw(1); }   // vsync
  QueryPerformanceFrequency(&freq);QueryPerformanceCounter(&lastTick);
  ShowWindow(g_hwnd,SW_SHOW);UpdateWindow(g_hwnd);
