@@ -139,7 +139,7 @@ static void drawCharacter(){
 
 static void render(){
  glViewport(0,0,width,height);
- glClearColor(.48f,.54f,.61f,1.0f);
+ glClearColor(.35f,.48f,.62f,1.0f);
  glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  glMatrixMode(GL_PROJECTION);
  glLoadIdentity();
@@ -150,11 +150,11 @@ static void render(){
  glMatrixMode(GL_MODELVIEW);
  glLoadIdentity();
  // Fixed Animal Crossing-like elevated camera, following the player.
- glRotatef(-43.0f,1,0,0);
+ glRotatef(43.0f,1,0,0);
  glTranslatef(-px,-.65f,-pz);
 
  // One uninterrupted, flat ground plane.
- setColor(.72f,.76f,.78f);
+ setColor(.48f,.66f,.43f);
  glBegin(GL_QUADS);
  glNormal3f(0,1,0);
  glVertex3f(-100,0,-100);glVertex3f(100,0,-100);
@@ -231,17 +231,16 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
  glEnable(GL_DEPTH_TEST);
  glDisable(GL_CULL_FACE);
  glShadeModel(GL_SMOOTH);
- glEnable(GL_LIGHTING);
- glEnable(GL_LIGHT0);
+ glDisable(GL_LIGHTING);
+ glDisable(GL_LIGHT0);
  GLfloat lightPos[]={-0.4f,1.0f,0.5f,0.0f};
  GLfloat ambient[]={.55f,.55f,.58f,1.0f};
  GLfloat diffuse[]={.75f,.75f,.72f,1.0f};
  glLightfv(GL_LIGHT0,GL_POSITION,lightPos);
  glLightfv(GL_LIGHT0,GL_AMBIENT,ambient);
  glLightfv(GL_LIGHT0,GL_DIFFUSE,diffuse);
- glEnable(GL_COLOR_MATERIAL);
- glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
- glEnable(GL_NORMALIZE);
+ glDisable(GL_COLOR_MATERIAL);
+ glDisable(GL_NORMALIZE);
  glDisable(GL_DITHER);
 
  QueryPerformanceFrequency(&freq);
