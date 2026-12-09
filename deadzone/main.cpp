@@ -213,7 +213,7 @@ static void makeTexture(GLuint &id,int size,bool snow){
   seed=seed*1664525u+1013904223u; int n=int((seed>>24)&31)-15;
   int i=(y*size+x)*3;
   if(snow){int v=n+(((x/8+y/8)&1)?-4:3);p[i]=(unsigned char)std::clamp(218+v,0,255);p[i+1]=(unsigned char)std::clamp(226+v,0,255);p[i+2]=(unsigned char)std::clamp(232+v,0,255);}
-  else{int v=n+(((x%4==0)||(y%4==0))?-9:0);p[i]=(unsigned char)std::clamp(48+v,0,255);p[i+1]=(unsigned char)std::clamp(43+v,0,255);p[i+2]=(unsigned char)std::clamp(55+v,0,255);}
+  else{int v=n+(((x%4==0)||(y%4==0))?-12:0);p[i]=(unsigned char)std::clamp(178+v,0,255);p[i+1]=(unsigned char)std::clamp(166+v,0,255);p[i+2]=(unsigned char)std::clamp(151+v,0,255);}
  }
  glGenTextures(1,&id);glBindTexture(GL_TEXTURE_2D,id);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
@@ -350,7 +350,7 @@ static void initShadowSystem(){
  const char* dvs="#version 120\nuniform mat4 uLight; void main(){ gl_Position=uLight*gl_ModelViewMatrix*gl_Vertex; }";
  const char* dfs="#version 120\nvoid main(){ }";
  const char* lvs="#version 120\nuniform mat4 uLight; varying vec4 vShadow; varying vec3 vNormal; varying vec2 vUV; varying vec4 vColor; void main(){ gl_Position=ftransform(); vShadow=uLight*gl_ModelViewMatrix*gl_Vertex; vNormal=normalize(gl_NormalMatrix*gl_Normal); vUV=gl_MultiTexCoord0.xy; vColor=gl_Color; }";
- const char* lfs="#version 120\nuniform sampler2D uShadow; uniform sampler2D uAlbedo; uniform int uUseAlbedo; uniform vec3 uLightDir; varying vec4 vShadow; varying vec3 vNormal; varying vec2 vUV; varying vec4 vColor; void main(){ vec3 n=normalize(vNormal); vec3 l=normalize(uLightDir); float diff=max(dot(n,l),0.0); vec3 q=vShadow.xyz/vShadow.w*0.5+0.5; float shade=1.0; if(q.x>0.0&&q.x<1.0&&q.y>0.0&&q.y<1.0&&q.z>0.0&&q.z<1.0){ float bias=max(0.0025*(1.0-dot(n,l)),0.0012); float sum=0.0; vec2 texel=1.0/vec2(1024.0); for(int x=-1;x<=1;++x)for(int y=-1;y<=1;++y){ float d=texture2D(uShadow,q.xy+vec2(float(x),float(y))*texel).r; sum+=(q.z-bias<=d)?1.0:0.0; } shade=0.62+0.38*(sum/9.0); } vec4 tex=texture2D(uAlbedo,vUV); vec3 base=(uUseAlbedo==1)?tex.rgb:vColor.rgb; float light=0.72+0.28*diff; gl_FragColor=vec4(base*light*shade, vColor.a); }";
+ const char* lfs="#version 120\nuniform sampler2D uShadow; uniform sampler2D uAlbedo; uniform int uUseAlbedo; uniform vec3 uLightDir; varying vec4 vShadow; varying vec3 vNormal; varying vec2 vUV; varying vec4 vColor; void main(){ vec3 n=normalize(vNormal); vec3 l=normalize(uLightDir); float diff=max(dot(n,l),0.0); vec3 q=vShadow.xyz/vShadow.w*0.5+0.5; float shade=1.0; if(q.x>0.0&&q.x<1.0&&q.y>0.0&&q.y<1.0&&q.z>0.0&&q.z<1.0){ float bias=max(0.0025*(1.0-dot(n,l)),0.0012); float sum=0.0; vec2 texel=1.0/vec2(1024.0); for(int x=-1;x<=1;++x)for(int y=-1;y<=1;++y){ float d=texture2D(uShadow,q.xy+vec2(float(x),float(y))*texel).r; sum+=(q.z-bias<=d)?1.0:0.0; } shade=0.62+0.38*(sum/9.0); } vec4 tex=texture2D(uAlbedo,vUV); vec3 base=(uUseAlbedo==1)?(tex.rgb*vColor.rgb*1.35):vColor.rgb; float light=0.72+0.28*diff; gl_FragColor=vec4(base*light*shade, vColor.a); }";
  depthProgram=makeProgram(dvs,dfs);lightingProgram=makeProgram(lvs,lfs);
  if(!depthProgram||!lightingProgram)return;
  lightMatrixLoc=pGetUniformLocation(depthProgram,"uLight");
@@ -406,7 +406,7 @@ static void render(){
  if(shadowsReady)pUniform1i(useAlbedoLoc,1);
  drawSnowTerrain();
  if(shadowsReady)pUniform1i(useAlbedoLoc,0);
- glDisable(GL_TEXTURE_2D);drawCharacter();
+ glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,clothTex);if(shadowsReady)pUniform1i(useAlbedoLoc,1);drawCharacter();if(shadowsReady)pUniform1i(useAlbedoLoc,0);glDisable(GL_TEXTURE_2D);
  if(shadowsReady){pUseProgram(0);pActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,0);glDisable(GL_TEXTURE_2D);pActiveTexture(GL_TEXTURE0);}
  SwapBuffers(g_dc);
 }
