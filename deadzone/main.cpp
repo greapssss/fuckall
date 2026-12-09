@@ -166,6 +166,8 @@ static void makeTexture(GLuint &id,int size,bool snow){
 #define GL_DEPTH_COMPONENT24 0x81A6
 #define GL_CLAMP_TO_EDGE 0x812F
 #define GL_TEXTURE0 0x84C0
+#define GL_TEXTURE1 0x84C1
+#define GL_TEXTURE_COMPARE_MODE 0x884C
 #define GL_VERTEX_SHADER 0x8B31
 #define GL_FRAGMENT_SHADER 0x8B30
 #define GL_COMPILE_STATUS 0x8B81
