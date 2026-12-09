@@ -946,7 +946,7 @@ static void renderInterior(){
  glViewport(0,0,fancy?rtW:width,fancy?rtH:height);
  glClearColor(.075f,.070f,.068f,1.0f);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
- glDisable(GL_FOG);glDisable(GL_BLEND);pUseProgram(0);
+ glDisable(GL_FOG);glDisable(GL_BLEND);if(pUseProgram)pUseProgram(0);
  float top=.5f*std::tan(32.0f*PI/180.0f);
  glMatrixMode(GL_PROJECTION);glLoadIdentity();glFrustum(-top*aspect,top*aspect,-top,top,.25,80.0);
  glMatrixMode(GL_MODELVIEW);glLoadIdentity();
@@ -957,7 +957,7 @@ static void renderInterior(){
  glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightfv(GL_LIGHT0,GL_POSITION,lp);
  drawInteriorRoom();
  drawRigCharacter(playerSpecies,px,pz,facing,walkPhase,runPhase,walkWeight,runWeight,idleVariant[playerSpecies],idleClock[playerSpecies]);
- glDisable(GL_LIGHTING);glDisable(GL_COLOR_MATERIAL);
+ glDisable(GL_LIGHTING);
  if(fancy){
   pBindFramebuffer(K_FB,0);glViewport(0,0,width,height);glDisable(GL_DEPTH_TEST);
   glMatrixMode(GL_PROJECTION);glLoadIdentity();glMatrixMode(GL_MODELVIEW);glLoadIdentity();
@@ -1150,7 +1150,7 @@ static LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l){
  case WM_MOUSEWHEEL:cameraViewH*=(GET_WHEEL_DELTA_WPARAM(w)>0)?0.88f:1.13636f;cameraViewH=std::clamp(cameraViewH,7.0f,30.0f);return 0;
  case WM_SIZE:width=std::max(1,int(LOWORD(l)));height=std::max(1,int(HIWORD(l)));return 0;
  case WM_KEYDOWN:
-  if(w=='E'&&!keys['E']){if(interiorActive)leaveInterior();else enterNearbyInterior();}
+  if(w=='E'&&!keys['E']){if(interiorActive){if(std::fabs(px)<1.65f&&pz>3.0f)leaveInterior();}else enterNearbyInterior();}
   if(w<256)keys[w]=true;
   if(w=='1')playerSpecies=SPECIES_CAT;if(w=='2')playerSpecies=SPECIES_BEAR;if(w=='3')playerSpecies=SPECIES_BUNNY;
   if(w=='P')pixMode=(pixMode+1)%4;              // cycle internal resolution: 270 / 360 / 540 / native
