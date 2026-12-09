@@ -297,41 +297,41 @@ static void initShadowSystem(){
 }
 
 static void render(){
- GLfloat lightVP[16]{};
+ GLfloat lightVP[16]{},cameraInverse[16]{},shadowTransform[16]{};
  if(shadowsReady){
   buildLightMatrix(lightVP);
   pBindFramebuffer(GL_FRAMEBUFFER,shadowFbo);
   glViewport(0,0,SHADOW_SIZE,SHADOW_SIZE);glDrawBuffer(GL_NONE);glClear(GL_DEPTH_BUFFER_BIT);
   glEnable(GL_DEPTH_TEST);glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
-  glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(-15,15,-15,15,1,55);
-  glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadMatrixf(lightViewMatrix);
+  glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();
+  glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
   pUseProgram(depthProgram);pUniformMatrix4fv(lightMatrixLoc,1,GL_FALSE,lightVP);
   drawCharacter();pUseProgram(0);
   glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);
-  glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
-  pBindFramebuffer(GL_FRAMEBUFFER,0);
+  glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);pBindFramebuffer(GL_FRAMEBUFFER,0);
  }
- glViewport(0,0,width,height);
- glClearColor(.35f,.48f,.62f,1.0f);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+ glViewport(0,0,width,height);glClearColor(.35f,.48f,.62f,1.0f);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  glMatrixMode(GL_PROJECTION);glLoadIdentity();
  float aspect=float(width)/float(height),viewH=16.0f;
  glOrtho(-viewH*aspect*.5f,viewH*aspect*.5f,-viewH*.5f,viewH*.5f,-80,80);
- glMatrixMode(GL_MODELVIEW);glLoadIdentity();
- glRotatef(43.0f,1,0,0);glTranslatef(-camX,-11.2f,-camZ-12.0f);
+ glMatrixMode(GL_MODELVIEW);glLoadIdentity();glRotatef(43.0f,1,0,0);glTranslatef(-camX,-1.2f,-camZ-12.0f);
  if(shadowsReady){
-  pUseProgram(lightingProgram);pUniformMatrix4fv(pGetUniformLocation(lightingProgram,"uLight"),1,GL_FALSE,lightVP);
-  pActiveTexture(GL_TEXTURE1);glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,shadowTex);
-  pActiveTexture(GL_TEXTURE0);
- }else{
-  glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);
- }
+  glPushMatrix();glLoadIdentity();glTranslatef(camX,1.2f,camZ+12.0f);glRotatef(-43.0f,1,0,0);
+  glGetFloatv(GL_MODELVIEW_MATRIX,cameraInverse);glPopMatrix();
+  multiplyMatrix(lightVP,cameraInverse,shadowTransform);
+  pUseProgram(lightingProgram);pUniformMatrix4fv(pGetUniformLocation(lightingProgram,"uLight"),1,GL_FALSE,shadowTransform);
+  float a=43.0f*PI/180.0f;
+  float ly=std::cos(a)*worldLightY-std::sin(a)*worldLightZ;
+  float lz=std::sin(a)*worldLightY+std::cos(a)*worldLightZ;
+  pUniform3f(lightDirLoc,worldLightX,ly,lz);
+  pActiveTexture(GL_TEXTURE1);glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,shadowTex);pActiveTexture(GL_TEXTURE0);
+ }else{glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);}
  glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,floorTex);glColor3f(1,1,1);
  glBegin(GL_QUADS);glNormal3f(0,1,0);
  glTexCoord2f(0,0);glVertex3f(-100,0,-100);glTexCoord2f(32,0);glVertex3f(100,0,-100);
  glTexCoord2f(32,32);glVertex3f(100,0,100);glTexCoord2f(0,32);glVertex3f(-100,0,100);glEnd();
- glBindTexture(GL_TEXTURE_2D,clothTex);drawCharacter();
- glDisable(GL_TEXTURE_2D);
- if(shadowsReady){pUseProgram(0);pActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,0);pActiveTexture(GL_TEXTURE0);}
+ glBindTexture(GL_TEXTURE_2D,clothTex);drawCharacter();glDisable(GL_TEXTURE_2D);
+ if(shadowsReady){pUseProgram(0);pActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,0);glDisable(GL_TEXTURE_2D);pActiveTexture(GL_TEXTURE0);}
  SwapBuffers(g_dc);
 }
 static void update(float dt){
