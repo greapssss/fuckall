@@ -18,7 +18,10 @@ static bool running=true, keys[256]{};
 static int width=1280,height=720;
 static float px=0,pz=2,camX=0,camZ=2,camVX=0,camVZ=0,camYaw=0,camYawT=0,facing=0,gTime=0;
 static float cameraViewH=16.0f;               // mouse wheel zoom
-static float moveVX=0,moveVZ=0,animationPhase=0,animationWeight=0;
+static float moveVX=0,moveVZ=0;
+static float walkPhase=0,runPhase=0,walkWeight=0,runWeight=0;
+static float idleClock[3]={0.0f,1.7f,3.1f},idleNext[3]={4.2f,5.4f,4.8f};
+static int idleVariant[3]={0,1,2};
 static LARGE_INTEGER freq,lastTick;
 static constexpr float PI=3.1415926535f;
 static constexpr float CAM_PITCH=45.0f, CAM_FOV=36.0f;
@@ -112,10 +115,10 @@ static float terrainHeight(float x,float z){
  return 0.12f+(h-0.12f)*w;
 }
 static float snowDepth(float x,float z){
- float broad=0.36f+0.075f*std::sin(x*.24f+std::sin(z*.16f))*std::cos(z*.21f-x*.09f);
- float ripples=0.022f*std::sin(x*.51f+z*.29f)*std::cos(z*.43f-x*.21f);
- float d=std::max(0.055f,broad+ripples);
- return d-0.17f*(1.0f-sstep(0.9f,2.3f,pathDist(x,z)));      // packed shallow snow on paths
+ float broad=0.47f+0.055f*std::sin(x*.24f+std::sin(z*.16f))*std::cos(z*.21f-x*.09f);
+ float ripples=0.018f*std::sin(x*.51f+z*.29f)*std::cos(z*.43f-x*.21f);
+ float d=std::max(0.40f,broad+ripples);
+ return d-0.075f*(1.0f-sstep(0.9f,2.3f,pathDist(x,z)));
 }
 static float snowSurface(float x,float z){return terrainHeight(x,z)+snowDepth(x,z);}
 
@@ -355,14 +358,24 @@ static void rigLimb(float x,float y,float z,float upper,float lower,float swing,
  facetedBall(0,0,0,arm?.105f:.15f,arm?.095f:.10f,arm?.11f:.19f,r*1.08f,g*1.07f,b*1.05f);
  glPopMatrix();
 }
-static void drawRigCharacter(int species,float x,float z,float yaw,float phase,float amount){
+static void drawRigCharacter(int species,float x,float z,float yaw,float wp,float rp,float walkW,float runW,int idleKind,float idleT){
+ const float w=std::clamp(walkW,0.0f,1.0f),run=std::clamp(runW,0.0f,1.0f),idle=std::clamp(1.0f-w-run,0.0f,1.0f);
+ const float walkS=std::sin(wp),runS=std::sin(rp),phase=wp*w+rp*run;
+ const float stride=walkS*.52f*w+runS*.92f*run;
+ const float bounce=(.5f-.5f*std::cos(wp*2.0f))*.018f*w+(.5f-.5f*std::cos(rp*2.0f))*.05f*run;
+ const float bodyPitch=1.8f*w+9.5f*run+std::sin(rp)*1.7f*run;
+ const float bodySway=std::sin(wp*2.0f)*1.4f*w+std::sin(rp*2.0f)*4.2f*run+
+                       (idleKind==2?std::sin(idleT*1.55f)*2.8f*idle:0.0f);
+ const float idleLook=idleKind==1?std::sin(idleT*1.25f)*7.0f*idle:0.0f;
+ const float idleNod=idleKind==3?std::sin(idleT*2.2f)*2.0f*idle:0.0f;
+ const float breath=std::sin(gTime*1.8f+species*.9f)*.012f*idle;
  const bool bear=species==SPECIES_BEAR,bunny=species==SPECIES_BUNNY;
  const float furR=bear?.52f:(bunny?.82f:.80f),furG=bear?.34f:(bunny?.72f:.55f),furB=bear?.24f:(bunny?.62f:.34f);
  const float headR=furR*1.05f,headG=furG*1.05f,headB=furB*1.05f;
  const float stride=std::sin(phase)*amount,bounce=(.5f-.5f*std::cos(phase*2.0f))*0.035f*amount;
  const float ts=bear?1.12f:(bunny?.91f:1.0f);
  glPushMatrix();glTranslatef(x,terrainHeight(x,z)+.065f,z);glRotatef(yaw*180.0f/PI,0,1,0);
- glPushMatrix();glTranslatef(0,bounce,0);glRotatef(-stride*.035f*57.29578f,1,0,0);
+ glPushMatrix();glTranslatef(0,bounce+breath,0);glRotatef(-bodyPitch,1,0,0);glRotatef(bodySway,0,0,1);
  facetedBall(0,.94f,.025f,.385f*ts,.55f*ts,.29f*ts,furR,furG,furB);
  facetedBall(0,1.30f,-.015f,.245f,.245f,.235f,furR*1.04f,furG*1.04f,furB*1.04f);
  if(!bear&&!bunny)facetedBall(0,.96f,-.17f,.20f,.30f,.15f,.96f,.88f,.76f);                // cream belly
@@ -371,13 +384,13 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float phase,f
  facetedBall(.15f+std::sin(phase*2)*.02f*amount,1.26f,.19f,.075f,.20f,.05f,.74f,.17f,.20f);
  cube(0,1.02f,.33f,.42f,.46f,.22f,.28f,.45f,.62f);cube(0,1.02f,.445f,.30f,.30f,.04f,.22f,.36f,.50f);
  cube(0,1.34f,.33f,.32f,.22f,.22f,.82f,.66f,.42f);cube(0,1.34f,.33f,.05f,.23f,.23f,.95f,.30f,.30f);
- glPushMatrix();glTranslatef(0,1.64f,-.045f);glRotatef(std::sin(phase*.5f)*.025f*amount*57.29578f,0,0,1);
+ glPushMatrix();glTranslatef(0,1.64f,-.045f);glRotatef(bodyPitch*.24f+idleNod,1,0,0);glRotatef(idleLook,0,1,0);
  facetedBall(0,0,0,bear?.43f:(bunny?.36f:.405f),bear?.37f:(bunny?.34f:.365f),bear?.35f:(bunny?.30f:.325f),headR,headG,headB);
  if(bear){
   facetedBall(-.30f,.285f,-.005f,.145f,.15f,.12f,furR*.92f,furG*.92f,furB*.92f);facetedBall(.30f,.285f,-.005f,.145f,.15f,.12f,furR*.92f,furG*.92f,furB*.92f);
   facetedBall(0,-.13f,-.292f,.19f,.125f,.105f,.80f,.66f,.52f);facetedBall(0,-.075f,-.384f,.052f,.04f,.028f,.19f,.13f,.12f);
  }else if(bunny){
-  for(int s=-1;s<=1;s+=2){glPushMatrix();glTranslatef(s*.19f,.27f,.005f);glRotatef(float(s)*(-9.0f+stride*5.0f),0,0,1);
+  for(int s=-1;s<=1;s+=2){glPushMatrix();glTranslatef(s*.19f,.27f,.005f);glRotatef(float(s)*(-9.0f+walkS*w*1.5f+runS*run*3.4f+(idleKind==3?std::sin(idleT*8.0f)*5.0f*idle:0.0f)),0,0,1);
    facetedBall(0,.22f,0,.105f,.31f,.09f,.82f,.72f,.62f);facetedBall(0,.23f,-.071f,.045f,.22f,.018f,.92f,.52f,.55f);glPopMatrix();}
   facetedBall(0,-.13f,-.275f,.16f,.105f,.08f,.92f,.82f,.72f);
  }else{
@@ -391,45 +404,55 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float phase,f
  }
  if(!bear)facetedBall(0,-.105f,-.345f,.04f,.028f,.025f,bunny?.90f:.45f,bunny?.52f:.25f,bunny?.55f:.25f);
  glPopMatrix();
- for(int s=-1;s<=1;s+=2)rigLimb(s*.29f,1.13f,0,.27f,.20f,-stride*s*.48f,furR,furG,furB,true);
- for(int s=-1;s<=1;s+=2)rigLimb(s*.135f,.52f,.025f,.28f,.22f,stride*s*.40f,furR*.96f,furG*.96f,furB*.96f,false);
+ for(int s=-1;s<=1;s+=2)rigLimb(s*.29f,1.13f,0,.27f,.20f,-(walkS*.37f*w+runS*.78f*run)*s,furR,furG,furB,true);
+ for(int s=-1;s<=1;s+=2)rigLimb(s*.135f,.52f,.025f,.28f,.22f,(walkS*.52f*w+runS*.92f*run)*s,furR*.96f,furG*.96f,furB*.96f,false);
  if(bear)facetedBall(0,.82f,.31f,.13f,.13f,.13f,.58f,.42f,.32f);
  else if(bunny)facetedBall(0,.82f,.32f,.13f,.13f,.13f,.96f,.90f,.82f);
  else{
-  float sw=std::sin(phase*.5f+gTime*2.0f)*.05f;
+  float sw=std::sin(gTime*(idleKind==3?4.8f:1.25f)+species*1.7f)*(.035f+(idleKind==3?.035f:0.0f)*idle)+walkS*.035f*w+runS*.11f*run;
   facetedBall(0,.78f,.30f,.095f,.12f,.22f,furR,furG,furB);facetedBall(sw*.5f,.95f,.47f,.09f,.18f,.17f,furR*1.05f,furG*1.05f,furB*1.05f);
   facetedBall(sw,1.08f,.50f,.075f,.10f,.10f,.96f,.88f,.76f);
  }
  glPopMatrix();glPopMatrix();
 }
 static void drawCharacters(){
- drawRigCharacter(playerSpecies,px,pz,facing,animationPhase,animationWeight);
- if(playerSpecies!=SPECIES_CAT)drawRigCharacter(SPECIES_CAT,-3.6f,-1.6f,0.55f,1.7f,.10f);
- if(playerSpecies!=SPECIES_BEAR)drawRigCharacter(SPECIES_BEAR,-2.5f,-0.4f,0.85f,1.1f,.12f);
- if(playerSpecies!=SPECIES_BUNNY)drawRigCharacter(SPECIES_BUNNY,3.7f,-1.4f,-0.45f,2.4f,.08f);
+ drawRigCharacter(playerSpecies,px,pz,facing,walkPhase,runPhase,walkWeight,runWeight,idleVariant[playerSpecies],idleClock[playerSpecies]);
+ if(playerSpecies!=SPECIES_CAT)drawRigCharacter(SPECIES_CAT,-3.6f,-1.6f,.55f,0,0,0,0,idleVariant[SPECIES_CAT],idleClock[SPECIES_CAT]);
+ if(playerSpecies!=SPECIES_BEAR)drawRigCharacter(SPECIES_BEAR,-2.5f,-.4f,.85f,0,0,0,0,idleVariant[SPECIES_BEAR],idleClock[SPECIES_BEAR]);
+ if(playerSpecies!=SPECIES_BUNNY)drawRigCharacter(SPECIES_BUNNY,3.7f,-1.4f,-.45f,0,0,0,0,idleVariant[SPECIES_BUNNY],idleClock[SPECIES_BUNNY]);
 }
 
 // ---------------------------------------------------------------- footprints + snowfall
 static constexpr int TRAIL_N=256;static float trailX[TRAIL_N]{},trailZ[TRAIL_N]{},trailA[TRAIL_N]{},trailY[TRAIL_N]{};static int trailCount=0,trailHead=0;static float trailDistance=0;
 static void addTrailPoint(float x,float z,float a){trailX[trailHead]=x;trailZ[trailHead]=z;trailA[trailHead]=a;trailY[trailHead]=snowSurface(x,z)+.004f;trailHead=(trailHead+1)%TRAIL_N;if(trailCount<TRAIL_N)++trailCount;}
 static void drawSnowTrail(){
- if(trailCount<1)return;
- glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(-2,-2);glBegin(GL_TRIANGLES);glNormal3f(0,1,0);glColor3f(.66f,.74f,.90f);
- for(int i=0;i<trailCount;++i){
-  int idx=(trailHead-trailCount+i+TRAIL_N)%TRAIL_N;float x=trailX[idx],z=trailZ[idx],a=trailA[idx];
-  if((x-px)*(x-px)+(z-pz)*(z-pz)>400.0f)continue;
-  float fx=-std::sin(a),fz=-std::cos(a),rx=std::cos(a),rz=-std::sin(a);
-  for(int s=-1;s<=1;s+=2){
-   float cx=x+rx*s*.105f,cz=z+rz*s*.105f,y=trailY[idx];
-   for(int k=0;k<5;++k){
-    float t0=2*PI*k/5,t1=2*PI*(k+1)/5;
-    glVertex3f(cx,y,cz);
-    glVertex3f(cx+fx*std::cos(t0)*.105f+rx*std::sin(t0)*.052f,y,cz+fz*std::cos(t0)*.105f+rz*std::sin(t0)*.052f);
-    glVertex3f(cx+fx*std::cos(t1)*.105f+rx*std::sin(t1)*.052f,y,cz+fz*std::cos(t1)*.105f+rz*std::sin(t1)*.052f);
+ if(trailCount<2)return;
+ static const float lateral[11]={-.42f,-.34f,-.25f,-.17f,-.085f,0.0f,.085f,.17f,.25f,.34f,.42f};
+ static const float drop[11]={0.0f,-.015f,.02f,.13f,.29f,.39f,.29f,.13f,.02f,-.015f,0.0f};
+ glDepthMask(GL_TRUE);glDepthFunc(GL_ALWAYS);
+ for(int i=0;i<trailCount-1;++i){
+  int i0=(trailHead-trailCount+i+TRAIL_N)%TRAIL_N,i1=(i0+1)%TRAIL_N;
+  float dx=trailX[i1]-trailX[i0],dz=trailZ[i1]-trailZ[i0];
+  if(dx*dx+dz*dz>.65f*.65f)continue;
+  float cx=(trailX[i0]+trailX[i1])*.5f-px,cz=(trailZ[i0]+trailZ[i1])*.5f-pz;
+  if(cx*cx+cz*cz>900.0f)continue;
+  glBegin(GL_TRIANGLE_STRIP);
+  for(int j=0;j<11;++j){
+   float deriv=(drop[std::min(10,j+1)]-drop[std::max(0,j-1)])/
+               (lateral[std::min(10,j+1)]-lateral[std::max(0,j-1)]);
+   for(int end=0;end<2;++end){
+    int idx=end?i1:i0;float a=trailA[idx],rx=std::cos(a),rz=-std::sin(a);
+    float off=lateral[j],x=trailX[idx]+rx*off,z=trailZ[idx]+rz*off,y=trailY[idx]-drop[j];
+    float nn=1.0f/std::sqrt(1.0f+deriv*deriv);
+    glNormal3f(-deriv*rx*nn,nn,-deriv*rz*nn);
+    float edge=std::fabs(off)/.42f;
+    glColor3f(.60f+.32f*edge,.69f+.28f*edge,.84f+.15f*edge);
+    glVertex3f(x,y,z);
    }
   }
+  glEnd();
  }
- glEnd();glDisable(GL_POLYGON_OFFSET_FILL);
+ glDepthFunc(GL_LESS);
 }
 static const int NFLAKE=700;static float flake[NFLAKE][3];static bool flakesInit=false;
 static void updateFlakes(float dt){
@@ -680,30 +703,49 @@ static void render(){
 }
 
 static void update(float dt){
- gTime+=dt;
+ dt=std::clamp(dt,0.0f,.05f);gTime+=dt;
  float mx=0,mz=0;
  if(keys['W']||keys[VK_UP])mz-=1;if(keys['S']||keys[VK_DOWN])mz+=1;
  if(keys['A']||keys[VK_LEFT])mx-=1;if(keys['D']||keys[VK_RIGHT])mx+=1;
  if(keys['Q'])camYawT-=dt*1.6f;if(keys['E'])camYawT+=dt*1.6f;
- camYaw+=(camYawT-camYaw)*(1-std::exp(-dt*10.0f));
- float len=std::sqrt(mx*mx+mz*mz);if(len>0){mx/=len;mz/=len;}
- float wx=std::cos(camYaw)*mx-std::sin(camYaw)*mz,wz=std::sin(camYaw)*mx+std::cos(camYaw)*mz;   // camera-relative
- const float speed=keys[VK_SHIFT]?4.2f:2.55f;
- float blend=1.0f-std::exp(-((len>0)?7.0f:9.5f)*dt);
- moveVX+=(wx*speed-moveVX)*blend;moveVZ+=(wz*speed-moveVZ)*blend;
+ camYaw+=(camYawT-camYaw)*(1.0f-std::exp(-dt*10.0f));
+ float len=std::sqrt(mx*mx+mz*mz);if(len>0.0f){mx/=len;mz/=len;}
+ float wx=std::cos(camYaw)*mx-std::sin(camYaw)*mz,wz=std::sin(camYaw)*mx+std::cos(camYaw)*mz;
+ const bool hasInput=len>.01f;
+ const float speed=(hasInput&&keys[VK_SHIFT])?4.65f:2.65f;
+ const float moveBlend=1.0f-std::exp(-dt*(hasInput?10.5f:13.0f));
+ moveVX+=(wx*speed-moveVX)*moveBlend;moveVZ+=(wz*speed-moveVZ)*moveBlend;
  float oldX=px,oldZ=pz;px=std::clamp(px+moveVX*dt,-45.0f,45.0f);pz=std::clamp(pz+moveVZ*dt,-45.0f,45.0f);
  float vx=px-oldX,vz=pz-oldZ,moved=std::sqrt(vx*vx+vz*vz);trailDistance+=moved;
- while(trailDistance>=.28f){float back=trailDistance-.28f,d=moved>.00001f?back/moved:0.0f;addTrailPoint(px-vx*d,pz-vz*d,std::atan2(-moveVX,-moveVZ));trailDistance-=.28f;}
- float velocity=std::sqrt(moveVX*moveVX+moveVZ*moveVZ);
- animationWeight+=(std::clamp(velocity/2.0f,0.0f,1.0f)-animationWeight)*(1.0f-std::exp(-dt*8.0f));
- if(velocity>.035f){
-  float tf=std::atan2(-moveVX,-moveVZ),ad=std::atan2(std::sin(tf-facing),std::cos(tf-facing));
-  facing+=ad*(1.0f-std::exp(-dt*7.5f));animationPhase+=moved*(keys[VK_SHIFT]?3.9f:2.8f);
+ while(trailDistance>=.18f){
+  float back=trailDistance-.18f,d=moved>.00001f?back/moved:0.0f;
+  addTrailPoint(px-vx*d,pz-vz*d,std::atan2(-moveVX,-moveVZ));trailDistance-=.18f;
  }
- // Floaty follow: critically-damped spring toward the player plus a little look-ahead,
- // so the cat stays near screen centre but the camera drifts and settles like Animal Crossing.
- { const float w=4.2f,tx=px+moveVX*.28f,tz=pz+moveVZ*.28f;
-   camVX+=(w*w*(tx-camX)-2*w*camVX)*dt;camVZ+=(w*w*(tz-camZ)-2*w*camVZ)*dt;camX+=camVX*dt;camZ+=camVZ*dt; }
+ float velocity=std::sqrt(moveVX*moveVX+moveVZ*moveVZ);
+ const bool wantsRun=keys[VK_SHIFT]&&velocity>.15f;
+ const float targetRun=wantsRun?1.0f:0.0f,targetWalk=(!wantsRun&&velocity>.15f)?1.0f:0.0f;
+ const float gaitBlend=1.0f-std::exp(-dt*12.0f);
+ walkWeight+=(targetWalk-walkWeight)*gaitBlend;runWeight+=(targetRun-runWeight)*gaitBlend;
+ if(walkWeight>.001f)walkPhase+=dt*(9.6f+velocity*1.1f);
+ if(runWeight>.001f)runPhase+=dt*(14.5f+velocity*1.4f);
+ if(velocity>.05f){
+  float tf=std::atan2(-moveVX,-moveVZ),ad=std::atan2(std::sin(tf-facing),std::cos(tf-facing));
+  facing+=ad*(1.0f-std::exp(-dt*9.0f));
+ }
+ for(int i=0;i<3;++i){
+  if(i==playerSpecies&&(walkWeight+runWeight)>.06f)idleClock[i]=0.0f;
+  else{
+   idleClock[i]+=dt;
+   if(idleClock[i]>=idleNext[i]){
+    int next=int(rnd()*4.0f);if(next==idleVariant[i])next=(next+1)%4;
+    idleVariant[i]=next;idleClock[i]=0.0f;idleNext[i]=3.8f+rr(0.0f,4.8f);
+   }
+  }
+ }
+ {const float w=5.0f,tx=px+moveVX*.20f,tz=pz+moveVZ*.20f;
+  camVX+=(w*w*(tx-camX)-2*w*camVX)*dt;camVZ+=(w*w*(tz-camZ)-2*w*camVZ)*dt;
+  camX+=camVX*dt;camZ+=camVZ*dt;
+ }
  updateFlakes(dt);
 }
 
@@ -766,8 +808,8 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
  while(running){
   while(PeekMessage(&msg,nullptr,0,0,PM_REMOVE)){TranslateMessage(&msg);DispatchMessage(&msg);}
   LARGE_INTEGER now;QueryPerformanceCounter(&now);
-  float dt=float(double(now.QuadPart-lastTick.QuadPart)/double(freq.QuadPart));lastTick=now;dt=std::clamp(dt,0.0f,.05f);static float sdt=1.0f/60;sdt+=(dt-sdt)*.25f;
-  update(sdt);render();SwapBuffers(g_dc);
+  float dt=float(double(now.QuadPart-lastTick.QuadPart)/double(freq.QuadPart));lastTick=now;dt=std::clamp(dt,0.0f,.05f);
+  update(dt);render();SwapBuffers(g_dc);
  }
  wglMakeCurrent(nullptr,nullptr);wglDeleteContext(g_gl);ReleaseDC(g_hwnd,g_dc);
  return 0;
