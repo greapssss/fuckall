@@ -102,14 +102,14 @@ static float terrainHeight(float x,float z){
   float dx=x-x0,dz=z-z0;
   return height*std::exp(-(dx*dx+dz*dz)/(radius*radius));
  };
- float h=0.34f*std::sin(x*0.105f+0.4f)*std::cos(z*0.092f-0.7f)
-        +0.22f*std::sin((x+z)*0.065f)
-        +0.13f*std::cos(x*0.19f-z*0.14f);
- h+=mound(-8,-5,5.8f,1.05f,x,z);
- h+=mound(7,4,7.0f,1.35f,x,z);
- h+=mound(-17,13,8.0f,1.1f,x,z);
- h+=mound(19,-15,9.0f,1.45f,x,z);
- h+=mound(1,21,6.0f,0.9f,x,z);
+ float h=0.42f*std::sin(x*0.105f+0.4f)*std::cos(z*0.092f-0.7f)
+        +0.27f*std::sin((x+z)*0.065f)
+        +0.17f*std::cos(x*0.19f-z*0.14f);
+ h+=mound(-5,-4,4.8f,1.75f,x,z);
+ h+=mound(6,5,5.8f,1.95f,x,z);
+ h+=mound(-17,13,7.0f,1.45f,x,z);
+ h+=mound(19,-15,8.0f,1.8f,x,z);
+ h+=mound(1,21,5.5f,1.25f,x,z);
  return h;
 }
 static void drawSnowTerrain(){
@@ -143,22 +143,21 @@ static void drawSnowTerrain(){
 }
 
 static void facetedBall(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b){
- // Deliberately flat-shaded octahedral form: no smooth normals or rounded sphere tessellation.
- const float v[6][3]={{0,1,0},{0,-1,0},{-1,0,0},{1,0,0},{0,0,-1},{0,0,1}};
- const int faces[8][3]={{0,2,4},{0,4,3},{0,3,5},{0,5,2},{1,4,2},{1,3,4},{1,5,3},{1,2,5}};
+ // Icosahedral low-poly form: triangular facets, but a softer silhouette than a cube or octahedron.
+ const float t=1.61803398875f;
+ const float raw[12][3]={{-1,t,0},{1,t,0},{-1,-t,0},{1,-t,0},{0,-1,t},{0,1,t},{0,-1,-t},{0,1,-t},{t,0,-1},{t,0,1},{-t,0,-1},{-t,0,1}};
+ const int faces[20][3]={{0,11,5},{0,5,1},{0,1,7},{0,7,10},{0,10,11},{1,5,9},{5,11,4},{11,10,2},{10,7,6},{7,1,8},{3,9,4},{3,4,2},{3,2,6},{3,6,8},{3,8,9},{4,9,5},{2,4,11},{6,2,10},{8,6,7},{9,8,1}};
+ float v[12][3];
+ for(int i=0;i<12;++i){float n=std::sqrt(raw[i][0]*raw[i][0]+raw[i][1]*raw[i][1]+raw[i][2]*raw[i][2]);v[i][0]=raw[i][0]/n;v[i][1]=raw[i][1]/n;v[i][2]=raw[i][2]/n;}
  glBegin(GL_TRIANGLES);
- for(int i=0;i<8;++i){
-  float shade=1.0f+((i*7%5)-2)*.045f;
-  glColor3f(r*shade,g*shade,b*shade);
-  float ax=v[faces[i][0]][0]*sx,ay=v[faces[i][0]][1]*sy,az=v[faces[i][0]][2]*sz;
-  float bx=v[faces[i][1]][0]*sx,by=v[faces[i][1]][1]*sy,bz=v[faces[i][1]][2]*sz;
-  float cx=v[faces[i][2]][0]*sx,cy=v[faces[i][2]][1]*sy,cz=v[faces[i][2]][2]*sz;
-  float nx=(by-ay)*(cz-az)-(bz-az)*(cy-ay);
-  float ny=(bz-az)*(cx-ax)-(bx-ax)*(cz-az);
-  float nz=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax);
-  float nl=std::sqrt(nx*nx+ny*ny+nz*nz);if(nl<.0001f)nl=1;
-  glNormal3f(nx/nl,ny/nl,nz/nl);
-  glTexCoord2f(.5f+ax/(2*sx),.5f+ay/(2*sy));glVertex3f(x+ax,y+ay,z+az);glTexCoord2f(.5f+bx/(2*sx),.5f+by/(2*sy));glVertex3f(x+bx,y+by,z+bz);glTexCoord2f(.5f+cx/(2*sx),.5f+cy/(2*sy));glVertex3f(x+cx,y+cy,z+cz);
+ for(int i=0;i<20;++i){
+  float shade=1.0f+((i*7%7)-3)*.035f;glColor3f(r*shade,g*shade,b*shade);
+  float q[3][3];
+  for(int k=0;k<3;++k){int id=faces[i][k];q[k][0]=v[id][0]*sx;q[k][1]=v[id][1]*sy;q[k][2]=v[id][2]*sz;}
+  float ax=q[0][0],ay=q[0][1],az=q[0][2],bx=q[1][0],by=q[1][1],bz=q[1][2],cx=q[2][0],cy=q[2][1],cz=q[2][2];
+  float nx=(by-ay)*(cz-az)-(bz-az)*(cy-ay),ny=(bz-az)*(cx-ax)-(bx-ax)*(cz-az),nz=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax);
+  float nl=std::sqrt(nx*nx+ny*ny+nz*nz);if(nl<.0001f)nl=1;glNormal3f(nx/nl,ny/nl,nz/nl);
+  for(int k=0;k<3;++k){glTexCoord2f(.5f+q[k][0]/(2*sx),.5f+q[k][1]/(2*sy));glVertex3f(x+q[k][0],y+q[k][1],z+q[k][2]);}
  }
  glEnd();
 }
@@ -167,48 +166,44 @@ static void drawCharacter(){
  glTranslatef(px,terrainHeight(px,pz)-.015f,pz);
  glRotatef(facing*180.0f/PI,0,1,0);
  const float stride=std::sin(walkTime)*walkBlend;
- const float bob=std::abs(std::sin(walkTime*2.0f))*.025f*walkBlend;
- // Bipedal Animal-Crossing-like proportions, built from hard-edged PSX pieces.
+ const float bob=std::abs(std::sin(walkTime*2.0f))*.022f*walkBlend;
  glPushMatrix();glTranslatef(0,bob,0);
- // Head and ears: angular, flat-shaded low-poly shapes.
- facetedBall(0,1.43f,-.04f,.43f,.40f,.35f,.72f,.68f,.61f);
- spike(-.27f,1.70f,-.02f,-.28f,1.0f,0,.39f,.17f);
- spike(.27f,1.70f,-.02f,.28f,1.0f,0,.39f,.17f);
- // Face facing -Z.
- cube(-.145f,1.45f,-.365f,.075f,.105f,.035f,.10f,.09f,.10f);
- cube(.145f,1.45f,-.365f,.075f,.105f,.035f,.10f,.09f,.10f);
- cube(-.16f,1.48f,-.388f,.022f,.028f,.012f,.95f,.91f,.80f);
- cube(.13f,1.48f,-.388f,.022f,.028f,.012f,.95f,.91f,.80f);
- cube(0,1.30f,-.385f,.14f,.075f,.075f,.88f,.79f,.70f);
- cube(0,1.32f,-.432f,.045f,.035f,.025f,.30f,.20f,.20f);
- // Torso / winter tunic.
- cube(0,.88f,.015f,.48f,.57f,.30f,.34f,.43f,.52f);
- cube(0,.88f,-.151f,.18f,.48f,.025f,.52f,.59f,.64f);
- // Two arms swing opposite to the legs.
+ // Natural-fur biped cat. No clothes: the body is one continuous soft, faceted silhouette.
+ facetedBall(0,1.02f,.015f,.32f,.48f,.265f,.68f,.60f,.51f);
+ // Neck blends head and torso; triangular ears keep the cat-like outline.
+ facetedBall(0,1.30f,-.015f,.245f,.24f,.235f,.72f,.65f,.56f);
+ facetedBall(0,1.63f,-.035f,.405f,.365f,.325f,.76f,.69f,.60f);
+ spike(-.245f,1.88f,-.015f,-.42f,1.0f,0,.34f,.145f);
+ spike(.245f,1.88f,-.015f,.42f,1.0f,0,.34f,.145f);
+ // Eyes and nose sit just proud of the front surface, following its curvature.
+ facetedBall(-.135f,1.66f,-.331f,.052f,.073f,.035f,.12f,.105f,.10f);
+ facetedBall(.135f,1.66f,-.331f,.052f,.073f,.035f,.12f,.105f,.10f);
+ facetedBall(-.145f,1.685f,-.362f,.015f,.021f,.012f,.96f,.91f,.80f);
+ facetedBall(.125f,1.685f,-.362f,.015f,.021f,.012f,.96f,.91f,.80f);
+ facetedBall(0,1.49f,-.365f,.047f,.032f,.028f,.35f,.22f,.22f);
+ // Muzzle pads, same fur family, not clothing or accessories.
+ facetedBall(-.065f,1.455f,-.342f,.085f,.058f,.045f,.84f,.77f,.68f);
+ facetedBall(.065f,1.455f,-.342f,.085f,.058f,.045f,.84f,.77f,.68f);
+ // Arms are tapered, rounded low-poly limbs with a small walking swing.
  for(int side=-1;side<=1;side+=2){
-  float armSwing=-stride*side*.30f;
-  glPushMatrix();glTranslatef(side*.30f,1.04f,-.005f);
-  glRotatef(armSwing*57.2958f,1,0,0);
-  cube(0,-.17f,0,.17f,.38f,.19f,.42f,.49f,.57f);
-  cube(0,-.37f,-.025f,.18f,.15f,.20f,.76f,.67f,.57f);
+  float swing=-stride*side*.28f;
+  glPushMatrix();glTranslatef(side*.285f,1.12f,-.005f);glRotatef(swing*57.2958f,1,0,0);
+  facetedBall(0,-.17f,0,.105f,.245f,.115f,.69f,.61f,.52f);
+  facetedBall(0,-.365f,-.018f,.105f,.105f,.112f,.78f,.69f,.59f);
   glPopMatrix();
  }
- // Two legs only; feet are broad and planted at y=0.
+ // Two legs and broad paws; no boots or trousers.
  for(int side=-1;side<=1;side+=2){
-  float legSwing=stride*side*.34f;
-  glPushMatrix();glTranslatef(side*.14f,.40f,0);
-  glRotatef(legSwing*57.2958f,1,0,0);
-  cube(0,-.16f,0,.19f,.40f,.22f,.43f,.39f,.35f);
-  cube(0,-.365f,-.055f,.23f,.13f,.34f,.67f,.60f,.52f);
+  float swing=stride*side*.30f;
+  glPushMatrix();glTranslatef(side*.135f,.48f,.015f);glRotatef(swing*57.2958f,1,0,0);
+  facetedBall(0,-.19f,0,.115f,.285f,.125f,.63f,.55f,.47f);
+  facetedBall(0,-.405f,-.065f,.145f,.095f,.19f,.76f,.67f,.57f);
   glPopMatrix();
  }
- // Tail, angular and segmented, attached to the back.
- cube(0,.78f,.24f,.13f,.13f,.34f,.55f,.52f,.47f);
- cube(0,.91f,.49f,.13f,.26f,.16f,.60f,.57f,.51f);
- cube(0,1.06f,.55f,.13f,.15f,.13f,.65f,.61f,.54f);
- // Pixel-noise accents: small irregular patches on the coat.
- cube(-.14f,.91f,-.171f,.055f,.07f,.012f,.42f,.51f,.59f);
- cube(.12f,.76f,-.171f,.045f,.045f,.012f,.28f,.37f,.46f);
+ // A flexible-looking tail made from a few faceted sections.
+ facetedBall(0,.78f,.285f,.095f,.12f,.22f,.68f,.60f,.52f);
+ facetedBall(0,.91f,.445f,.09f,.19f,.17f,.72f,.64f,.55f);
+ facetedBall(0,1.075f,.49f,.085f,.12f,.12f,.76f,.68f,.59f);
  glPopMatrix();
  glPopMatrix();
 }
@@ -219,7 +214,7 @@ static void makeTexture(GLuint &id,int size,bool snow){
  for(int y=0;y<size;++y)for(int x=0;x<size;++x){
   seed=seed*1664525u+1013904223u; int n=int((seed>>24)&31)-15;
   int i=(y*size+x)*3;
-  if(snow){int v=n+(((x/8+y/8)&1)?-4:3);p[i]=(unsigned char)std::clamp(218+v,0,255);p[i+1]=(unsigned char)std::clamp(226+v,0,255);p[i+2]=(unsigned char)std::clamp(232+v,0,255);}
+  if(snow){int block=((x/4+y/4)&1)?-9:6;int fleck=((x*13+y*7)%19==0)?-24:0;int v=n+block+fleck;p[i]=(unsigned char)std::clamp(215+v,0,255);p[i+1]=(unsigned char)std::clamp(225+v,0,255);p[i+2]=(unsigned char)std::clamp(235+v,0,255);}
   else{int v=n+(((x%4==0)||(y%4==0))?-12:0);p[i]=(unsigned char)std::clamp(178+v,0,255);p[i+1]=(unsigned char)std::clamp(166+v,0,255);p[i+2]=(unsigned char)std::clamp(151+v,0,255);}
  }
  glGenTextures(1,&id);glBindTexture(GL_TEXTURE_2D,id);
