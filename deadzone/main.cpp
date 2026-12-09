@@ -18,6 +18,9 @@ static int width=1280,height=720;
 static float px=0,pz=2,camX=0,camZ=2,camVX=0,camVZ=0,camYaw=0,camYawT=0,facing=0,gTime=0;
 static float cameraViewH=16.0f;               // mouse wheel zoom
 static float moveVX=0,moveVZ=0;
+static bool interiorActive=false;
+static int interiorKind=0; // 1 = shop, 2 = rented room
+static float savedOutsideX=0,savedOutsideZ=0,savedOutsideFacing=0,savedCamX=0,savedCamZ=0,savedCamYaw=0,savedCamYawT=0;
 static float walkPhase=0,runPhase=0,walkWeight=0,runWeight=0,camRunBob=0;
 static float idleClock[3]={0.0f,1.7f,3.1f},idleNext[3]={4.2f,5.4f,4.8f};
 static int idleVariant[3]={0,1,2};
@@ -362,6 +365,198 @@ static void drawShop(const CityBlock&B,int index){
  cube(B.x,y+B.h-.48f,B.z+B.d*.5f+.22f,B.w*.68f,.12f,.04f,.92f,.83f,.65f);
  cube(B.x-B.w*.34f,y+.72f,B.z+B.d*.5f+.13f,.72f,1.44f,.14f,.29f,.22f,.18f);
 }
+static void drawInteriorShelf(float x,float z,float w){
+ glPushMatrix();glTranslatef(x,0,z);
+ cube(0,1.20f,-.18f,w,2.4f,.16f,.34f,.25f,.19f);
+ for(int k=0;k<4;++k){
+  float y=.28f+k*.58f;
+  cube(0,y,0,w,.09f,.62f,.48f,.36f,.25f);
+  for(int j=0;j<5;++j){
+   float xx=-w*.40f+j*w*.20f;
+   float h=.24f+.08f*float((j+k)%3);
+   float cr=(j%3==0)?.72f:((j%3==1)?.48f:.78f);
+   float cg=(k%2==0)?.27f:.52f,cb=(j%2==0)?.18f:.34f;
+   cube(xx,y+.08f+h*.5f,.12f,.16f,h,.20f,cr,cg,cb);
+   cube(xx,y+.08f+h+.025f,.12f,.17f,.035f,.21f,.88f,.76f,.55f);
+  }
+ }
+ glPopMatrix();
+}
+static void drawInteriorRoom(){
+ const float wallH=3.55f;
+ // Worn floor, dark skirting and plaster walls. The open front keeps the whole room readable.
+ cube(0,-.16f,0,12.0f,.30f,10.0f,.34f,.32f,.31f);
+ for(int i=-5;i<=5;++i)cube(float(i),.002f,0,.018f,.012f,9.7f,.48f,.45f,.42f);
+ if(interiorKind==1){
+  cube(0,wallH*.5f,-5.0f,12.0f,wallH,.22f,.48f,.43f,.34f);
+  cube(-6,wallH*.5f,0,.22f,wallH,10.0f,.42f,.39f,.32f);
+  cube(6,wallH*.5f,0,.22f,wallH,10.0f,.42f,.39f,.32f);
+  cube(-3.65f,wallH*.5f,5.0f,4.7f,wallH,.22f,.46f,.41f,.33f);
+  cube(3.65f,wallH*.5f,5.0f,4.7f,wallH,.22f,.46f,.41f,.33f);
+  cube(0,3.40f,5.0f,2.55f,.30f,.24f,.46f,.41f,.33f);
+  cube(-1.28f,1.72f,4.91f,.16f,3.45f,.30f,.25f,.22f,.18f);
+  cube(1.28f,1.72f,4.91f,.16f,3.45f,.30f,.25f,.22f,.18f);
+  cube(0,3.42f,0,12.0f,.18f,10.0f,.30f,.29f,.28f);
+  // Old fluorescent fixtures and a warm counter lamp.
+  cube(-2.2f,3.20f,-.8f,2.0f,.08f,.32f,.88f,.78f,.56f);
+  cube(2.4f,3.20f,-2.0f,1.5f,.08f,.30f,.88f,.78f,.56f);
+  // Back-wall display and shelves.
+  cube(0,2.82f,-4.82f,4.8f,.48f,.08f,.58f,.20f,.15f);
+  cube(0,2.82f,-4.75f,4.2f,.27f,.04f,.91f,.78f,.58f);
+  drawInteriorShelf(-3.55f,-4.18f,2.0f);
+  drawInteriorShelf(0,-4.18f,2.0f);
+  drawInteriorShelf(3.55f,-4.18f,2.0f);
+  // Refrigerated cases along the left wall.
+  for(int i=0;i<2;++i){
+   float z=-2.2f+i*2.35f;
+   cube(-5.18f,1.25f,z,1.25f,2.5f,1.55f,.31f,.37f,.39f);
+   cube(-4.52f,1.30f,z, .055f,2.12f,1.25f,.32f,.57f,.62f);
+   cube(-4.48f,1.30f,z,.035f,1.92f,1.06f,.55f,.70f,.70f);
+   for(int k=0;k<4;++k)cube(-4.43f,.48f+k*.48f,z,.045f,.035f,1.05f,.82f,.78f,.63f);
+  }
+  // Checkout counter, kick plate, top and register.
+  cube(0,.62f,.35f,4.5f,1.18f,.95f,.49f,.31f,.21f);
+  cube(0,1.24f,.35f,4.65f,.14f,1.05f,.68f,.51f,.35f);
+  cube(1.35f,1.43f,.12f,.62f,.30f,.48f,.24f,.25f,.25f);
+  cube(1.35f,1.60f,.05f,.40f,.10f,.30f,.16f,.20f,.22f);
+  cube(-1.45f,1.36f,.25f,.52f,.18f,.35f,.83f,.72f,.52f);
+  // Crates and a small stack of goods make the shop feel used.
+  cube(-3.8f,.32f,1.35f,.78f,.64f,.78f,.53f,.34f,.22f);
+  cube(-3.8f,.68f,1.35f,.82f,.08f,.82f,.70f,.52f,.34f);
+  cube(3.9f,.38f,1.0f,.72f,.76f,.72f,.42f,.29f,.20f);
+  cube(3.9f,.82f,1.0f,.76f,.10f,.76f,.72f,.55f,.34f);
+  // A faded poster on the right-hand wall.
+  cube(5.84f,2.25f,-2.7f,.035f,.92f,1.25f,.72f,.62f,.45f);
+  cube(5.81f,2.25f,-2.7f,.035f,.72f,1.02f,.42f,.48f,.42f);
+ }else{
+  cube(0,wallH*.5f,-5.0f,12.0f,wallH,.22f,.57f,.49f,.39f);
+  cube(-6,wallH*.5f,0,.22f,wallH,10.0f,.54f,.46f,.38f);
+  cube(6,wallH*.5f,0,.22f,wallH,10.0f,.54f,.46f,.38f);
+  cube(-3.65f,wallH*.5f,5.0f,4.7f,wallH,.22f,.57f,.49f,.39f);
+  cube(3.65f,wallH*.5f,5.0f,4.7f,wallH,.22f,.57f,.49f,.39f);
+  cube(0,3.40f,5.0f,2.55f,.30f,.24f,.57f,.49f,.39f);
+  cube(-1.28f,1.72f,4.91f,.16f,3.45f,.30f,.34f,.28f,.22f);
+  cube(1.28f,1.72f,4.91f,.16f,3.45f,.30f,.34f,.28f,.22f);
+  cube(0,3.42f,0,12.0f,.18f,10.0f,.39f,.35f,.31f);
+  // Back window with a thick painted frame.
+  cube(-2.6f,2.05f,-4.84f,2.65f,1.55f,.07f,.27f,.24f,.21f);
+  cube(-2.6f,2.05f,-4.78f,2.35f,1.28f,.035f,.42f,.55f,.62f);
+  cube(-2.6f,2.05f,-4.74f,.08f,1.30f,.025f,.25f,.22f,.18f);
+  cube(-2.6f,2.05f,-4.74f,2.40f,.08f,.025f,.25f,.22f,.18f);
+  // Rug and low table.
+  cube(-.15f,.015f,.05f,4.0f,.035f,2.7f,.42f,.25f,.22f);
+  cube(-.15f,.40f,.05f,1.85f,.18f,1.15f,.43f,.29f,.20f);
+  for(int x=-1;x<=1;x+=2)for(int z=-1;z<=1;z+=2)
+   cube(-.15f+x*.76f,.19f,.05f+z*.43f,.10f,.40f,.10f,.28f,.20f,.15f);
+  // Sofa along the back-left side.
+  cube(-3.65f,.52f,-2.7f,2.55f,.72f,1.05f,.38f,.25f,.22f);
+  cube(-3.65f,1.02f,-3.12f,2.65f,.72f,.28f,.43f,.30f,.25f);
+  for(int i=0;i<3;++i)cube(-4.45f+i*.8f,.92f,-2.55f,.72f,.42f,.72f,.55f,.40f,.33f);
+  // Bed and bedside cabinet.
+  cube(3.35f,.30f,-2.25f,2.55f,.48f,3.45f,.38f,.34f,.30f);
+  cube(3.35f,.58f,-2.25f,2.48f,.18f,3.36f,.77f,.72f,.62f);
+  cube(3.35f,.78f,-3.52f,2.5f,.38f,.42f,.48f,.39f,.31f);
+  cube(4.95f,.48f,-4.0f,.72f,.88f,.72f,.39f,.28f,.20f);
+  cube(4.95f,.95f,-4.0f,.78f,.08f,.78f,.68f,.54f,.38f);
+  // Kitchen cabinets and a sink on the left wall.
+  for(int i=0;i<3;++i){
+   float z=-.4f+i*1.35f;
+   cube(-5.05f,.52f,z,1.55f,1.02f,1.12f,.45f,.34f,.24f);
+   cube(-4.23f,1.10f,z, .12f,.12f,1.20f,.68f,.61f,.48f);
+   cube(-5.02f,1.10f,z,.08f,.82f,.78f,.30f,.24f,.19f);
+   cube(-4.93f,1.10f,z,.05f,.12f,.12f,.82f,.76f,.62f);
+  }
+  cube(-4.96f,1.34f,-.4f,1.55f,.12f,1.2f,.60f,.58f,.52f);
+  // Wardrobe and a standing lamp.
+  cube(5.12f,1.25f,.45f,1.25f,2.5f,1.05f,.40f,.30f,.22f);
+  cube(5.12f,1.25f,-.10f,.045f,2.25f,.04f,.78f,.65f,.43f);
+  cube(-2.25f,2.42f,-.55f,.08f,.10f,.08f,.90f,.66f,.36f);
+  facetedBall(-2.25f,2.25f,-.55f,.24f,.22f,.24f,1.0f,.73f,.42f);
+ }
+ // Shared door threshold, frame and overhead timber beams.
+ cube(0,.06f,4.95f,2.45f,.12f,.52f,.42f,.34f,.25f);
+ cube(0,3.35f,-.02f,12.0f,.12f,.16f,.30f,.27f,.24f);
+ cube(-5.82f,3.35f,0,.14f,.12f,9.8f,.30f,.27f,.24f);
+ cube(5.82f,3.35f,0,.14f,.12f,9.8f,.30f,.27f,.24f);
+}
+static bool enterNearbyInterior(){
+ if(interiorActive)return false;
+ float best=3.0f;int kind=0;
+ for(int i=0;i<NSHOP;++i){
+  float dx=px-shops[i].x,dz=pz-(shops[i].z+shops[i].d*.5f+1.35f);
+  float d=std::sqrt(dx*dx+dz*dz);if(d<best){best=d;kind=1;}
+ }
+ for(int i=0;i<NH;++i){
+  float x,z;doorPos(i,1.8f,x,z);float dx=px-x,dz=pz-z,d=std::sqrt(dx*dx+dz*dz);
+  if(d<best){best=d;kind=2;}
+ }
+ if(!kind)return false;
+ savedOutsideX=px;savedOutsideZ=pz;savedOutsideFacing=facing;
+ savedCamX=camX;savedCamZ=camZ;savedCamYaw=camYaw;savedCamYawT=camYawT;
+ interiorKind=kind;interiorActive=true;
+ px=0.0f;pz=3.65f;camX=px;camZ=pz;camVX=camVZ=moveVX=moveVZ=0;
+ camYaw=camYawT=0;facing=0;walkWeight=runWeight=0;camRunBob=0;
+ return true;
+}
+static void leaveInterior(){
+ if(!interiorActive)return;
+ interiorActive=false;interiorKind=0;
+ px=savedOutsideX;pz=savedOutsideZ;facing=savedOutsideFacing;
+ camX=savedCamX;camZ=savedCamZ;camYaw=savedCamYaw;camYawT=savedCamYawT;
+ camVX=camVZ=moveVX=moveVZ=0;walkWeight=runWeight=0;camRunBob=0;
+}
+static void updateInteriorMovement(float dt){
+ float mx=0,mz=0;
+ if(keys['W']||keys[VK_UP])mz-=1;if(keys['S']||keys[VK_DOWN])mz+=1;
+ if(keys['A']||keys[VK_LEFT])mx-=1;if(keys['D']||keys[VK_RIGHT])mx+=1;
+ float len=std::sqrt(mx*mx+mz*mz);if(len>0){mx/=len;mz/=len;}
+ float speed=(keys[VK_SHIFT]?3.8f:2.25f);
+ moveVX+=(mx*speed-moveVX)*(1.0f-std::exp(-dt*12.0f));
+ moveVZ+=(mz*speed-moveVZ)*(1.0f-std::exp(-dt*12.0f));
+ px=std::clamp(px+moveVX*dt,-4.85f,4.85f);
+ pz=std::clamp(pz+moveVZ*dt,-4.0f,4.10f);
+ float v=std::sqrt(moveVX*moveVX+moveVZ*moveVZ);
+ bool moving=v>.12f,run=keys[VK_SHIFT]&&moving;
+ float tw= moving&&!run?1.0f:0.0f,tr=run?1.0f:0.0f;
+ walkWeight+=(tw-walkWeight)*(1.0f-std::exp(-dt*12.0f));
+ runWeight+=(tr-runWeight)*(1.0f-std::exp(-dt*12.0f));
+ if(walkWeight>.001f)walkPhase+=dt*8.0f;
+ if(runWeight>.001f)runPhase+=dt*13.0f;
+ if(moving)facing=std::atan2(-moveVX,-moveVZ);
+ else{moveVX*=std::exp(-dt*10.0f);moveVZ*=std::exp(-dt*10.0f);}
+ camX=px;camZ=pz;
+}
+static void renderInterior(){
+ float aspect=float(width)/float(height);
+ if(fancy)ensureTargets();
+ if(fancy)pBindFramebuffer(K_FB,rtFbo);
+ glViewport(0,0,fancy?rtW:width,fancy?rtH:height);
+ glClearColor(.075f,.070f,.068f,1.0f);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+ glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
+ glDisable(GL_FOG);glDisable(GL_BLEND);pUseProgram(0);
+ float top=.5f*std::tan(32.0f*PI/180.0f);
+ glMatrixMode(GL_PROJECTION);glLoadIdentity();glFrustum(-top*aspect,top*aspect,-top,top,.25,80.0);
+ glMatrixMode(GL_MODELVIEW);glLoadIdentity();
+ glTranslatef(0,0,-11.5f);glRotatef(34.0f,1,0,0);glTranslatef(-px,-1.05f,-pz);
+ glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);
+ glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
+ GLfloat amb[4]={.68f,.62f,.54f,1},dif[4]={.82f,.72f,.58f,1},lp[4]={-2.8f,6.5f,3.5f,1};
+ glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightfv(GL_LIGHT0,GL_POSITION,lp);
+ drawInteriorRoom();
+ drawRigCharacter(playerSpecies,px,pz,facing,walkPhase,runPhase,walkWeight,runWeight,idleVariant[playerSpecies],idleClock[playerSpecies]);
+ glDisable(GL_LIGHTING);glDisable(GL_COLOR_MATERIAL);
+ if(fancy){
+  pBindFramebuffer(K_FB,0);glViewport(0,0,width,height);glDisable(GL_DEPTH_TEST);
+  glMatrixMode(GL_PROJECTION);glLoadIdentity();glMatrixMode(GL_MODELVIEW);glLoadIdentity();
+  pUseProgram(progPost);glBindTexture(GL_TEXTURE_2D,rtColor);
+  pUniform1i(pGetUniformLocation(progPost,"uTex"),0);
+  pUniform2f(pGetUniformLocation(progPost,"uRes"),float(rtW),float(rtH));
+  pUniform1f(pGetUniformLocation(progPost,"uTime"),gTime);
+  glBegin(GL_QUADS);glVertex2f(-1,-1);glVertex2f(1,-1);glVertex2f(1,1);glVertex2f(-1,1);glEnd();
+  pUseProgram(0);glEnable(GL_DEPTH_TEST);
+ }
+}
+
 static void drawGarageRow(){
  for(int i=0;i<9;++i){
   float x=24.0f+i*3.0f,z=-13.0f,y=snowSurface(x,z);
@@ -519,7 +714,7 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  const float furR=bear?.52f:(bunny?.82f:.80f),furG=bear?.34f:(bunny?.72f:.55f),furB=bear?.24f:(bunny?.62f:.34f);
  const float headR=furR*1.05f,headG=furG*1.05f,headB=furB*1.05f;
  const float ts=bear?1.12f:(bunny?.91f:1.0f);
- glPushMatrix();glTranslatef(x,terrainHeight(x,z)+.065f,z);glRotatef(yaw*180.0f/PI,0,1,0);
+ glPushMatrix();glTranslatef(x,interiorActive?.065f:terrainHeight(x,z)+.065f,z);glRotatef(yaw*180.0f/PI,0,1,0);
  glPushMatrix();glTranslatef(0,bounce+breath,0);glRotatef(-bodyPitch,1,0,0);glRotatef(bodySway,0,0,1);
  facetedBall(0,.94f,.025f,.385f*ts,.55f*ts,.29f*ts,furR,furG,furB);
  facetedBall(0,1.30f,-.015f,.245f,.245f,.235f,furR*1.04f,furG*1.04f,furB*1.04f);
@@ -776,6 +971,7 @@ static void ensureTargets(){
 static void drawWorld(){glCallList(listWorld);drawCharacters();}
 
 static void render(){
+ if(interiorActive){renderInterior();return;}
  float aspect=float(width)/float(height);
  if(!fancy){ // fixed-function fallback for very old drivers
   glViewport(0,0,width,height);glClearColor(FOG_COL[0],FOG_COL[1],FOG_COL[2],1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
@@ -873,6 +1069,7 @@ static void render(){
 
 static void update(float dt){
  dt=std::clamp(dt,0.0f,.05f);gTime+=dt;
+ if(interiorActive){updateInteriorMovement(dt);return;}
  float mx=0,mz=0;
  if(keys['W']||keys[VK_UP])mz-=1;if(keys['S']||keys[VK_DOWN])mz+=1;
  if(keys['A']||keys[VK_LEFT])mx-=1;if(keys['D']||keys[VK_RIGHT])mx+=1;
@@ -952,6 +1149,7 @@ static LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l){
  case WM_MOUSEWHEEL:cameraViewH*=(GET_WHEEL_DELTA_WPARAM(w)>0)?0.88f:1.13636f;cameraViewH=std::clamp(cameraViewH,7.0f,30.0f);return 0;
  case WM_SIZE:width=std::max(1,int(LOWORD(l)));height=std::max(1,int(HIWORD(l)));return 0;
  case WM_KEYDOWN:
+  if(w=='E'&&!keys['E']){if(interiorActive)leaveInterior();else enterNearbyInterior();}
   if(w<256)keys[w]=true;
   if(w=='1')playerSpecies=SPECIES_CAT;if(w=='2')playerSpecies=SPECIES_BEAR;if(w=='3')playerSpecies=SPECIES_BUNNY;
   if(w=='P')pixMode=(pixMode+1)%4;              // cycle internal resolution: 270 / 360 / 540 / native
