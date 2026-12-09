@@ -526,36 +526,7 @@ static void updateInteriorMovement(float dt){
  else{moveVX*=std::exp(-dt*10.0f);moveVZ*=std::exp(-dt*10.0f);}
  camX=px;camZ=pz;
 }
-static void renderInterior(){
- float aspect=float(width)/float(height);
- if(fancy)ensureTargets();
- if(fancy)pBindFramebuffer(K_FB,rtFbo);
- glViewport(0,0,fancy?rtW:width,fancy?rtH:height);
- glClearColor(.075f,.070f,.068f,1.0f);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
- glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
- glDisable(GL_FOG);glDisable(GL_BLEND);pUseProgram(0);
- float top=.5f*std::tan(32.0f*PI/180.0f);
- glMatrixMode(GL_PROJECTION);glLoadIdentity();glFrustum(-top*aspect,top*aspect,-top,top,.25,80.0);
- glMatrixMode(GL_MODELVIEW);glLoadIdentity();
- glTranslatef(0,0,-11.5f);glRotatef(34.0f,1,0,0);glTranslatef(-px,-1.05f,-pz);
- glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);
- glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
- GLfloat amb[4]={.68f,.62f,.54f,1},dif[4]={.82f,.72f,.58f,1},lp[4]={-2.8f,6.5f,3.5f,1};
- glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightfv(GL_LIGHT0,GL_POSITION,lp);
- drawInteriorRoom();
- drawRigCharacter(playerSpecies,px,pz,facing,walkPhase,runPhase,walkWeight,runWeight,idleVariant[playerSpecies],idleClock[playerSpecies]);
- glDisable(GL_LIGHTING);glDisable(GL_COLOR_MATERIAL);
- if(fancy){
-  pBindFramebuffer(K_FB,0);glViewport(0,0,width,height);glDisable(GL_DEPTH_TEST);
-  glMatrixMode(GL_PROJECTION);glLoadIdentity();glMatrixMode(GL_MODELVIEW);glLoadIdentity();
-  pUseProgram(progPost);glBindTexture(GL_TEXTURE_2D,rtColor);
-  pUniform1i(pGetUniformLocation(progPost,"uTex"),0);
-  pUniform2f(pGetUniformLocation(progPost,"uRes"),float(rtW),float(rtH));
-  pUniform1f(pGetUniformLocation(progPost,"uTime"),gTime);
-  glBegin(GL_QUADS);glVertex2f(-1,-1);glVertex2f(1,-1);glVertex2f(1,1);glVertex2f(-1,1);glEnd();
-  pUseProgram(0);glEnable(GL_DEPTH_TEST);
- }
-}
+
 
 static void drawGarageRow(){
  for(int i=0;i<9;++i){
@@ -967,6 +938,36 @@ static void ensureTargets(){
  pFramebufferTexture2D(K_FB,K_COLOR_ATT0,GL_TEXTURE_2D,rtColor,0);pFramebufferTexture2D(K_FB,K_DEPTH_ATT,GL_TEXTURE_2D,rtDepth,0);
  if(pCheckFramebufferStatus(K_FB)!=K_FB_OK)fancy=false;
  pBindFramebuffer(K_FB,0);
+}
+static void renderInterior(){
+ float aspect=float(width)/float(height);
+ if(fancy)ensureTargets();
+ if(fancy)pBindFramebuffer(K_FB,rtFbo);
+ glViewport(0,0,fancy?rtW:width,fancy?rtH:height);
+ glClearColor(.075f,.070f,.068f,1.0f);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+ glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
+ glDisable(GL_FOG);glDisable(GL_BLEND);pUseProgram(0);
+ float top=.5f*std::tan(32.0f*PI/180.0f);
+ glMatrixMode(GL_PROJECTION);glLoadIdentity();glFrustum(-top*aspect,top*aspect,-top,top,.25,80.0);
+ glMatrixMode(GL_MODELVIEW);glLoadIdentity();
+ glTranslatef(0,0,-11.5f);glRotatef(34.0f,1,0,0);glTranslatef(-px,-1.05f,-pz);
+ glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);
+ glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
+ GLfloat amb[4]={.68f,.62f,.54f,1},dif[4]={.82f,.72f,.58f,1},lp[4]={-2.8f,6.5f,3.5f,1};
+ glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightfv(GL_LIGHT0,GL_POSITION,lp);
+ drawInteriorRoom();
+ drawRigCharacter(playerSpecies,px,pz,facing,walkPhase,runPhase,walkWeight,runWeight,idleVariant[playerSpecies],idleClock[playerSpecies]);
+ glDisable(GL_LIGHTING);glDisable(GL_COLOR_MATERIAL);
+ if(fancy){
+  pBindFramebuffer(K_FB,0);glViewport(0,0,width,height);glDisable(GL_DEPTH_TEST);
+  glMatrixMode(GL_PROJECTION);glLoadIdentity();glMatrixMode(GL_MODELVIEW);glLoadIdentity();
+  pUseProgram(progPost);glBindTexture(GL_TEXTURE_2D,rtColor);
+  pUniform1i(pGetUniformLocation(progPost,"uTex"),0);
+  pUniform2f(pGetUniformLocation(progPost,"uRes"),float(rtW),float(rtH));
+  pUniform1f(pGetUniformLocation(progPost,"uTime"),gTime);
+  glBegin(GL_QUADS);glVertex2f(-1,-1);glVertex2f(1,-1);glVertex2f(1,1);glVertex2f(-1,1);glEnd();
+  pUseProgram(0);glEnable(GL_DEPTH_TEST);
+ }
 }
 static void drawWorld(){glCallList(listWorld);drawCharacters();}
 
