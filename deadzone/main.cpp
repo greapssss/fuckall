@@ -254,7 +254,7 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float phase,f
  // Shoulder joints and arms counter-swing against the legs; elbows have a small delayed follow-through.
  for(int side=-1;side<=1;side+=2){
   float armSwing=-stride*side*.48f;
-  rigLimb(side*.29f,1.13f,0,.27f,.20f,armSwing, float(side),furR,furG,furB,true);
+  rigLimb(side*.29f,1.13f,0,.27f,.20f,armSwing,furR,furG,furB,true);
  }
  // Hip joints. Feet remain close to the snow plane while the knees lift in a soft arc.
  for(int side=-1;side<=1;side+=2){
