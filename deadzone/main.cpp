@@ -11,7 +11,6 @@
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
-#include <vector>
 
 static HWND g_hwnd=nullptr; static HDC g_dc=nullptr; static HGLRC g_gl=nullptr;
 static bool running=true, keys[256]{};
@@ -88,15 +87,17 @@ static void doorPos(int i,float off,float&x,float&z){
  float y=houseYaw(i); x=houses[i].x+std::sin(y)*(houses[i].d*.5f+off); z=houses[i].z+std::cos(y)*(houses[i].d*.5f+off);
 }
 struct Seg{float ax,az,bx,bz;};
-static std::vector<Seg> segs;
+static Seg segs[16];
+static int segCount=0;
 static void initPaths(){
  const float spine[][2]={{4,46},{3,30},{-1,18},{0,8},{PLAZA_X,PLAZA_Z}};
- for(int i=0;i<4;++i)segs.push_back({spine[i][0],spine[i][1],spine[i+1][0],spine[i+1][1]});
- for(int i=0;i<NH;++i){float x,z;doorPos(i,1.6f,x,z);segs.push_back({PLAZA_X,PLAZA_Z,x,z});}
+ for(int i=0;i<4;++i)segs[segCount++]={spine[i][0],spine[i][1],spine[i+1][0],spine[i+1][1]};
+ for(int i=0;i<NH;++i){float x,z;doorPos(i,1.6f,x,z);segs[segCount++]={PLAZA_X,PLAZA_Z,x,z};}
 }
 static float pathDist(float x,float z){
  float best=1e9f;
- for(const Seg&s:segs){
+ for(int si=0;si<segCount;++si){
+  const Seg&s=segs[si];
   float dx=s.bx-s.ax,dz=s.bz-s.az,t=((x-s.ax)*dx+(z-s.az)*dz)/(dx*dx+dz*dz);t=std::clamp(t,0.0f,1.0f);
   float ex=s.ax+dx*t-x,ez=s.az+dz*t-z;best=std::min(best,std::sqrt(ex*ex+ez*ez));
  }
@@ -191,8 +192,14 @@ static void facetedBall(float x,float y,float z,float sx,float sy,float sz,float
 
 // ---------------------------------------------------------------- props
 struct TreeInfo{float x,z,s;};
-static std::vector<TreeInfo> trees;
-static std::vector<float> lightsW; // x,y,z,r,g,b per light (world)
+static TreeInfo trees[150];
+static int treeCount=0;
+static float lightsW[13*6]; // x,y,z,r,g,b per light (world)
+static int lightCount=0;
+static void addWorldLight(float x,float y,float z,float r,float g,float b){
+ if(lightCount>=13)return;
+ float*L=&lightsW[lightCount++*6];L[0]=x;L[1]=y;L[2]=z;L[3]=r;L[4]=g;L[5]=b;
+}
 
 static void pine(float x,float z,float s,float rot){
  float y=snowSurface(x,z)-0.15f;
@@ -224,7 +231,7 @@ static void lamp(float x,float z){
  cube(x,y+3.28f,z,.42f,.46f,.42f,1.0f,.74f,.38f,.10f);             // emissive lantern
  cube(x,y+3.55f,z,.58f,.10f,.58f,.16f,.18f,.25f);
  cone(x,y+3.58f,z,.46f,.28f,4,PI*.25f,.95f,.97f,1.0f,.7f);        // snow cap
- lightsW.insert(lightsW.end(),{x,y+3.2f,z,1.0f,.70f,.36f});
+ addWorldLight(x,y+3.2f,z,1.0f,.70f,.36f);
 }
 static void mailbox(float x,float z,float yaw){
  float y=snowSurface(x,z);glPushMatrix();glTranslatef(x,y,z);glRotatef(yaw*57.29578f,0,1,0);
@@ -281,7 +288,7 @@ static void drawHouse(int i){
   cube(s*W*.5f+s*.02f,wy,0,.05f,.9f,.9f,1.0f,.76f,.40f,.12f);          // side window
  }
  glPopMatrix();
- float lx,lz;doorPos(i,1.6f,lx,lz);lightsW.insert(lightsW.end(),{lx,y+1.7f,lz,1.0f,.60f,.28f});
+ float lx,lz;doorPos(i,1.6f,lx,lz);addWorldLight(lx,y+1.7f,lz,1.0f,.60f,.28f);
  float mx=H.x+std::sin(houseYaw(i))*(D*.5f+1.5f)+std::cos(houseYaw(i))*(W*.5f+.2f);
  float mz=H.z+std::cos(houseYaw(i))*(D*.5f+1.5f)-std::sin(houseYaw(i))*(W*.5f+.2f);
  mailbox(mx,mz,houseYaw(i));
@@ -297,16 +304,16 @@ static bool blocked(float x,float z,float m){
 static GLuint listTerrain=0,listWorld=0;
 static void buildWorld(){
  initPaths();rngState=20240607u;
- for(int i=0;i<900&&trees.size()<150;++i){
+ for(int i=0;i<900&&treeCount<150;++i){
   float x=rr(-58,58),z=rr(-58,58);
   if(blocked(x,z,1.6f))continue;
-  bool ok=true;for(const TreeInfo&t:trees){float dx=t.x-x,dz=t.z-z;if(dx*dx+dz*dz<(1.8f+(t.s+1)*.5f)*(1.8f+(t.s+1)*.5f)*.55f){ok=false;break;}}
-  if(ok)trees.push_back({x,z,rr(.85f,1.55f)});
+  bool ok=true;for(int ti=0;ti<treeCount;++ti){const TreeInfo&t=trees[ti];float dx=t.x-x,dz=t.z-z;if(dx*dx+dz*dz<(1.8f+(t.s+1)*.5f)*(1.8f+(t.s+1)*.5f)*.55f){ok=false;break;}}
+  if(ok)trees[treeCount++]={x,z,rr(.85f,1.55f)};
  }
  listWorld=glGenLists(1);glNewList(listWorld,GL_COMPILE);
  for(int i=0;i<NH;++i)drawHouse(i);
  for(int i=0;i<NLAMP;++i)lamp(lampPts[i][0],lampPts[i][1]);
- for(const TreeInfo&t:trees)pine(t.x,t.z,t.s,rnd()*6.0f);
+ for(int ti=0;ti<treeCount;++ti){const TreeInfo&t=trees[ti];pine(t.x,t.z,t.s,rnd()*6.0f);}
  snowman(6.2f,-3.0f);
  crate(-3.6f,-23.3f,.3f,1.0f,.62f,.45f,.30f);crate(-2.7f,-23.6f,-.2f,.8f,.70f,.52f,.34f);crate(-3.1f,-23.1f,.5f,.6f,.55f,.40f,.28f);
  crate(3.6f,-23.4f,.1f,.9f,.62f,.45f,.30f);
@@ -315,7 +322,8 @@ static void buildWorld(){
 
  // terrain with baked vertex colour: snow tint, concavity AO, packed-snow paths, blob shadows under trees/houses
  const int C=128;const float E=64.0f,st=2*E/C;
- std::vector<float> hv((C+1)*(C+1)),cv((C+1)*(C+1)*3);   // heap, not .data: keeps the exe small
+ static float hv[129*129];
+ static float cv[129*129*3]; // zero-initialized storage; no heap or C++ allocator
  #define HT(z,x) hv[(z)*(C+1)+(x)]
  #define CL(z,x) (&cv[((z)*(C+1)+(x))*3])
  for(int iz=0;iz<=C;++iz)for(int ix=0;ix<=C;++ix)HT(iz,ix)=snowSurface(-E+ix*st,-E+iz*st);
@@ -326,7 +334,7 @@ static void buildWorld(){
   float ao=std::clamp(lap*2.2f,-.10f,.22f);
   float pm=1.0f-sstep(1.1f,2.5f,pathDist(x,z));
   float blob=0;
-  for(const TreeInfo&t:trees){float dx=x-t.x,dz=z-t.z,d=std::sqrt(dx*dx+dz*dz);blob=std::max(blob,1.0f-sstep(.5f*t.s,1.9f*t.s,d));}
+  for(int ti=0;ti<treeCount;++ti){const TreeInfo&t=trees[ti];float dx=x-t.x,dz=z-t.z,d=std::sqrt(dx*dx+dz*dz);blob=std::max(blob,1.0f-sstep(.5f*t.s,1.9f*t.s,d));}
   for(int i=0;i<NH;++i){float dx=x-houses[i].x,dz=z-houses[i].z;float d=std::sqrt(dx*dx+dz*dz);blob=std::max(blob,.9f*(1.0f-sstep(houses[i].w*.5f,houses[i].w*.5f+2.2f,d)));}
   float dark=std::clamp(ao+blob*.20f,0.0f,.40f);
   float r=.80f,g=.85f,b=.93f;
@@ -344,6 +352,8 @@ static void buildWorld(){
   }
  }
  glEnd();glEndList();
+ #undef HT
+ #undef CL
 }
 
 // ---------------------------------------------------------------- characters (shared articulated rig)
@@ -700,10 +710,11 @@ static void render(){
  pUniform1f(pGetUniformLocation(progLit,"uShadowTexel"),1.0f/SHADOW_SIZE);pUniform1i(pGetUniformLocation(progLit,"uShadow"),0);
  // nearest 8 lights, converted to view space
  {
-  int n=int(lightsW.size()/6);std::vector<std::pair<float,int>> o;
-  for(int i=0;i<n;++i){float dx=lightsW[i*6]-camX,dz=lightsW[i*6+2]-camZ;o.push_back({dx*dx+dz*dz,i});}
-  std::sort(o.begin(),o.end());float lp[24]{},lc[24]{};
-  for(int k=0;k<8&&k<n;++k){const float*L=&lightsW[o[k].second*6];
+  int n=lightCount;bool used[13]={};float lp[24]{},lc[24]{};
+  for(int k=0;k<8&&k<n;++k){
+   int best=-1;float bestD=1.0e30f;
+   for(int i=0;i<n;++i)if(!used[i]){float dx=lightsW[i*6]-camX,dz=lightsW[i*6+2]-camZ,d2=dx*dx+dz*dz;if(d2<bestD){bestD=d2;best=i;}}
+   if(best<0)break;used[best]=true;const float*L=&lightsW[best*6];
    lp[k*3]=mv[0]*L[0]+mv[4]*L[1]+mv[8]*L[2]+mv[12];lp[k*3+1]=mv[1]*L[0]+mv[5]*L[1]+mv[9]*L[2]+mv[13];lp[k*3+2]=mv[2]*L[0]+mv[6]*L[1]+mv[10]*L[2]+mv[14];
    float fl=1.0f;lc[k*3]=L[3]*fl;lc[k*3+1]=L[4]*fl;lc[k*3+2]=L[5]*fl;}
   pUniform3fv(pGetUniformLocation(progLit,"uLampPos"),8,lp);pUniform3fv(pGetUniformLocation(progLit,"uLampCol"),8,lc);

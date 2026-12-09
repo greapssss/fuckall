@@ -1,0 +1,13 @@
+# CMake / Ninja build output
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+*.ninja
+*.ninja_deps
+*.ninja_log
+
+# Compiled binaries and object files
+*.exe
+*.obj
+*.o
