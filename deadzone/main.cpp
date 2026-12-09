@@ -471,14 +471,39 @@ static void buildWorld(){
 // ---------------------------------------------------------------- characters (shared articulated rig)
 enum CharacterSpecies{SPECIES_CAT=0,SPECIES_BEAR=1,SPECIES_BUNNY=2};
 static int playerSpecies=SPECIES_CAT;
+// One shared outfit palette and silhouette for every species.
+static constexpr float JACKET_R=.30f,JACKET_G=.39f,JACKET_B=.48f;
+static constexpr float PANTS_R=.22f,PANTS_G=.25f,PANTS_B=.29f;
+static constexpr float SHOE_R=.16f,SHOE_G=.14f,SHOE_B=.13f;
 static void rigLimb(float x,float y,float z,float upper,float lower,float swing,float r,float g,float b,bool arm){
  glPushMatrix();glTranslatef(x,y,z);glRotatef(swing*57.29578f,1,0,0);
- facetedBall(0,-upper*.43f,0,arm?.105f:.125f,upper*.59f,arm?.115f:.135f,r,g,b);
+ float cr=arm?JACKET_R:PANTS_R,cg=arm?JACKET_G:PANTS_G,cb=arm?JACKET_B:PANTS_B;
+ facetedBall(0,-upper*.43f,0,arm?.125f:.145f,upper*.61f,arm?.135f:.15f,cr,cg,cb);
  glTranslatef(0,-upper*.88f,0);glRotatef(-swing*.20f*57.29578f,1,0,0);
- facetedBall(0,-lower*.40f,arm?-.012f:-.035f,arm?.095f:.13f,lower*.48f,arm?.105f:.15f,r*.98f,g*.98f,b*.98f);
+ facetedBall(0,-lower*.40f,arm?-.012f:-.035f,arm?.115f:.145f,lower*.50f,arm?.125f:.16f,cr*.96f,cg*.96f,cb*.96f);
  glTranslatef(0,-lower*.78f,arm?-.015f:-.075f);
- facetedBall(0,0,0,arm?.105f:.15f,arm?.095f:.10f,arm?.11f:.19f,r*1.08f,g*1.07f,b*1.05f);
+ if(arm)facetedBall(0,0,0,.115f,.105f,.12f,r,g,b);
+ else{
+  facetedBall(0,-.015f,-.025f,.17f,.12f,.25f,SHOE_R,SHOE_G,SHOE_B);
+  facetedBall(0,-.075f,-.055f,.17f,.035f,.25f,.10f,.095f,.09f);
+ }
  glPopMatrix();
+}
+static void drawOutfitTorso(float phase,float motion){
+ // Padded winter jacket, shared proportions keep it usable on all three animal rigs.
+ facetedBall(0,.96f,.005f,.414f,.57f,.315f,JACKET_R,JACKET_G,JACKET_B);
+ cube(0,.665f,.0f,.70f,.105f,.49f,.24f,.32f,.40f);
+ cube(0,.99f,-.307f,.045f,.55f,.025f,.16f,.22f,.28f);
+ for(int side=-1;side<=1;side+=2){
+  cube(side*.305f,.88f,-.319f,.035f,.045f,.025f,.72f,.68f,.53f);
+  cube(side*.285f,1.22f,-.22f,.055f,.20f,.04f,.25f,.33f,.41f);
+ }
+ // backpack sits behind the body, with shoulder straps visible from the front.
+ cube(0,1.02f,.315f,.39f,.48f,.22f,.38f,.25f,.17f);
+ cube(0,1.03f,.438f,.30f,.29f,.035f,.48f,.32f,.21f);
+ cube(0,1.29f,.36f,.25f,.08f,.13f,.54f,.38f,.24f);
+ for(int side=-1;side<=1;side+=2)
+  cube(side*.245f,1.16f,.105f,.065f,.39f,.055f,.20f,.27f,.34f);
 }
 static void drawRigCharacter(int species,float x,float z,float yaw,float wp,float rp,float walkW,float runW,int idleKind,float idleT){
  const float w=std::clamp(walkW,0.0f,1.0f),run=std::clamp(runW,0.0f,1.0f),idle=std::clamp(1.0f-w-run,0.0f,1.0f);
