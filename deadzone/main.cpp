@@ -173,7 +173,6 @@ static void makeTexture(GLuint &id,int size,bool snow){
 #define GL_INFO_LOG_LENGTH 0x8B84
 #endif
 typedef char GLchar;
-typedef ptrdiff_t GLsizeiptr;
 typedef GLuint (APIENTRY *PFNGLCREATESHADERPROC)(GLenum);
 typedef void (APIENTRY *PFNGLSHADERSOURCEPROC)(GLuint,GLsizei,const GLchar**,const GLint*);
 typedef void (APIENTRY *PFNGLCOMPILESHADERPROC)(GLuint);
@@ -217,6 +216,7 @@ static PFNGLDELETEFRAMEBUFFERSPROC pDeleteFramebuffers;
 static GLuint shadowFbo=0,shadowTex=0,lightingProgram=0,depthProgram=0;
 static GLint lightMatrixLoc=-1,shadowSamplerLoc=-1,albedoSamplerLoc=-1;
 static bool shadowsReady=false;
+static GLfloat lightViewMatrix[16]{};
 static constexpr int SHADOW_SIZE=1024;
 static bool loadGLProc(void** out,const char* name){
  *out=(void*)wglGetProcAddress(name);
@@ -247,7 +247,7 @@ static void multiplyMatrix(const GLfloat* a,const GLfloat* b,GLfloat* r){
 static void buildLightMatrix(GLfloat* out){
  GLfloat proj[16],view[16],eyeX=px-8.0f,eyeY=15.0f,eyeZ=pz+10.0f;
  glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(-15,15,-15,15,1,55);glGetFloatv(GL_PROJECTION_MATRIX,proj);glPopMatrix();
- float fx=-8.0f,fy=-15.0f,fz=-10.0f;
+ float fx=8.0f,fy=-15.0f,fz=-10.0f;
  float fl=std::sqrt(fx*fx+fy*fy+fz*fz);fx/=fl;fy/=fl;fz/=fl;
  float sx=fz,sy=0,sz=-fx;float sl=std::sqrt(sx*sx+sz*sz);sx/=sl;sz/=sl;
  float ux=sy*fz-sz*fy,uy=sz*fx-sx*fz,uz=sx*fy-sy*fx;
@@ -255,6 +255,7 @@ static void buildLightMatrix(GLfloat* out){
  view[1]=ux;view[5]=uy;view[9]=uz;view[13]=-(ux*eyeX+uy*eyeY+uz*eyeZ);
  view[2]=-fx;view[6]=-fy;view[10]=-fz;view[14]=(fx*eyeX+fy*eyeY+fz*eyeZ);
  view[3]=0;view[7]=0;view[11]=0;view[15]=1;
+ for(int i=0;i<16;++i)lightViewMatrix[i]=view[i];
  multiplyMatrix(proj,view,out);
 }
 static void initShadowSystem(){
@@ -286,7 +287,7 @@ static void initShadowSystem(){
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_COMPARE_MODE,GL_NONE);
- pBindFramebuffer(GL_FRAMEBUFFER,shadowFbo);pFramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,shadowTex,0);
+ pBindFramebuffer(GL_FRAMEBUFFER,shadowFbo);glDrawBuffer(GL_NONE);glReadBuffer(GL_NONE);pFramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,shadowTex,0);
  GLenum status=pCheckFramebufferStatus(GL_FRAMEBUFFER);pBindFramebuffer(GL_FRAMEBUFFER,0);
  shadowsReady=status==GL_FRAMEBUFFER_COMPLETE;
  if(shadowsReady){pUseProgram(lightingProgram);pUniform1i(shadowSamplerLoc,1);pUniform1i(albedoSamplerLoc,0);pUseProgram(0);}
@@ -298,16 +299,10 @@ static void render(){
  if(shadowsReady){
   buildLightMatrix(lightVP);
   pBindFramebuffer(GL_FRAMEBUFFER,shadowFbo);
-  glViewport(0,0,SHADOW_SIZE,SHADOW_SIZE);glClear(GL_DEPTH_BUFFER_BIT);
+  glViewport(0,0,SHADOW_SIZE,SHADOW_SIZE);glDrawBuffer(GL_NONE);glClear(GL_DEPTH_BUFFER_BIT);
   glEnable(GL_DEPTH_TEST);glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
   glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(-15,15,-15,15,1,55);
-  glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
-  // Match the light-view matrix used by the shadow transform.
-  glTranslatef(-px+8.0f,-15.0f,-pz-10.0f);
-  float lx=-8.0f,ly=-15.0f,lz=-10.0f;
-  float yaw=std::atan2(lx,lz)*180.0f/PI;
-  float pitch=-std::atan2(ly,std::sqrt(lx*lx+lz*lz))*180.0f/PI;
-  glRotatef(yaw,0,1,0);glRotatef(pitch,1,0,0);
+  glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadMatrixf(lightViewMatrix);
   pUseProgram(depthProgram);pUniformMatrix4fv(lightMatrixLoc,1,GL_FALSE,lightVP);
   drawCharacter();pUseProgram(0);
   glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);
