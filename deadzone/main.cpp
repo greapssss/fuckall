@@ -323,9 +323,9 @@ static void render(){
  glMatrixMode(GL_PROJECTION);glLoadIdentity();
  float aspect=float(width)/float(height),viewH=16.0f;
  glOrtho(-viewH*aspect*.5f,viewH*aspect*.5f,-viewH*.5f,viewH*.5f,-80,80);
- glMatrixMode(GL_MODELVIEW);glLoadIdentity();glRotatef(43.0f,1,0,0);glTranslatef(-camX,-1.2f,-camZ-12.0f);
+ glMatrixMode(GL_MODELVIEW);glLoadIdentity();glRotatef(43.0f,1,0,0);glTranslatef(-camX,-9.38f,-camZ-8.78f);
  if(shadowsReady){
-  glPushMatrix();glLoadIdentity();glTranslatef(camX,1.2f,camZ+12.0f);glRotatef(-43.0f,1,0,0);
+  glPushMatrix();glLoadIdentity();glTranslatef(camX,9.38f,camZ+8.78f);glRotatef(-43.0f,1,0,0);
   glGetFloatv(GL_MODELVIEW_MATRIX,cameraInverse);glPopMatrix();
   multiplyMatrix(lightVP,cameraInverse,shadowTransform);
   pUseProgram(lightingProgram);pUniformMatrix4fv(pGetUniformLocation(lightingProgram,"uLight"),1,GL_FALSE,shadowTransform);
