@@ -115,9 +115,9 @@ static LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l){
   if(mouseLocked){
    RAWINPUT ri;UINT sz=sizeof(ri);
    if(GetRawInputData((HRAWINPUT)l,RID_INPUT,&ri,&sz,sizeof(RAWINPUTHEADER))==sz&&ri.header.dwType==RIM_TYPEMOUSE){
-    yaw+=ri.data.mouse.lLastX*.0025f;
-    // Invert the previous vertical sign: mouse up looks up, mouse down looks down.
-    pitch+=ri.data.mouse.lLastY*.0025f;
+    yaw-=ri.data.mouse.lLastX*.0025f;
+    // Raw mouse deltas are subtracted because the view matrix uses inverse camera rotation.
+    pitch-=ri.data.mouse.lLastY*.0025f;
     if(pitch>1.45f)pitch=1.45f;
     if(pitch< -1.45f)pitch=-1.45f;
    }
