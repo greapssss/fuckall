@@ -19,7 +19,8 @@ static float facing=0.0f;
 static float walkTime=0.0f;
 static float walkBlend=0.0f;
 static LARGE_INTEGER freq,lastTick;
-static float trailX[512]{},trailZ[512]{};
+static float trailX[512]{},trailZ[512]{},trailA[512]{};
+static float cameraViewH=16.0f;
 static int trailCount=0,trailHead=0;
 static float trailDistance=0.0f;
 
@@ -116,9 +117,9 @@ static float terrainHeight(float x,float z){
  return h;
 }
 static float snowDepth(float x,float z){
- float broad=0.17f+0.075f*std::sin(x*.31f+std::sin(z*.19f))*std::cos(z*.27f-x*.11f);
- float ripples=0.055f*std::sin(x*.83f+z*.37f)*std::cos(z*.71f-x*.29f);
- float noise=0.035f*std::sin(x*1.73f+z*2.11f)*std::sin(z*1.37f-x*1.91f);
+ float broad=0.36f+0.075f*std::sin(x*.24f+std::sin(z*.16f))*std::cos(z*.21f-x*.09f);
+ float ripples=0.022f*std::sin(x*.51f+z*.29f)*std::cos(z*.43f-x*.21f);
+ float noise=0.012f*std::sin(x*1.07f+z*1.31f)*std::sin(z*.97f-x*1.11f);
  return std::max(0.055f,broad+ripples+noise);
 }
 static float snowSurface(float x,float z){return terrainHeight(x,z)+snowDepth(x,z);}
@@ -145,7 +146,7 @@ static void drawSnowTerrain(){
    float nl=std::sqrt(nx*nx+1.0f+nz*nz);
    float x=-extent+gx*step,z=-extent+gz*step;
    glNormal3f(nx/nl,1.0f/nl,nz/nl);
-   glTexCoord2f(x*.55f,z*.55f);
+   glTexCoord2f(x*.22f,z*.22f);
    glVertex3f(x,heights[gz][gx],z);
   }
  }
@@ -173,7 +174,7 @@ static void facetedBall(float x,float y,float z,float sx,float sy,float sz,float
 }
 static void drawCharacter(){
  glPushMatrix();
- glTranslatef(px,snowSurface(px,pz)-.015f,pz);
+ glTranslatef(px,terrainHeight(px,pz)+.065f,pz);
  glRotatef(facing*180.0f/PI,0,1,0);
  const float stride=std::sin(walkTime)*walkBlend;
  const float bob=std::abs(std::sin(walkTime*2.0f))*.022f*walkBlend;
@@ -222,9 +223,9 @@ static void makeTexture(GLuint &id,int size,bool snow){
  unsigned char *p=new unsigned char[size*size*3];
  unsigned int seed=snow?0x1234567u:0x7654321u;
  for(int y=0;y<size;++y)for(int x=0;x<size;++x){
-  seed=seed*1664525u+1013904223u; int n=int((seed>>24)&31)-15;
+  seed=seed*1664525u+1013904223u; int n=int((seed>>24)&15)-7;
   int i=(y*size+x)*3;
-  if(snow){int block=((x/4+y/4)&1)?-9:6;int fleck=((x*13+y*7)%19==0)?-24:0;int v=n+block+fleck;p[i]=(unsigned char)std::clamp(215+v,0,255);p[i+1]=(unsigned char)std::clamp(225+v,0,255);p[i+2]=(unsigned char)std::clamp(235+v,0,255);}
+  if(snow){int block=((x/8+y/8)&1)?-3:2;int fleck=((x*13+y*7)%37==0)?-7:0;int v=n+block+fleck;p[i]=(unsigned char)std::clamp(215+v,0,255);p[i+1]=(unsigned char)std::clamp(225+v,0,255);p[i+2]=(unsigned char)std::clamp(235+v,0,255);}
   else{int v=n+(((x%4==0)||(y%4==0))?-12:0);p[i]=(unsigned char)std::clamp(178+v,0,255);p[i+1]=(unsigned char)std::clamp(166+v,0,255);p[i+2]=(unsigned char)std::clamp(151+v,0,255);}
  }
  glGenTextures(1,&id);glBindTexture(GL_TEXTURE_2D,id);
@@ -384,20 +385,31 @@ static void initShadowSystem(){
  (void)lm;
 }
 
-static void addTrailPoint(float x,float z){
- trailX[trailHead]=x;trailZ[trailHead]=z;trailHead=(trailHead+1)%512;if(trailCount<512)++trailCount;
+static void addTrailPoint(float x,float z,float angle){
+ trailX[trailHead]=x;trailZ[trailHead]=z;trailA[trailHead]=angle;trailHead=(trailHead+1)%512;if(trailCount<512)++trailCount;
 }
 static void drawSnowTrail(){
- if(trailCount<2)return;
- glDisable(GL_TEXTURE_2D);glDisable(GL_LIGHTING);glColor3f(.48f,.57f,.66f);glBegin(GL_TRIANGLES);
- for(int i=0;i<trailCount;++i){int idx=(trailHead-trailCount+i+512)%512;float x=trailX[idx],z=trailZ[idx];
-  for(int side=-1;side<=1;side+=2){float cx=x+side*.105f,cz=z,y=snowSurface(cx,cz)+.006f;
-   for(int k=0;k<7;++k){float a0=2.0f*PI*k/7,a1=2.0f*PI*(k+1)/7;
-    glVertex3f(cx,y,cz);glVertex3f(cx+std::cos(a0)*.075f,y,cz+std::sin(a0)*.088f);glVertex3f(cx+std::cos(a1)*.075f,y,cz+std::sin(a1)*.088f);
+ if(trailCount<1)return;
+ glDisable(GL_TEXTURE_2D);
+ glBegin(GL_TRIANGLES);
+ for(int i=0;i<trailCount;++i){
+  int idx=(trailHead-trailCount+i+512)%512;
+  float x=trailX[idx],z=trailZ[idx],a=trailA[idx];
+  float fx=-std::sin(a),fz=-std::cos(a),rx=std::cos(a),rz=-std::sin(a);
+  for(int side=-1;side<=1;side+=2){
+   float cx=x+rx*side*.105f,cz=z+rz*side*.105f;
+   float y=snowSurface(cx,cz)+.004f;
+   glColor3f(.57f,.63f,.69f);glNormal3f(0,1,0);
+   const int seg=8;
+   for(int k=0;k<seg;++k){
+    float t0=2.0f*PI*k/seg,t1=2.0f*PI*(k+1)/seg;
+    glVertex3f(cx,y,cz);
+    glVertex3f(cx+fx*std::cos(t0)*.105f+rx*std::sin(t0)*.052f,y,cz+fz*std::cos(t0)*.105f+rz*std::sin(t0)*.052f);
+    glVertex3f(cx+fx*std::cos(t1)*.105f+rx*std::sin(t1)*.052f,y,cz+fz*std::cos(t1)*.105f+rz*std::sin(t1)*.052f);
    }
   }
  }
- glEnd();glEnable(GL_LIGHTING);
+ glEnd();
 }
 static void render(){
  GLfloat lightVP[16]{},cameraInverse[16]{},shadowTransform[16]{};
@@ -415,7 +427,7 @@ static void render(){
  }
  glViewport(0,0,width,height);glClearColor(.19f,.25f,.34f,1.0f);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  glMatrixMode(GL_PROJECTION);glLoadIdentity();
- float aspect=float(width)/float(height),viewH=16.0f;
+ float aspect=float(width)/float(height),viewH=cameraViewH;
  glOrtho(-viewH*aspect*.5f,viewH*aspect*.5f,-viewH*.5f,viewH*.5f,-80,80);
  glMatrixMode(GL_MODELVIEW);glLoadIdentity();glRotatef(43.0f,1,0,0);glTranslatef(-camX,-9.38f,-camZ-8.78f);
  if(shadowsReady){
@@ -452,7 +464,7 @@ static void update(float dt){
   float speed=(keys[VK_SHIFT]?5.0f:2.8f);
   float oldX=px,oldZ=pz;px+=mx*speed*dt;pz+=mz*speed*dt;
   float moved=std::sqrt((px-oldX)*(px-oldX)+(pz-oldZ)*(pz-oldZ));trailDistance+=moved;
-  while(trailDistance>=.28f){addTrailPoint(px-mx*(trailDistance-.28f),pz-mz*(trailDistance-.28f));trailDistance-=.28f;}
+  while(trailDistance>=.28f){addTrailPoint(px-mx*(trailDistance-.28f),pz-mz*(trailDistance-.28f),std::atan2(-mx,-mz));trailDistance-=.28f;}
   float targetFacing=std::atan2(-mx,-mz);
   float angleDelta=std::atan2(std::sin(targetFacing-facing),std::cos(targetFacing-facing));
   facing+=angleDelta*(1.0f-std::exp(-dt*8.0f));
@@ -467,6 +479,10 @@ static void update(float dt){
 
 static LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l){
  switch(m){
+ case WM_MOUSEWHEEL:
+  cameraViewH*= (GET_WHEEL_DELTA_WPARAM(w)>0)?0.88f:1.13636f;
+  cameraViewH=std::clamp(cameraViewH,7.0f,30.0f);
+  return 0;
  case WM_SIZE:
   width=LOWORD(l);height=HIWORD(l);
   if(width<1)width=1;if(height<1)height=1;
