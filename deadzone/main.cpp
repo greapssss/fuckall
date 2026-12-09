@@ -46,13 +46,13 @@ static void drawCube(float x,float y,float z,float sx,float sy,float sz,float r,
 // This removes thousands of per-frame begin/end and draw calls.
 static void initMaterial(){
  DZMaterial m=dzLoadMaterial("assets/default.dzmat");
- auto pixels=dzGenerateTexture(m,256,256);
+ auto maps=dzGenerateMaterial(m,512,512);
  glGenTextures(1,&materialTexture); glBindTexture(GL_TEXTURE_2D,materialTexture);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);
- glTexImage2D(GL_TEXTURE_2D,0,GL_RGB,256,256,0,GL_RGB,GL_UNSIGNED_BYTE,pixels.data());
+ glTexImage2D(GL_TEXTURE_2D,0,GL_RGB,512,512,0,GL_RGB,GL_UNSIGNED_BYTE,maps.albedo.data());
  glEnable(GL_TEXTURE_2D); glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
 }
 
