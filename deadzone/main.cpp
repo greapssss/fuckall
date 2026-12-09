@@ -421,8 +421,8 @@ static void drawCharacters(){
 }
 
 // ---------------------------------------------------------------- footprints + snowfall
-static constexpr int TRAIL_N=256;static float trailX[TRAIL_N]{},trailZ[TRAIL_N]{},trailA[TRAIL_N]{},trailY[TRAIL_N]{};static int trailCount=0,trailHead=0;static float trailDistance=0;
-static void addTrailPoint(float x,float z,float a){trailX[trailHead]=x;trailZ[trailHead]=z;trailA[trailHead]=a;trailY[trailHead]=snowSurface(x,z)+.004f;trailHead=(trailHead+1)%TRAIL_N;if(trailCount<TRAIL_N)++trailCount;}
+static constexpr int TRAIL_N=256;static float trailX[TRAIL_N]{},trailZ[TRAIL_N]{},trailA[TRAIL_N]{},trailY[TRAIL_N]{},trailDepth[TRAIL_N]{};static int trailCount=0,trailHead=0;static float trailDistance=0;
+static void addTrailPoint(float x,float z,float a){trailX[trailHead]=x;trailZ[trailHead]=z;trailA[trailHead]=a;trailDepth[trailHead]=snowDepth(x,z);trailY[trailHead]=snowSurface(x,z)+.004f;trailHead=(trailHead+1)%TRAIL_N;if(trailCount<TRAIL_N)++trailCount;}
 static void drawSnowTrail(){
  if(trailCount<2)return;
  static const float lateral[11]={-.42f,-.34f,-.25f,-.17f,-.085f,0.0f,.085f,.17f,.25f,.34f,.42f};
@@ -434,15 +434,19 @@ static void drawSnowTrail(){
   if(dx*dx+dz*dz>.65f*.65f)continue;
   float cx=(trailX[i0]+trailX[i1])*.5f-px,cz=(trailZ[i0]+trailZ[i1])*.5f-pz;
   if(cx*cx+cz*cz>900.0f)continue;
+  const float rx[2]={std::cos(trailA[i0]),std::cos(trailA[i1])};
+  const float rz[2]={-std::sin(trailA[i0]),-std::sin(trailA[i1])};
+  const float scale[2]={trailDepth[i0]/.47f,trailDepth[i1]/.47f};
   glBegin(GL_TRIANGLE_STRIP);
   for(int j=0;j<11;++j){
-   float deriv=(drop[std::min(10,j+1)]-drop[std::max(0,j-1)])/
-               (lateral[std::min(10,j+1)]-lateral[std::max(0,j-1)]);
+   float baseSlope=(drop[std::min(10,j+1)]-drop[std::max(0,j-1)])/
+                   (lateral[std::min(10,j+1)]-lateral[std::max(0,j-1)]);
    for(int end=0;end<2;++end){
-    int idx=end?i1:i0;float a=trailA[idx],rx=std::cos(a),rz=-std::sin(a);
-    float off=lateral[j],x=trailX[idx]+rx*off,z=trailZ[idx]+rz*off,y=trailY[idx]-drop[j];
-    float nn=1.0f/std::sqrt(1.0f+deriv*deriv);
-    glNormal3f(-deriv*rx*nn,nn,-deriv*rz*nn);
+    int idx=end?i1:i0;
+    float off=lateral[j],x=trailX[idx]+rx[end]*off,z=trailZ[idx]+rz[end]*off;
+    float y=trailY[idx]-drop[j]*scale[end];
+    float slope=baseSlope*scale[end],nn=1.0f/std::sqrt(1.0f+slope*slope);
+    glNormal3f(-slope*rx[end]*nn,nn,-slope*rz[end]*nn);
     float edge=std::fabs(off)/.42f;
     glColor3f(.60f+.32f*edge,.69f+.28f*edge,.84f+.15f*edge);
     glVertex3f(x,y,z);
