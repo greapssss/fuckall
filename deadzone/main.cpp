@@ -1771,11 +1771,10 @@ static void drawClockOverlay(){
 static void renderConversationPanel(){
  if(conversationAnim<.002f||conversationNPC<0)return;
  const int panelW=std::max(1,int(width*.44f)),panelX=width-int(panelW*conversationAnim),viewH=std::max(1,int(height*.72f));
- glPushAttrib(GL_ALL_ATTRIB_BITS);glEnable(GL_SCISSOR_TEST);glScissor(panelX,0,panelW,height);glViewport(panelX,0,panelW,viewH);glClearColor(.055f,.066f,.065f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);glDisable(GL_FOG);glDisable(GL_BLEND);glDisable(GL_TEXTURE_2D);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);if(pUseProgram)pUseProgram(0);
- float aspect=float(panelW)/float(viewH),top=.5f*std::tan(24.0f*PI/180.0f);glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glFrustum(-top*aspect,top*aspect,-top,top,.25,40);glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();glTranslatef(0,-1.28f,-5.4f);
- glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);GLfloat amb[4]={.72f,.68f,.60f,1},dif[4]={.94f,.87f,.76f,1},lp[4]={-2,5,4,1};glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightfv(GL_LIGHT0,GL_POSITION,lp);
+ static const PanelView view={.055f,.066f,.065f,24.0f,-1.28f,-5.4f,0.0f,.72f,.68f,.60f,.94f,.87f,.76f,-2.0f,5.0f,4.0f};
+ beginPanelScene(panelX,panelW,viewH,view);
  const TownNPC&n=townNPCs[conversationNPC];drawRigCharacter(n.species,0,0,0,0,0,0,0,1,conversationTime,-1,0);
- glDisable(GL_LIGHTING);glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopMatrix();glViewport(0,0,width,height);glDisable(GL_DEPTH_TEST);glDisable(GL_SCISSOR_TEST);glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,width,0,height,-1,1);glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+ endPanelScene();
  glColor4f(.018f,.025f,.026f,.94f);glBegin(GL_QUADS);glVertex2f(0,0);glVertex2f(width,0);glVertex2f(width,height*.285f);glVertex2f(0,height*.285f);glEnd();glColor4f(.68f,.53f,.36f,.95f);glBegin(GL_QUADS);glVertex2f(0,height*.285f-4);glVertex2f(width,height*.285f-4);glVertex2f(width,height*.285f);glVertex2f(0,height*.285f);glEnd();
  if(subtitleFont){glListBase(subtitleFont);const char* title=tvText+DIALOG_TEXT_OFFSETS[0];glColor3f(.78f,.66f,.49f);glRasterPos2f(34,height*.235f);glCallLists((GLsizei)std::strlen(title),GL_UNSIGNED_BYTE,title);
   const char* lines[3]={tvText+DIALOG_TEXT_OFFSETS[1],tvText+DIALOG_TEXT_OFFSETS[2],tvText+DIALOG_TEXT_OFFSETS[3]};const char* reply=conversationReply==0?tvText+DIALOG_TEXT_OFFSETS[4]:(conversationReply==1?tvText+DIALOG_TEXT_OFFSETS[5]:nullptr);
@@ -1785,21 +1784,29 @@ static void renderConversationPanel(){
  }
  endOverlay();
 }
+struct PanelView{float clearR,clearG,clearB,fov,cameraY,cameraZ,pitch,ambientR,ambientG,ambientB,diffuseR,diffuseG,diffuseB,lightX,lightY,lightZ;};
+static DZ_NOINLINE void beginPanelScene(int panelX,int panelW,int viewH,const PanelView&v){
+ glPushAttrib(GL_ALL_ATTRIB_BITS);glEnable(GL_SCISSOR_TEST);glScissor(panelX,0,panelW,viewH);glViewport(panelX,0,panelW,viewH);
+ glClearColor(v.clearR,v.clearG,v.clearB,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+ glDisable(GL_FOG);glDisable(GL_BLEND);glDisable(GL_TEXTURE_2D);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);if(pUseProgram)pUseProgram(0);
+ float aspect=float(panelW)/float(viewH),top=.5f*std::tan(v.fov*PI/180.0f);
+ glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glFrustum(-top*aspect,top*aspect,-top,top,.25,40);
+ glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();glTranslatef(0,v.cameraY,v.cameraZ);if(v.pitch!=0)glRotatef(v.pitch,1,0,0);
+ glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
+ GLfloat amb[4]={v.ambientR,v.ambientG,v.ambientB,1},dif[4]={v.diffuseR,v.diffuseG,v.diffuseB,1},lp[4]={v.lightX,v.lightY,v.lightZ,1};
+ glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightfv(GL_LIGHT0,GL_POSITION,lp);
+}
+static DZ_NOINLINE void endPanelScene(){
+ glDisable(GL_LIGHTING);glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopMatrix();
+ glViewport(0,0,width,height);glDisable(GL_DEPTH_TEST);glDisable(GL_SCISSOR_TEST);
+ glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,width,0,height,-1,1);
+ glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+}
 static void renderInventoryPanel(){
  if(inventoryAnim<.002f)return;
  const int panelW=std::max(1,int(width*.44f)),panelX=width-int(panelW*inventoryAnim);
- glPushAttrib(GL_ALL_ATTRIB_BITS);
- glEnable(GL_SCISSOR_TEST);glScissor(panelX,0,panelW,height);
- glViewport(panelX,0,panelW,height);glClearColor(.055f,.067f,.066f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
- glDisable(GL_FOG);glDisable(GL_BLEND);glDisable(GL_TEXTURE_2D);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
- if(pUseProgram)pUseProgram(0);
- float aspect=float(panelW)/float(height),top=.5f*std::tan(27.0f*PI/180.0f);
- glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glFrustum(-top*aspect,top*aspect,-top,top,.25,40);
- glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
- glTranslatef(0,-.32f,-8.1f);glRotatef(17,1,0,0);
- glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
- GLfloat amb[4]={.70f,.65f,.57f,1},dif[4]={.92f,.84f,.72f,1},lp[4]={-2,6,4,1};
- glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightfv(GL_LIGHT0,GL_POSITION,lp);
+ static const PanelView view={.055f,.067f,.066f,27.0f,-.32f,-8.1f,17.0f,.70f,.65f,.57f,.92f,.84f,.72f,-2.0f,6.0f,4.0f};
+ beginPanelScene(panelX,panelW,height,view);
  // Open canvas backpack: padded shell, dark lining, folded rim and front pocket.
  cube(0,.05f,0,3.10f,.82f,2.10f,.34f,.22f,.15f);
  cube(0,.48f,0,2.62f,.10f,1.56f,.105f,.09f,.075f);
@@ -1830,12 +1837,7 @@ static void renderInventoryPanel(){
   }
   glPopMatrix();
  }
- glDisable(GL_LIGHTING);
- glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopMatrix();
- glViewport(0,0,width,height);glDisable(GL_DEPTH_TEST);glDisable(GL_SCISSOR_TEST);
- glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,width,0,height,-1,1);
- glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
- glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+ endPanelScene();
  // Header and footer bands frame the second camera without obscuring the backpack.
  glColor4f(.018f,.026f,.027f,.82f);glBegin(GL_QUADS);
  glVertex2f(panelX, height-88);glVertex2f(width,height-88);glVertex2f(width,height);glVertex2f(panelX,height);
