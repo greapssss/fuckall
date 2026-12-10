@@ -154,14 +154,26 @@ static void doorPos(int i,float off,float&x,float&z){
  float y=houseYaw(i); x=houses[i].x+std::sin(y)*(houses[i].d*.5f+off); z=houses[i].z+std::cos(y)*(houses[i].d*.5f+off);
 }
 struct Seg{float ax,az,bx,bz;};
-static Seg segs[16];
+static Seg segs[40];
 static int segCount=0;
+static void nearestRoadPoint(float x,float z,float&ox,float&oz){
+ float best=1.0e30f;ox=x;oz=z;
+ for(int i=0;i<NROAD;++i){const Road&r=cityRoads[i];float dx=r.bx-r.ax,dz=r.bz-r.az;
+  float t=((x-r.ax)*dx+(z-r.az)*dz)/(dx*dx+dz*dz);t=std::clamp(t,0.0f,1.0f);
+  float qx=r.ax+dx*t,qz=r.az+dz*t,ex=qx-x,ez=qz-z,d=ex*ex+ez*ez;
+  if(d<best){best=d;ox=qx;oz=qz;}
+ }
+}
 static void initPaths(){
  const float spine[][2]={{4,46},{3,30},{-1,18},{0,8},{PLAZA_X,PLAZA_Z}};
  for(int i=0;i<4;++i)segs[segCount++]={spine[i][0],spine[i][1],spine[i+1][0],spine[i+1][1]};
  segs[segCount++]={PLAZA_X,PLAZA_Z,29.0f,-32.0f};
  for(int i=0;i<NH;++i){float x,z;doorPos(i,1.6f,x,z);segs[segCount++]={PLAZA_X,PLAZA_Z,x,z};}
  for(int i=0;i<NSHOP;++i)segs[segCount++]={PLAZA_X,PLAZA_Z,shops[i].x,shops[i].z+shops[i].d*.5f+1.4f};
+ // Direct compacted-snow connectors from every front door to the nearest street.
+ for(int i=0;i<NH;++i){float x,z,rx,rz;doorPos(i,1.9f,x,z);nearestRoadPoint(x,z,rx,rz);segs[segCount++]={x,z,rx,rz};}
+ for(int i=0;i<NAPART;++i){float x=apartments[i].x,z=apartments[i].z+apartments[i].d*.5f+1.8f,rx,rz;nearestRoadPoint(x,z,rx,rz);segs[segCount++]={x,z,rx,rz};}
+ for(int i=0;i<NSHOP;++i){float x=shops[i].x,z=shops[i].z+shops[i].d*.5f+1.9f,rx,rz;nearestRoadPoint(x,z,rx,rz);segs[segCount++]={x,z,rx,rz};}
 }
 static float pathDist(float x,float z){
  float best=1e9f;
@@ -199,7 +211,7 @@ static float snowDepth(float x,float z){
  float broad=0.47f+0.055f*std::sin(x*.24f+std::sin(z*.16f))*std::cos(z*.21f-x*.09f);
  float ripples=0.018f*std::sin(x*.51f+z*.29f)*std::cos(z*.43f-x*.21f);
  float d=std::max(0.40f,broad+ripples);
- return d-0.075f*(1.0f-sstep(0.9f,2.3f,pathDist(x,z)));
+ float edge=.08f*std::sin(x*.73f+z*.41f)*std::sin(z*.57f-x*.29f);return d-0.11f*(1.0f-sstep(1.05f+edge,2.55f+edge,pathDist(x,z)));
 }
 static float snowSurface(float x,float z){return terrainHeight(x,z)+snowDepth(x,z);}
 
@@ -916,14 +928,14 @@ static void buildWorld(){
   float c=HT(iz,ix),xm=HT(iz,std::max(0,ix-1)),xp=HT(iz,std::min(C,ix+1)),zm=HT(std::max(0,iz-1),ix),zp=HT(std::min(C,iz+1),ix);
   float lap=(xm+xp+zm+zp-4*c)/(st*st);
   float ao=std::clamp(lap*2.2f,-.10f,.22f);
-  float pm=1.0f-sstep(1.1f,2.5f,pathDist(x,z));
+  float edgeNoise=.10f*std::sin(x*.73f+z*.41f)*std::sin(z*.57f-x*.29f);float pd=pathDist(x,z);float pm=1.0f-sstep(1.28f+edgeNoise,2.75f+edgeNoise,pd);
   float rd=1.0f-sstep(3.0f,4.8f,roadDist(x,z));
   float blob=0;
   for(int ti=0;ti<treeCount;++ti){const TreeInfo&t=trees[ti];float dx=x-t.x,dz=z-t.z,d=std::sqrt(dx*dx+dz*dz);blob=std::max(blob,1.0f-sstep(.5f*t.s,1.9f*t.s,d));}
   for(int i=0;i<NH;++i){float dx=x-houses[i].x,dz=z-houses[i].z;float d=std::sqrt(dx*dx+dz*dz);blob=std::max(blob,.9f*(1.0f-sstep(houses[i].w*.5f,houses[i].w*.5f+2.2f,d)));}
   float dark=std::clamp(ao+blob*.20f,0.0f,.40f);
   float r=.80f,g=.85f,b=.93f;
-  r=r+(.84f-r)*pm;g=g+(.80f-g)*pm;b=b+(.86f-b)*pm;                 // packed footpaths
+  r=r+(.79f-r)*pm;g=g+(.76f-g)*pm;b=b+(.72f-b)*pm;                 // broad, softly irregular packed-snow footpaths
   r=r+(.49f-r)*rd;g=g+(.53f-g)*rd;b=b+(.59f-b)*rd;                 // broad, cold asphalt under thin snow
   float k=1.0f-dark;
   CL(iz,ix)[0]=r*(k-dark*.15f);CL(iz,ix)[1]=g*(k-dark*.05f);CL(iz,ix)[2]=b*(k+dark*.06f);
