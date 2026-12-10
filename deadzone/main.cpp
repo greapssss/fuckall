@@ -5,6 +5,7 @@
 // golden-hour sun with cold coloured shadows, hemisphere ambient, point lights from lamps and
 // windows, fog that melts into a dusk sky, emissive bloom, snow sparkle, falling snow.
 #define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
 #include <windows.h>
 #include <windowsx.h>
 #include <gl/GL.h>
@@ -253,6 +254,22 @@ static void softBall(float x,float y,float z,float sx,float sy,float sz,float r,
  glEnd();
 }
 
+// Low-poly ellipsoid used by rocks, bushes and snow props.
+static void facetedBall(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b){
+ const int rings=5,sides=10;float center[3]={x,y,z};glColor3f(r,g,b);glBegin(GL_TRIANGLES);
+ auto vertex=[&](float u,float v,float*out){
+  out[0]=x+std::cos(v)*std::sin(u)*sx;
+  out[1]=y+std::cos(u)*sy;
+  out[2]=z+std::sin(v)*std::sin(u)*sz;
+ };
+ for(int j=0;j<rings;++j){float u0=PI*j/rings,u1=PI*(j+1)/rings;
+  for(int i=0;i<sides;++i){float v0=2*PI*i/sides,v1=2*PI*(i+1)/sides;
+   float a[3],b0[3],c[3],d[3];vertex(u0,v0,a);vertex(u1,v0,b0);vertex(u1,v1,c);vertex(u0,v1,d);
+   tri3(a,b0,c,center);tri3(a,c,d,center);
+  }
+ }
+ glEnd();
+}
 // ---------------------------------------------------------------- props
 struct TreeInfo{float x,z,s;};
 static TreeInfo trees[210];
@@ -421,7 +438,7 @@ static void loadShopSignTexture(){
  char path[MAX_PATH]{};DWORD n=GetModuleFileNameA(nullptr,path,MAX_PATH);if(!n||n>=MAX_PATH)return;
  char*slash=std::strrchr(path,'\\');if(!slash)return;slash[1]=0;
  const char*relative="textures\\shop_sign.dztx";if(std::strlen(path)+std::strlen(relative)>=MAX_PATH)return;
- std::strcat(path,relative);
+ std::size_t pathLen=std::strlen(path);std::memcpy(path+pathLen,relative,std::strlen(relative)+1);
  HANDLE file=CreateFileA(path,GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
  if(file==INVALID_HANDLE_VALUE)return;
  LARGE_INTEGER length{};if(!GetFileSizeEx(file,&length)||length.QuadPart<10||length.QuadPart>64ll*1024ll*1024ll){CloseHandle(file);return;}
