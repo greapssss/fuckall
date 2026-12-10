@@ -21,6 +21,7 @@ struct DZ_XINPUT_STATE{DWORD packet;DZ_XINPUT_GAMEPAD gamepad;};
 typedef DWORD (WINAPI* DZ_XINPUT_GET_STATE)(DWORD,DZ_XINPUT_STATE*);
 static HMODULE xinputModule=nullptr;static DZ_XINPUT_GET_STATE xinputGetState=nullptr;static bool controllerAWasDown=false;
 static bool inventoryOpenTarget=false,inventoryYWasDown=false,inventoryBWasDown=false,inventoryKeyYWasDown=false,inventoryKeyBWasDown=false;
+static bool boardOpen=false,cafeMenuOpen=false;static int boardSelection=0,cafeMenuSelection=0;static bool boardAccepted[3]={};
 static float inventoryAnim=0.0f,inventoryTime=0.0f;static int inventorySelection=0;
 static bool inventoryLeftWasDown=false,inventoryRightWasDown=false,inventoryUpWasDown=false,inventoryDownWasDown=false;
 static bool conversationActive=false,conversationKeyEWasDown=false,conversationUpWasDown=false,conversationDownWasDown=false;static float conversationAnim=0.0f,conversationTime=0.0f;static int conversationNPC=-1,conversationChoice=0,conversationReply=-1;
@@ -139,7 +140,8 @@ static const CityBlock shops[]={
  {-25.0f,21.5f,6.4f,5.0f,3.7f,.66f,.49f,.37f},
  { 14.0f,21.5f,6.4f,5.0f,3.7f,.46f,.57f,.59f},
  { 17.0f,-27.5f,7.2f,5.8f,3.9f,.43f,.55f,.59f},
- {-17.0f,-27.5f,7.0f,5.6f,3.8f,.42f,.52f,.37f}
+ {-17.0f,-27.5f,7.0f,5.6f,3.8f,.42f,.52f,.37f},
+ {  0.0f, 20.5f,6.8f,5.4f,3.8f,.56f,.38f,.27f}
 };
 static const int NSHOP=int(sizeof(shops)/sizeof(shops[0]));
 struct Road{float ax,az,bx,bz;};
@@ -517,7 +519,7 @@ static void drawShop(const CityBlock&B,int index){
  cube(B.x+B.w*.38f,y+3.0f,B.z+B.d*.5f+.55f,.85f,.62f,.12f,.77f,.58f,.31f);
  cube(B.x+B.w*.38f,y+3.0f,B.z+B.d*.5f+.64f,.62f,.38f,.04f,.94f,.85f,.67f);
  cube(B.x-B.w*.48f,y+2.55f,B.z+B.d*.5f+.30f,.18f,.38f,.18f,.96f,.70f,.34f,.08f);
- if(index==2){cube(B.x,y+B.h+.48f,B.z+B.d*.5f+.34f,B.w*.92f,.16f,.92f,.28f,.43f,.48f);for(int k=-3;k<=3;++k)cube(B.x+k*.46f,y+B.h+.37f,B.z+B.d*.5f+.78f,.22f,.28f,.08f,(k&1)?.88f:.96f,(k&1)?.86f:.93f,(k&1)?.72f:.78f);cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.82f,1.35f,.86f,.18f,.25f,.31f,.29f);facetedBall(B.x-.12f,y+B.h+1.08f,B.z+B.d*.5f+.94f,.42f,.20f,.08f,.72f,.80f,.76f);spike(B.x+.27f,y+B.h+1.08f,B.z+B.d*.5f+.94f,1,0,0,.38f,.16f,.72f,.80f,.76f);for(int i=0;i<3;++i){float x=B.x-2.8f+i*2.8f;cube(x,y+.34f,B.z+B.d*.5f+.65f,.82f,.68f,.78f,.48f,.32f,.20f);cube(x,y+.70f,B.z+B.d*.5f+.65f,.86f,.08f,.82f,.72f,.54f,.34f);}}else if(index==3){cube(B.x,y+B.h+.48f,B.z+B.d*.5f+.34f,B.w*.92f,.16f,.92f,.31f,.48f,.30f);for(int k=-3;k<=3;++k)cube(B.x+k*.46f,y+B.h+.37f,B.z+B.d*.5f+.78f,.22f,.28f,.08f,(k&1)?.74f:.91f,(k&1)?.83f:.72f,.38f);cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.82f,1.35f,.86f,.18f,.31f,.40f,.25f);cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.94f,.95f,.48f,.04f,.78f,.83f,.62f);for(int i=0;i<3;++i){float x=B.x-2.8f+i*2.8f;cube(x,y+.34f,B.z+B.d*.5f+.65f,.82f,.68f,.78f,.48f,.32f,.20f);cube(x,y+.70f,B.z+B.d*.5f+.65f,.86f,.08f,.82f,.72f,.54f,.34f);}}
+ if(index==4){cube(B.x,y+B.h+.48f,B.z+B.d*.5f+.34f,B.w*.92f,.16f,.92f,.40f,.25f,.17f);cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.82f,1.45f,.86f,.18f,.31f,.20f,.14f);cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.94f,1.05f,.48f,.04f,.91f,.80f,.63f);facetedBall(B.x-.18f,y+B.h+1.08f,B.z+B.d*.5f+.98f,.22f,.28f,.07f,.93f,.83f,.65f);cube(B.x+.35f,y+B.h+1.10f,B.z+B.d*.5f+.98f,.34f,.22f,.08f,.30f,.19f,.13f);for(int i=0;i<3;++i){float x=B.x-2.65f+i*2.65f;cube(x,y+.42f,B.z+B.d*.5f+.72f,.90f,.72f,.88f,.40f,.25f,.16f);cube(x,y+.82f,B.z+B.d*.5f+.72f,.94f,.10f,.92f,.68f,.47f,.29f);cube(x,y+1.28f,B.z+B.d*.5f+.72f,.08f,.82f,.08f,.25f,.16f,.11f);facetedBall(x,y+1.72f,B.z+B.d*.5f+.72f,.48f,.42f,.45f,.36f,.23f,.16f);}}else if(index==2){cube(B.x,y+B.h+.48f,B.z+B.d*.5f+.34f,B.w*.92f,.16f,.92f,.28f,.43f,.48f);for(int k=-3;k<=3;++k)cube(B.x+k*.46f,y+B.h+.37f,B.z+B.d*.5f+.78f,.22f,.28f,.08f,(k&1)?.88f:.96f,(k&1)?.86f:.93f,(k&1)?.72f:.78f);cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.82f,1.35f,.86f,.18f,.25f,.31f,.29f);facetedBall(B.x-.12f,y+B.h+1.08f,B.z+B.d*.5f+.94f,.42f,.20f,.08f,.72f,.80f,.76f);spike(B.x+.27f,y+B.h+1.08f,B.z+B.d*.5f+.94f,1,0,0,.38f,.16f,.72f,.80f,.76f);for(int i=0;i<3;++i){float x=B.x-2.8f+i*2.8f;cube(x,y+.34f,B.z+B.d*.5f+.65f,.82f,.68f,.78f,.48f,.32f,.20f);cube(x,y+.70f,B.z+B.d*.5f+.65f,.86f,.08f,.82f,.72f,.54f,.34f);}}else if(index==3){cube(B.x,y+B.h+.48f,B.z+B.d*.5f+.34f,B.w*.92f,.16f,.92f,.31f,.48f,.30f);for(int k=-3;k<=3;++k)cube(B.x+k*.46f,y+B.h+.37f,B.z+B.d*.5f+.78f,.22f,.28f,.08f,(k&1)?.74f:.91f,(k&1)?.83f:.72f,.38f);cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.82f,1.35f,.86f,.18f,.31f,.40f,.25f);cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.94f,.95f,.48f,.04f,.78f,.83f,.62f);for(int i=0;i<3;++i){float x=B.x-2.8f+i*2.8f;cube(x,y+.34f,B.z+B.d*.5f+.65f,.82f,.68f,.78f,.48f,.32f,.20f);cube(x,y+.70f,B.z+B.d*.5f+.65f,.86f,.08f,.82f,.72f,.54f,.34f);}}
 }
 static void drawInteriorShelf(float x,float z,float w){
  glPushMatrix();glTranslatef(x,0,z);
@@ -536,6 +538,12 @@ static void drawInteriorShelf(float x,float z,float w){
  }
  glPopMatrix();
 }
+// Home furniture is stored as compact transform records so a later editor can move,
+// rotate, remove and save placements without changing the room renderer.
+struct HomeDecoration{int type;float x,z,yaw,scale;};
+static HomeDecoration homeDecorations[12]={{0,-4.75f,2.1f,0,1.0f},{1,5.45f,-2.8f,0,1.0f},{2,-2.55f,-4.68f,0,1.0f}};
+static int homeDecorationCount=3;
+static void drawHomeDecorations(){for(int i=0;i<homeDecorationCount;++i){const HomeDecoration&d=homeDecorations[i];glPushMatrix();glTranslatef(d.x,0,d.z);glRotatef(d.yaw,0,1,0);glScalef(d.scale,d.scale,d.scale);if(d.type==0){cube(0,.35f,0,.42f,.70f,.42f,.42f,.22f,.15f);facetedBall(0,.92f,0,.42f,.58f,.42f,.20f,.42f,.25f);facetedBall(-.22f,1.12f,.08f,.25f,.36f,.24f,.27f,.52f,.30f);}else if(d.type==1){cube(0,1.05f,0,.10f,2.1f,.10f,.28f,.22f,.17f);facetedBall(0,2.18f,0,.34f,.28f,.34f,.94f,.72f,.43f);}else if(d.type==2){cube(0,2.15f,0,1.25f,.92f,.08f,.30f,.22f,.16f);cube(0,2.15f,-.05f,1.08f,.75f,.025f,.65f,.73f,.65f);facetedBall(-.18f,2.08f,-.08f,.22f,.25f,.035f,.38f,.52f,.40f);}glPopMatrix();}}
 static void drawInteriorRoom(){
  const float wallH=3.55f;
  // Worn floor, dark skirting and plaster walls. The open front keeps the whole room readable.
@@ -602,6 +610,15 @@ static void drawInteriorRoom(){
    cube(-4.65f,1.10f,-.3f,1.5f,2.1f,6.6f,.32f,.40f,.29f);for(int i=0;i<5;++i){float z=-2.7f+i*1.15f;cube(-4.6f,1.35f,z,.72f,.60f,.70f,.47f,.32f,.20f);cube(-4.6f,1.68f,z,.76f,.08f,.74f,.64f,.48f,.29f);}
    cube(0,.62f,.45f,7.4f,1.18f,2.5f,.43f,.30f,.19f);cube(0,1.24f,.45f,7.55f,.14f,2.65f,.66f,.50f,.32f);for(int i=0;i<6;++i)cube(-2.2f+i*.88f,1.40f,.62f,.48f,.30f,.10f,.72f,.63f,.38f);
    cube(-3.8f,.38f,1.8f,.82f,.76f,.82f,.47f,.31f,.18f);cube(3.8f,.38f,1.8f,.82f,.76f,.82f,.47f,.31f,.18f);
+ }else if(interiorKind==6){
+  // Warm neighbourhood cafe: timber walls, espresso bar, pastry case and small tables.
+  cube(0,wallH*.5f,-5,12,wallH,.22f,.48f,.34f,.25f);cube(-6,wallH*.5f,0,.22f,wallH,10,.42f,.30f,.23f);cube(6,wallH*.5f,0,.22f,wallH,10,.42f,.30f,.23f);cube(-3.65f,wallH*.5f,5,4.7f,wallH,.22f,.48f,.34f,.25f);cube(3.65f,wallH*.5f,5,4.7f,wallH,.22f,.48f,.34f,.25f);cube(0,3.4f,5,2.55f,.30f,.24f,.48f,.34f,.25f);
+  cube(0,.62f,-2.55f,8.5f,1.18f,1.45f,.35f,.20f,.13f);cube(0,1.25f,-2.55f,8.65f,.15f,1.58f,.67f,.48f,.30f);cube(-2.6f,1.55f,-3.15f,1.25f,.48f,.72f,.24f,.27f,.27f);cube(-2.6f,1.82f,-3.15f,.84f,.10f,.50f,.47f,.50f,.48f);cube(-1.35f,1.48f,-3.0f,.62f,.35f,.55f,.32f,.34f,.32f);
+  cube(2.35f,1.48f,-3.05f,2.25f,.78f,1.0f,.55f,.65f,.62f,.24f);cube(2.35f,1.08f,-3.05f,2.35f,.12f,1.08f,.35f,.23f,.16f);for(int i=0;i<4;++i)facetedBall(1.55f+i*.52f,1.48f,-3.05f,.20f,.15f,.20f,.78f,.48f,.27f);
+  cube(0,2.55f,-4.78f,3.8f,1.25f,.10f,.16f,.17f,.15f);cube(0,2.55f,-4.70f,3.5f,1.0f,.035f,.31f,.25f,.18f);for(int i=-1;i<=1;++i)cube(i*.88f,2.58f,-4.66f,.035f,.62f,.018f,.88f,.77f,.60f);
+  for(int side=-1;side<=1;side+=2){float x=side*3.65f;cube(x,.42f,1.1f,1.65f,.78f,1.65f,.37f,.23f,.15f);cube(x,.84f,1.1f,1.72f,.10f,1.72f,.65f,.45f,.28f);cube(x,1.25f,1.1f,.08f,.78f,.08f,.27f,.18f,.12f);facetedBall(x,1.70f,1.1f,.46f,.40f,.44f,.42f,.27f,.18f);}
+  for(int i=0;i<3;++i){float x=-3.5f+i*3.5f;cube(x,.44f,2.95f,1.10f,.12f,1.10f,.53f,.34f,.22f);cube(x,.85f,2.95f,.10f,.78f,.10f,.30f,.20f,.13f);facetedBall(x,1.55f,2.95f,.34f,.32f,.34f,.48f,.30f,.20f);}
+  for(int i=-1;i<=1;++i){cube(i*3.2f,3.05f,-.6f,.24f,.12f,.24f,.24f,.18f,.12f);facetedBall(i*3.2f,2.88f,-.6f,.22f,.18f,.22f,1,.70f,.40f);}
  }else if(interiorKind==3){
   // Roofless garage workshop with a clear central aisle.
   cube(0,wallH*.5f,-5.0f,12.0f,wallH,.22f,.39f,.40f,.40f);
@@ -698,6 +715,7 @@ static void drawInteriorRoom(){
   cube(-2.25f,2.42f,-.55f,.08f,.10f,.08f,.90f,.66f,.36f);
   facetedBall(-2.25f,2.25f,-.55f,.24f,.22f,.24f,1.0f,.73f,.42f);
  }
+ if(interiorKind==2)drawHomeDecorations();
  // Shared door threshold, frame and overhead timber beams.
  cube(0,.06f,4.95f,2.45f,.12f,.52f,.42f,.34f,.25f);
  cube(0,3.35f,-.02f,12.0f,.12f,.16f,.30f,.27f,.24f);
@@ -710,14 +728,15 @@ static bool nearInteriorDoor(){
  for(int i=0;i<NSHOP;++i){float dx=px-shops[i].x,dz=pz-(shops[i].z+shops[i].d*.5f+1.35f);best=std::min(best,std::sqrt(dx*dx+dz*dz));}
  for(int i=0;i<NH;++i){float x,z;doorPos(i,1.8f,x,z);float dx=px-x,dz=pz-z;best=std::min(best,std::sqrt(dx*dx+dz*dz));}
  if(garageRented)for(int i=0;i<9;++i){float x=24.0f+i*3.0f,z=-10.47f,dx=px-x,dz=pz-z;best=std::min(best,std::sqrt(dx*dx+dz*dz));}
- return best<3.0f;
+ best=std::min(best,std::sqrt((px+6.2f)*(px+6.2f)+(pz+2.2f)*(pz+2.2f)));
+  return best<3.0f;
 }
 static bool enterNearbyInterior(){
  if(interiorActive)return false;
  float best=3.0f;int kind=0;
  for(int i=0;i<NSHOP;++i){
   float dx=px-shops[i].x,dz=pz-(shops[i].z+shops[i].d*.5f+1.35f);
-  float d=std::sqrt(dx*dx+dz*dz);if(d<best){best=d;kind=(i==2?4:(i==3?5:1));}
+  float d=std::sqrt(dx*dx+dz*dz);if(d<best){best=d;kind=(i==2?4:(i==3?5:(i==4?6:1)));}
  }
  for(int i=0;i<NH;++i){
   float x,z;doorPos(i,1.8f,x,z);float dx=px-x,dz=pz-z,d=std::sqrt(dx*dx+dz*dz);
@@ -740,7 +759,9 @@ static void leaveInterior(){
  camVX=camVZ=moveVX=moveVZ=0;walkWeight=runWeight=0;camRunBob=0;
 }
 static void performInteraction(){
- if(transitionActive||sleepActive||shopBrowseActive||conversationActive)return;
+ if(transitionActive||sleepActive||shopBrowseActive||conversationActive||boardOpen||cafeMenuOpen)return;
+  if(!interiorActive&&std::sqrt((px+6.2f)*(px+6.2f)+(pz+2.2f)*(pz+2.2f))<2.1f){boardOpen=true;boardSelection=0;return;}
+  if(interiorActive&&interiorKind==6&&std::fabs(px)<3.9f&&pz>1.55f&&pz<3.95f){cafeMenuOpen=true;cafeMenuSelection=0;return;}
  if(!interiorActive&&beginTalkWithNearbyNPC())return;
  if(interiorActive&&(interiorKind==1||interiorKind==4||interiorKind==5)&&std::fabs(px)<3.9f&&pz>1.75f&&pz<3.95f){transitionActive=true;transitionToBrowse=true;transitionBrowseTarget=true;transitionSwitched=false;transitionTime=0;return;}
  if(interiorActive&&interiorKind==2&&wardrobeOpen){wardrobeOpen=false;return;}
@@ -753,13 +774,15 @@ static void performInteraction(){
 static const char* interactionHint(){
  if(transitionActive||sleepActive||wardrobeOpen||shopBrowseActive||conversationActive)return nullptr;
  if(interiorActive){
-  if((interiorKind==1||interiorKind==4||interiorKind==5)&&std::fabs(px)<3.9f&&pz>1.75f&&pz<3.95f)return interiorKind==4?"BROWSE FISH & GEAR":(interiorKind==5?"BROWSE GARDEN TOOLS":"BROWSE GOODS");
+  if(interiorKind==6&&std::fabs(px)<3.9f&&pz>1.55f&&pz<3.95f)return "VIEW CAFE MENU";
+   if((interiorKind==1||interiorKind==4||interiorKind==5)&&std::fabs(px)<3.9f&&pz>1.75f&&pz<3.95f)return interiorKind==4?"BROWSE FISH & GEAR":(interiorKind==5?"BROWSE GARDEN TOOLS":"BROWSE GOODS");
   if(interiorKind==2&&std::fabs(px-5.12f)<1.9f&&std::fabs(pz-.45f)<1.9f)return "WARDROBE";
   if(interiorKind==2&&std::fabs(px-3.35f)<1.9f&&std::fabs(pz+2.25f)<2.0f)return "SLEEP";
   if(std::fabs(px)<1.65f&&pz>3.0f)return "LEAVE";
   return nullptr;
  }
- if(!interiorActive&&nearbyNPCIndex()>=0)return "TALK";
+ if(!interiorActive&&std::sqrt((px+6.2f)*(px+6.2f)+(pz+2.2f)*(pz+2.2f))<2.1f)return "READ NOTICEBOARD";
+  if(!interiorActive&&nearbyNPCIndex()>=0)return "TALK";
  return nearInteriorDoor()?"ENTER":nullptr;
 }
 static void updateInteriorMovement(float dt){
@@ -879,10 +902,12 @@ static void drawLake(){
  for(int i=0;i<7;++i){float a=.25f+i*.72f,x=cx+std::cos(a)*7.0f,z=cz+std::sin(a)*5.3f,gy=snowSurface(x,z);
   for(int k=0;k<3;++k)spike(x+(k-1)*.12f,gy,z,0,1,0,.48f+float(k%2)*.22f,.035f,.43f,.48f,.34f);}
 }
+static void drawNoticeBoard(){float x=-6.2f,z=-4.2f,y=snowSurface(x,z);cube(x,y+1.15f,z,2.25f,1.85f,.20f,.30f,.20f,.14f);cube(x,y+2.18f,z,2.55f,.22f,.32f,.25f,.17f,.12f);cube(x,y+1.18f,z+.13f,1.95f,1.48f,.045f,.43f,.31f,.21f);for(int i=0;i<3;++i){float xx=x-.62f+i*.62f;cube(xx,y+1.30f,z+.17f,.48f,.92f,.025f,(i==0)?.84f:.88f,(i==1)?.78f:.82f,.65f);cube(xx,y+1.68f,z+.19f,.28f,.055f,.018f,.46f,.31f,.20f);}cube(x-.72f,y+.40f,z,.16f,.80f,.18f,.28f,.19f,.13f);cube(x+.72f,y+.40f,z,.16f,.80f,.18f,.28f,.19f,.13f);cube(x,y+2.34f,z,.72f,.10f,.38f,.31f,.21f,.14f);}
 static bool blocked(float x,float z,float m){
  if(std::sqrt(x*x+(z-2)*(z-2))<3.5f)return true;
  if(((x-29.0f)*(x-29.0f)/(8.8f*8.8f)+(z+32.0f)*(z+32.0f)/(7.0f*7.0f))<1.0f+m*.10f)return true;
  if(pathDist(x,z)<m+1.8f)return true;
+  if(std::fabs(x+6.2f)<2.0f+m&&std::fabs(z+4.2f)<1.2f+m)return true;
  if(std::sqrt((x-PLAZA_X)*(x-PLAZA_X)+(z-PLAZA_Z)*(z-PLAZA_Z))<7.0f+m)return true;
  for(int i=0;i<NH;++i){float dx=x-houses[i].x,dz=z-houses[i].z;if(std::sqrt(dx*dx+dz*dz)<std::max(houses[i].w,houses[i].d)*.75f+m+1.2f)return true;}
  for(int i=0;i<NAPART;++i){float dx=x-apartments[i].x,dz=z-apartments[i].z;if(std::fabs(dx)<apartments[i].w*.62f+m&&std::fabs(dz)<apartments[i].d*.62f+m)return true;}
@@ -911,7 +936,7 @@ static void buildWorld(){
  for(int i=0;i<NH;++i)drawHouse(i);
  for(int i=0;i<NAPART;++i)drawApartment(apartments[i]);
  for(int i=0;i<NSHOP;++i)drawShop(shops[i],i);
- drawGarageRow();drawStreetProps();drawWasteProps();drawApartmentEntries();drawPark();drawLake();
+ drawGarageRow();drawStreetProps();drawWasteProps();drawApartmentEntries();drawPark();drawNoticeBoard();drawLake();
  for(int i=0;i<NLAMP;++i)lamp(lampPts[i][0],lampPts[i][1]);
  for(int ti=0;ti<treeCount;++ti){const TreeInfo&t=trees[ti];pine(t.x,t.z,t.s,rnd()*6.0f);}
  snowman(6.2f,-3.0f);
@@ -1638,7 +1663,7 @@ static void renderInterior(){
  GLfloat amb[4]={.68f,.62f,.54f,1},dif[4]={.82f,.72f,.58f,1},lp[4]={-2.8f,6.5f,3.5f,1};
  glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightfv(GL_LIGHT0,GL_POSITION,lp);
  drawInteriorRoom();
- if(interiorKind==4)drawRigCharacter(SPECIES_CAT,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==5)drawRigCharacter(SPECIES_RACCOON,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==1)drawHumanShopkeeper(0.0f,-1.62f,PI,shopBrowseTime);
+ if(interiorKind==4)drawRigCharacter(SPECIES_CAT,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==5)drawRigCharacter(SPECIES_RACCOON,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==6)drawRigCharacter(SPECIES_BUNNY,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==1)drawHumanShopkeeper(0.0f,-1.62f,PI,shopBrowseTime);
  drawRigCharacter(playerSpecies,px,pz,facing,walkPhase,runPhase,walkWeight,runWeight,idleVariant[playerSpecies],idleClock[playerSpecies],inventoryAnim,inventoryTime);
  glDisable(GL_LIGHTING);
  if(fancy){
@@ -1818,7 +1843,7 @@ static void renderInventoryPanel(){
 }
 static void render(){
  if(shopBrowseActive){renderShopBrowse();return;}
- if(interiorActive){renderInterior();renderInventoryPanel();renderConversationPanel();return;}
+ if(interiorActive){renderInterior();renderInventoryPanel();renderConversationPanel();renderTownPanels();return;}
  float aspect=float(width)/float(height);
  if(!fancy){ // fixed-function fallback for very old drivers
   glViewport(0,0,width,height);glClearColor(FOG_COL[0],FOG_COL[1],FOG_COL[2],1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
@@ -1918,6 +1943,12 @@ static void render(){
  pUseProgram(0);glEnable(GL_DEPTH_TEST);renderInventoryPanel();renderConversationPanel();
 }
 
+static void renderTownPanels(){
+ if((!boardOpen&&!cafeMenuOpen)||!subtitleFont)return;glPushAttrib(GL_ALL_ATTRIB_BITS);if(pUseProgram)pUseProgram(0);glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glDisable(GL_FOG);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,width,0,height,-1,1);glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();float x0=width*.20f,x1=width*.80f,y0=height*.19f,y1=height*.81f;glColor4f(.035f,.045f,.043f,.94f);glBegin(GL_QUADS);glVertex2f(x0,y0);glVertex2f(x1,y0);glVertex2f(x1,y1);glVertex2f(x0,y1);glEnd();glColor3f(.78f,.58f,.34f);glLineWidth(3);glBegin(GL_LINE_LOOP);glVertex2f(x0,y0);glVertex2f(x1,y0);glVertex2f(x1,y1);glVertex2f(x0,y1);glEnd();glListBase(subtitleFont);
+ if(boardOpen){const char* title="TOWN NOTICEBOARD";glColor3f(.96f,.86f,.68f);glRasterPos2f(x0+28,y1-42);glCallLists((GLsizei)std::strlen(title),GL_UNSIGNED_BYTE,title);const char* items[3]={"LOST MITTEN - RETURN TO THE CAFE","HELP SET UP THE NEW CAFE","CLEAR SNOW AROUND THE PLAZA BENCHES"};for(int i=0;i<3;++i){float y=y1-112-i*62;glColor4f(.78f,.67f,.51f,.20f);glBegin(GL_QUADS);glVertex2f(x0+22,y-14);glVertex2f(x1-22,y-14);glVertex2f(x1-22,y+26);glVertex2f(x0+22,y+26);glEnd();glColor3f(i==boardSelection?1.0f:.72f,i==boardSelection?.88f:.76f,i==boardSelection?.66f:.68f);glRasterPos2f(x0+36,y);char mark[2]={i==boardSelection?'>':' ',0};glCallLists(1,GL_UNSIGNED_BYTE,mark);glRasterPos2f(x0+58,y);glCallLists((GLsizei)std::strlen(items[i]),GL_UNSIGNED_BYTE,items[i]);if(boardAccepted[i]){const char* tag="PINNED";glColor3f(.55f,.82f,.58f);glRasterPos2f(x1-92,y);glCallLists(6,GL_UNSIGNED_BYTE,tag);}}}
+ else{const char* title="THE LITTLE TOWN CAFE";glColor3f(.96f,.86f,.68f);glRasterPos2f(x0+28,y1-42);glCallLists((GLsizei)std::strlen(title),GL_UNSIGNED_BYTE,title);const char* items[4]={"FILTER COFFEE       3 COINS","HOT CHOCOLATE       4 COINS","CINNAMON BUN        3 COINS","TEA                 2 COINS"};for(int i=0;i<4;++i){float y=y1-112-i*54;glColor3f(i==cafeMenuSelection?1.0f:.75f,i==cafeMenuSelection?.88f:.76f,i==cafeMenuSelection?.66f:.68f);glRasterPos2f(x0+42,y);char mark[2]={i==cafeMenuSelection?'>':' ',0};glCallLists(1,GL_UNSIGNED_BYTE,mark);glRasterPos2f(x0+68,y);glCallLists((GLsizei)std::strlen(items[i]),GL_UNSIGNED_BYTE,items[i]);}const char* note="MENU PREVIEW - ORDERING COMES LATER";glColor3f(.62f,.70f,.63f);glRasterPos2f(x0+30,y0+28);glCallLists((GLsizei)std::strlen(note),GL_UNSIGNED_BYTE,note);}
+ const char* hint="DPAD / ARROWS SELECT    A / ENTER PIN    B CLOSE";glColor3f(.62f,.70f,.63f);glRasterPos2f(x0+28,y0+12);glCallLists((GLsizei)std::strlen(hint),GL_UNSIGNED_BYTE,hint);glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
+}
 static void drawTransitionFade(){
  if(!transitionActive&&!sleepActive)return;
  float alpha=0.0f;
@@ -1948,7 +1979,8 @@ static void update(float dt){
   float sx=state.gamepad.lx/32767.0f,sy=state.gamepad.ly/32767.0f,mag=std::sqrt(sx*sx+sy*sy);
   const float deadzone=.18f;if(mag>deadzone){float scaled=std::min(1.0f,(mag-deadzone)/(1.0f-deadzone));controllerMoveX=(sx/mag)*scaled;controllerMoveY=(sy/mag)*scaled;}
  }}
- if(aDown&&!controllerAWasDown&&!shopBrowseActive&&!inventoryOpenTarget&&inventoryAnim<.01f){if(conversationActive)chooseConversationReply();else performInteraction();}controllerAWasDown=aDown;
+ bool aPressed=aDown&&!controllerAWasDown;
+  if(aPressed&&!shopBrowseActive&&!inventoryOpenTarget&&inventoryAnim<.01f&&!boardOpen&&!cafeMenuOpen){if(conversationActive)chooseConversationReply();else performInteraction();}controllerAWasDown=aDown;
  const float promptTarget=interactionHint()?1.0f:0.0f;
  interactionPromptAlpha+=(promptTarget-interactionPromptAlpha)*(1.0f-std::exp(-dt*8.0f));
  if(sleepActive){
@@ -1960,6 +1992,7 @@ static void update(float dt){
  worldHour+=dt*(24.0f/900.0f);if(worldHour>=24.0f)worldHour-=24.0f;
  updateDayLighting();
  bool keyY=keys['Y'],keyB=keys['B'];bool keyE=keys['E'],ePressed=keyE&&!conversationKeyEWasDown;conversationKeyEWasDown=keyE;
+ if(boardOpen||cafeMenuOpen){moveVX=moveVZ=0;walkWeight=runWeight=0;bool up=(keys[VK_UP]||keys['W']||(controllerButtons&0x0001)),down=(keys[VK_DOWN]||keys['S']||(controllerButtons&0x0004));if(boardOpen){if(up)boardSelection=(boardSelection+2)%3;if(down)boardSelection=(boardSelection+1)%3;if((aPressed||ePressed)&&!boardAccepted[boardSelection])boardAccepted[boardSelection]=true;}else{if(up)cafeMenuSelection=(cafeMenuSelection+3)%4;if(down)cafeMenuSelection=(cafeMenuSelection+1)%4;}if(bPressed||keys[VK_ESCAPE]){boardOpen=false;cafeMenuOpen=false;}return;}
  bool yPressed=(yDown&&!inventoryYWasDown)||(keyY&&!inventoryKeyYWasDown);
  bool bPressed=(bDown&&!inventoryBWasDown)||(keyB&&!inventoryKeyBWasDown);
  inventoryYWasDown=yDown;inventoryBWasDown=bDown;inventoryKeyYWasDown=keyY;inventoryKeyBWasDown=keyB;
@@ -1980,7 +2013,7 @@ static void update(float dt){
   return;
  }
  if(!conversationActive&&conversationAnim>.001f){conversationAnim+=(0.0f-conversationAnim)*(1.0f-std::exp(-dt*9.0f));if(conversationAnim<.002f){conversationAnim=0;conversationNPC=-1;conversationReply=-1;}}
- if(!shopBrowseActive&&!transitionActive&&!sleepActive&&!wardrobeOpen){
+ if(!shopBrowseActive&&!transitionActive&&!sleepActive&&!wardrobeOpen&&!boardOpen&&!cafeMenuOpen){
   if(yPressed)inventoryOpenTarget=!inventoryOpenTarget;
   if(inventoryOpenTarget&&bPressed)inventoryOpenTarget=false;
  }
