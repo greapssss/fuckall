@@ -23,6 +23,8 @@ static HMODULE xinputModule=nullptr;static DZ_XINPUT_GET_STATE xinputGetState=nu
 static bool inventoryOpenTarget=false,inventoryYWasDown=false,inventoryBWasDown=false,inventoryKeyYWasDown=false,inventoryKeyBWasDown=false;
 static float inventoryAnim=0.0f,inventoryTime=0.0f;static int inventorySelection=0;
 static bool inventoryLeftWasDown=false,inventoryRightWasDown=false,inventoryUpWasDown=false,inventoryDownWasDown=false;
+static bool conversationActive=false,conversationKeyEWasDown=false,conversationUpWasDown=false,conversationDownWasDown=false;static float conversationAnim=0.0f,conversationTime=0.0f;static int conversationNPC=-1,conversationChoice=0,conversationReply=-1;
+static int nearbyNPCIndex();static bool beginTalkWithNearbyNPC();static void chooseConversationReply();
 static float interactionPromptAlpha=0.0f;
 static float controllerMoveX=0.0f,controllerMoveY=0.0f;
 static int width=1280,height=720;
@@ -738,7 +740,8 @@ static void leaveInterior(){
  camVX=camVZ=moveVX=moveVZ=0;walkWeight=runWeight=0;camRunBob=0;
 }
 static void performInteraction(){
- if(transitionActive||sleepActive||shopBrowseActive)return;
+ if(transitionActive||sleepActive||shopBrowseActive||conversationActive)return;
+ if(!interiorActive&&beginTalkWithNearbyNPC())return;
  if(interiorActive&&(interiorKind==1||interiorKind==4||interiorKind==5)&&std::fabs(px)<3.9f&&pz>1.75f&&pz<3.95f){transitionActive=true;transitionToBrowse=true;transitionBrowseTarget=true;transitionSwitched=false;transitionTime=0;return;}
  if(interiorActive&&interiorKind==2&&wardrobeOpen){wardrobeOpen=false;return;}
  if(interiorActive&&interiorKind==2&&std::fabs(px-5.12f)<1.65f&&std::fabs(pz-.45f)<1.65f){wardrobeOpen=true;return;}
@@ -756,6 +759,7 @@ static const char* interactionHint(){
   if(std::fabs(px)<1.65f&&pz>3.0f)return "LEAVE";
   return nullptr;
  }
+ if(!interiorActive&&nearbyNPCIndex()>=0)return "TALK";
  return nearInteriorDoor()?"ENTER":nullptr;
 }
 static void updateInteriorMovement(float dt){
@@ -972,8 +976,12 @@ static TownNPC townNPCs[]={
  {SPECIES_BUNNY,32.0f,17.0f,32.0f,17.0f,-.7f,0,0,1.6f,11,0}
 };
 static constexpr int TOWN_NPC_COUNT=int(sizeof(townNPCs)/sizeof(townNPCs[0]));
+static int nearbyNPCIndex(){if(interiorActive)return -1;int best=-1;float bd=2.35f;for(int i=0;i<TOWN_NPC_COUNT;++i){const TownNPC&n=townNPCs[i];float dx=n.x-px,dz=n.z-pz,d=std::sqrt(dx*dx+dz*dz);if(d<bd){bd=d;best=i;}}return best;}
+static bool beginTalkWithNearbyNPC(){int i=nearbyNPCIndex();if(i<0)return false;conversationNPC=i;conversationActive=true;conversationChoice=0;conversationReply=-1;conversationTime=0;conversationAnim=0;moveVX=moveVZ=0;walkWeight=runWeight=0;return true;}
+static void chooseConversationReply(){if(!conversationActive||conversationNPC<0)return;conversationReply=conversationChoice;if(conversationChoice==2){conversationActive=false;conversationNPC=-1;conversationReply=-1;return;}conversationChoice=(conversationChoice+1)%3;}
 static void updateTownNPCs(float dt){
  for(int i=0;i<TOWN_NPC_COUNT;++i){TownNPC&n=townNPCs[i];n.idle+=dt;
+  if(conversationActive&&i==conversationNPC){float dx=px-n.x,dz=pz-n.z;n.yaw=std::atan2(-dx,-dz);n.wait=1.0f;n.phase+=dt*.35f;continue;}
   if(n.wait>=0.0f){
    n.wait-=dt;n.phase+=dt*.35f;
    if(n.wait<=0.0f){
@@ -1680,7 +1688,7 @@ static void promptRoundRect(float x0,float y0,float x1,float y1,float r){
  glEnd();
 }
 static void drawInteractionPrompt(){
- if(!subtitleFont||inventoryAnim>.01f||interactionPromptAlpha<.015f)return;
+ if(!subtitleFont||inventoryAnim>.01f||conversationAnim>.01f||interactionPromptAlpha<.015f)return;
  const char* label=interactionHint();if(!label)return;
  float a=interactionPromptAlpha,pulse=.5f+.5f*std::sin(gTime*2.6f),bob=std::sin(gTime*2.0f)*2.0f;
  const float cx=width*.5f,cy=78.0f+bob,panelW=190.0f,panelH=48.0f;
@@ -1711,6 +1719,23 @@ static void drawClockOverlay(){
  glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
 }
 
+static void renderConversationPanel(){
+ if(conversationAnim<.002f||conversationNPC<0)return;
+ const int panelW=std::max(1,int(width*.44f)),panelX=width-int(panelW*conversationAnim),viewH=std::max(1,int(height*.72f));
+ glPushAttrib(GL_ALL_ATTRIB_BITS);glEnable(GL_SCISSOR_TEST);glScissor(panelX,0,panelW,height);glViewport(panelX,0,panelW,viewH);glClearColor(.055f,.066f,.065f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);glDisable(GL_FOG);glDisable(GL_BLEND);glDisable(GL_TEXTURE_2D);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);if(pUseProgram)pUseProgram(0);
+ float aspect=float(panelW)/float(viewH),top=.5f*std::tan(24.0f*PI/180.0f);glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glFrustum(-top*aspect,top*aspect,-top,top,.25,40);glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();glTranslatef(0,-1.28f,-5.4f);
+ glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);GLfloat amb[4]={.72f,.68f,.60f,1},dif[4]={.94f,.87f,.76f,1},lp[4]={-2,5,4,1};glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightfv(GL_LIGHT0,GL_POSITION,lp);
+ const TownNPC&n=townNPCs[conversationNPC];drawRigCharacter(n.species,0,0,0,0,0,0,0,1,conversationTime,-1,0);
+ glDisable(GL_LIGHTING);glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopMatrix();glViewport(0,0,width,height);glDisable(GL_DEPTH_TEST);glDisable(GL_SCISSOR_TEST);glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,width,0,height,-1,1);glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+ glColor4f(.018f,.025f,.026f,.94f);glBegin(GL_QUADS);glVertex2f(0,0);glVertex2f(width,0);glVertex2f(width,height*.285f);glVertex2f(0,height*.285f);glEnd();glColor4f(.68f,.53f,.36f,.95f);glBegin(GL_QUADS);glVertex2f(0,height*.285f-4);glVertex2f(width,height*.285f-4);glVertex2f(width,height*.285f);glVertex2f(0,height*.285f);glEnd();
+ if(subtitleFont){glListBase(subtitleFont);const char* title="LOCAL RESIDENT";glColor3f(.78f,.66f,.49f);glRasterPos2f(34,height*.235f);glCallLists((GLsizei)std::strlen(title),GL_UNSIGNED_BYTE,title);
+  const char* lines[3]={"HOW'S LIFE IN THIS TOWN?","KNOW ANYTHING INTERESTING?","SEE YOU."};const char* reply=conversationReply==0?"Pretty quiet. That's what I like about it.":(conversationReply==1?"Try the lake, shops, or the noticeboard.":nullptr);
+  if(reply){glColor3f(.94f,.89f,.78f);glRasterPos2f(34,height*.185f);glCallLists((GLsizei)std::strlen(reply),GL_UNSIGNED_BYTE,reply);}
+  for(int i=0;i<3;++i){float y=height*(.125f-i*.042f);bool sel=i==conversationChoice;glColor3f(sel?.98f:.58f,sel?.84f:.62f,sel?.63f);char mark[2]={sel?'>':' ',0};glRasterPos2f(38,y);glCallLists(1,GL_UNSIGNED_BYTE,mark);glRasterPos2f(58,y);glCallLists((GLsizei)std::strlen(lines[i]),GL_UNSIGNED_BYTE,lines[i]);}
+  glColor3f(.58f,.64f,.60f);const char* hint="ARROWS / D-PAD SELECT     A / E TALK     B CLOSE";glRasterPos2f(34,20);glCallLists((GLsizei)std::strlen(hint),GL_UNSIGNED_BYTE,hint);
+ }
+ glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
+}
 static void renderInventoryPanel(){
  if(inventoryAnim<.002f)return;
  const int panelW=std::max(1,int(width*.44f)),panelX=width-int(panelW*inventoryAnim);
@@ -1780,7 +1805,7 @@ static void renderInventoryPanel(){
 }
 static void render(){
  if(shopBrowseActive){renderShopBrowse();return;}
- if(interiorActive){renderInterior();renderInventoryPanel();return;}
+ if(interiorActive){renderInterior();renderInventoryPanel();renderConversationPanel();return;}
  float aspect=float(width)/float(height);
  if(!fancy){ // fixed-function fallback for very old drivers
   glViewport(0,0,width,height);glClearColor(FOG_COL[0],FOG_COL[1],FOG_COL[2],1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
@@ -1791,7 +1816,7 @@ static void render(){
   GLfloat amb[]={.045f+.38f*daylight,.055f+.43f*daylight,.095f+.50f*daylight,1};
   GLfloat dif[]={.20f+.80f*daylight,.22f+.58f*daylight,.30f+.42f*daylight,1};glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);
   glEnable(GL_FOG);glFogi(GL_FOG_MODE,GL_EXP2);glFogf(GL_FOG_DENSITY,.02f);glFogfv(GL_FOG_COLOR,FOG_COL);
-  glEnable(GL_LIGHTING);glCallList(listTerrain);drawSnowTrail();drawWorld();glDisable(GL_LIGHTING);glDisable(GL_FOG);renderInventoryPanel();return;
+  glEnable(GL_LIGHTING);glCallList(listTerrain);drawSnowTrail();drawWorld();glDisable(GL_LIGHTING);glDisable(GL_FOG);renderInventoryPanel();renderConversationPanel();return;
  }
  ensureTargets();
  const float sl=std::sqrt(sunX*sunX+sunY*sunY+sunZ*sunZ),sx=sunX/sl,sy=sunY/sl,sz=sunZ/sl;
@@ -1877,7 +1902,7 @@ static void render(){
  pUseProgram(progPost);glBindTexture(GL_TEXTURE_2D,rtColor);
  pUniform1i(pGetUniformLocation(progPost,"uTex"),0);pUniform2f(pGetUniformLocation(progPost,"uRes"),float(rtW),float(rtH));pUniform1f(pGetUniformLocation(progPost,"uTime"),gTime);
  glBegin(GL_QUADS);glVertex2f(-1,-1);glVertex2f(1,-1);glVertex2f(1,1);glVertex2f(-1,1);glEnd();
- pUseProgram(0);glEnable(GL_DEPTH_TEST);renderInventoryPanel();
+ pUseProgram(0);glEnable(GL_DEPTH_TEST);renderInventoryPanel();renderConversationPanel();
 }
 
 static void drawTransitionFade(){
@@ -1910,7 +1935,7 @@ static void update(float dt){
   float sx=state.gamepad.lx/32767.0f,sy=state.gamepad.ly/32767.0f,mag=std::sqrt(sx*sx+sy*sy);
   const float deadzone=.18f;if(mag>deadzone){float scaled=std::min(1.0f,(mag-deadzone)/(1.0f-deadzone));controllerMoveX=(sx/mag)*scaled;controllerMoveY=(sy/mag)*scaled;}
  }}
- if(aDown&&!controllerAWasDown&&!shopBrowseActive&&!inventoryOpenTarget&&inventoryAnim<.01f)performInteraction();controllerAWasDown=aDown;
+ if(aDown&&!controllerAWasDown&&!shopBrowseActive&&!inventoryOpenTarget&&inventoryAnim<.01f){if(conversationActive)chooseConversationReply();else performInteraction();}controllerAWasDown=aDown;
  const float promptTarget=interactionHint()?1.0f:0.0f;
  interactionPromptAlpha+=(promptTarget-interactionPromptAlpha)*(1.0f-std::exp(-dt*8.0f));
  if(sleepActive){
@@ -1921,7 +1946,7 @@ static void update(float dt){
  }
  worldHour+=dt*(24.0f/900.0f);if(worldHour>=24.0f)worldHour-=24.0f;
  updateDayLighting();
- bool keyY=keys['Y'],keyB=keys['B'];
+ bool keyY=keys['Y'],keyB=keys['B'];bool keyE=keys['E'],ePressed=keyE&&!conversationKeyEWasDown;conversationKeyEWasDown=keyE;
  bool yPressed=(yDown&&!inventoryYWasDown)||(keyY&&!inventoryKeyYWasDown);
  bool bPressed=(bDown&&!inventoryBWasDown)||(keyB&&!inventoryKeyBWasDown);
  inventoryYWasDown=yDown;inventoryBWasDown=bDown;inventoryKeyYWasDown=keyY;inventoryKeyBWasDown=keyB;
@@ -1936,6 +1961,12 @@ static void update(float dt){
   if(transitionTime>=.36f){transitionActive=false;transitionToBrowse=false;transitionTime=0;transitionSwitched=false;}
   return;
  }
+ if(conversationActive){conversationTime+=dt;conversationAnim+=(1.0f-conversationAnim)*(1.0f-std::exp(-dt*9.0f));moveVX=moveVZ=0;walkWeight=runWeight=0;camRunBob=0;updateTownNPCs(dt);
+  if(bPressed){conversationActive=false;conversationNPC=-1;conversationReply=-1;}
+  else{bool up=(keys[VK_UP]||keys['W']||(controllerButtons&0x0001)),down=(keys[VK_DOWN]||keys['S']||(controllerButtons&0x0004));if(up&&!conversationUpWasDown)conversationChoice=(conversationChoice+2)%3;if(down&&!conversationDownWasDown)conversationChoice=(conversationChoice+1)%3;conversationUpWasDown=up;conversationDownWasDown=down;if(ePressed)chooseConversationReply();}
+  return;
+ }
+ if(!conversationActive&&conversationAnim>.001f){conversationAnim+=(0.0f-conversationAnim)*(1.0f-std::exp(-dt*9.0f));if(conversationAnim<.002f)conversationAnim=0;}
  if(!shopBrowseActive&&!transitionActive&&!sleepActive&&!wardrobeOpen){
   if(yPressed)inventoryOpenTarget=!inventoryOpenTarget;
   if(inventoryOpenTarget&&bPressed)inventoryOpenTarget=false;
@@ -2064,7 +2095,7 @@ static LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l){
  case WM_MOUSEWHEEL:cameraViewH*=(GET_WHEEL_DELTA_WPARAM(w)>0)?0.88f:1.13636f;cameraViewH=std::clamp(cameraViewH,7.0f,30.0f);return 0;
  case WM_SIZE:width=std::max(1,int(LOWORD(l)));height=std::max(1,int(HIWORD(l)));return 0;
  case WM_KEYDOWN:
-  if(w=='E'&&!keys['E']&&!inventoryOpenTarget&&inventoryAnim<.01f)performInteraction();
+  if(w=='E'&&!keys['E']&&!inventoryOpenTarget&&inventoryAnim<.01f){if(conversationActive)chooseConversationReply();else performInteraction();}
   if(w=='B')keys['B']=true;
   if(w<256)keys[w]=true;
   if(!interiorActive){if(w=='1')playerSpecies=SPECIES_CAT;if(w=='2')playerSpecies=SPECIES_BEAR;if(w=='3')playerSpecies=SPECIES_BUNNY;}
