@@ -10,7 +10,7 @@ if(MSVC)
   # Favor size and let the linker discard unused functions and global data.
   # /O1 already selects the size-oriented optimizer; keep string pooling and
   # discard unreferenced inline COMDATs before the linker folds identical code.
-  target_compile_options(DEADZONE PRIVATE /W4 /O1 /GL /Gy /Gw /GF /Zc:inline)
+  target_compile_options(DEADZONE PRIVATE /W4 /O1 /GL /Gy /Gw /GF /Zc:inline /GR-)
   target_link_options(DEADZONE PRIVATE /LTCG /OPT:REF /OPT:ICF /INCREMENTAL:NO "/MAP:${CMAKE_CURRENT_BINARY_DIR}/DEADZONE.map")
 else()
   # Fixed-capacity arrays keep the renderer independent of the C++ heap/container runtime.
