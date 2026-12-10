@@ -571,7 +571,7 @@ static bool nearInteriorDoor(){
  float best=3.0f;
  for(int i=0;i<NSHOP;++i){float dx=px-shops[i].x,dz=pz-(shops[i].z+shops[i].d*.5f+1.35f);best=std::min(best,std::sqrt(dx*dx+dz*dz));}
  for(int i=0;i<NH;++i){float x,z;doorPos(i,1.8f,x,z);float dx=px-x,dz=pz-z;best=std::min(best,std::sqrt(dx*dx+dz*dz));}
- for(int i=0;i<9;++i){float x=24.0f+i*3.0f,z=-10.47f,dx=px-x,dz=pz-z;best=std::min(best,std::sqrt(dx*dx+dz*dz));}
+ if(garageRented)for(int i=0;i<9;++i){float x=24.0f+i*3.0f,z=-10.47f,dx=px-x,dz=pz-z;best=std::min(best,std::sqrt(dx*dx+dz*dz));}
  return best<3.0f;
 }
 static bool enterNearbyInterior(){
@@ -585,7 +585,7 @@ static bool enterNearbyInterior(){
   float x,z;doorPos(i,1.8f,x,z);float dx=px-x,dz=pz-z,d=std::sqrt(dx*dx+dz*dz);
   if(d<best){best=d;kind=2;}
  }
- for(int i=0;i<9;++i){float x=24.0f+i*3.0f,z=-10.47f,dx=px-x,dz=pz-z,d=std::sqrt(dx*dx+dz*dz);if(d<best){best=d;kind=3;}}
+ if(garageRented)for(int i=0;i<9;++i){float x=24.0f+i*3.0f,z=-10.47f,dx=px-x,dz=pz-z,d=std::sqrt(dx*dx+dz*dz);if(d<best){best=d;kind=3;}}
  if(!kind)return false;
  savedOutsideX=px;savedOutsideZ=pz;savedOutsideFacing=facing;
  savedCamX=camX;savedCamZ=camZ;savedCamYaw=camYaw;savedCamYawT=camYawT;
