@@ -53,5 +53,10 @@ jobs:
           path: |
             build/Release/DEADZONE.exe
             build/Release/DEADZONE-packed.exe
-            build/DEADZONE.map
+          if-no-files-found: error
+      - name: Upload developer linker map
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEADZONE-dev-map
+          path: build/DEADZONE.map
           if-no-files-found: error
