@@ -35,6 +35,7 @@ This file is the canonical backlog. Update it whenever a feature is discussed, a
 
 ## Candidate ideas (not yet committed)
 
+- **Adaptive resident simulation (player-focused):** every resident has a lightweight daily schedule and a small set of believable points of interest while far from the player. When the player approaches or deliberately follows any resident, that resident is promoted to a higher-detail simulation: continuous walking between places, obstacle-aware navigation, context actions (stop, look, greet, work, rest), and persistent state. The goal is that any NPC can be followed and observed living a coherent day, without running expensive full simulation for the whole town at once. Use one shared behavior system, schedules and POI graph rather than bespoke scripts per resident. Keep transitions seamless: do not teleport or visibly pop NPCs when simulation detail changes. This is a proposed architecture, not implemented.
 - **Fishing at the frozen lake:** cast, wait, bite, reel, fish variety and seasonal availability; sell fish at the fish shop or donate to a collection.
 - **Small town collection / museum:** fish, insects, fossils and keepsakes with a catalogue and display room. Gives exploration a gentle long-term goal.
 - **Resident relationships:** gifts, preferences, birthdays, recurring routines, small personal requests and changing dialogue.
