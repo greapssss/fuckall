@@ -94,13 +94,13 @@ static GLuint compileShader(GLenum type,const char* src){
  return sh;
 }
 static GLuint makeProgramPacked(const unsigned char*vs,unsigned int vsSize,unsigned int vsRaw,const unsigned char*fs,unsigned int fsSize,unsigned int fsRaw){
- char text[4096];if(!unpackShader(vs,vsSize,vsRaw,text))return 0;GLuint a=compileShader(K_VS,text);if(!a)return 0;
- if(!unpackShader(fs,fsSize,fsRaw,text))return 0;GLuint b=compileShader(K_FS,text);if(!b)return 0;
+ char text[4096];if(!unpackData(vs,vsSize,vsRaw,text))return 0;GLuint a=compileShader(K_VS,text);if(!a)return 0;
+ if(!unpackData(fs,fsSize,fsRaw,text))return 0;GLuint b=compileShader(K_FS,text);if(!b)return 0;
  GLuint p=pCreateProgram();pAttachShader(p,a);pAttachShader(p,b);pLinkProgram(p);GLint ok=0;pGetProgramiv(p,K_LINK,&ok);
  if(!ok){char log[2048]{};pGetProgramInfoLog(p,2047,nullptr,log);OutputDebugStringA(log);return 0;}return p;
 }
 static GLuint makeProgramPackedFS(const char*vs,const unsigned char*fs,unsigned int fsSize,unsigned int fsRaw){
- char text[4096];GLuint a=compileShader(K_VS,vs);if(!a)return 0;if(!unpackShader(fs,fsSize,fsRaw,text))return 0;GLuint b=compileShader(K_FS,text);if(!b)return 0;
+ char text[4096];GLuint a=compileShader(K_VS,vs);if(!a)return 0;if(!unpackData(fs,fsSize,fsRaw,text))return 0;GLuint b=compileShader(K_FS,text);if(!b)return 0;
  GLuint p=pCreateProgram();pAttachShader(p,a);pAttachShader(p,b);pLinkProgram(p);GLint ok=0;pGetProgramiv(p,K_LINK,&ok);if(!ok){char log[2048]{};pGetProgramInfoLog(p,2047,nullptr,log);OutputDebugStringA(log);return 0;}return p;
 }
 static GLuint makeProgram(const char* vs,const char* fs){
@@ -1986,7 +1986,7 @@ static void initRenderer(){
  loadShopSignTexture();
  buildWorld();
  if(ok){
-  progLit=makeProgramPacked(LIT_VS,sizeof(LIT_VS),LIT_VS_RAW,LIT_FS,sizeof(LIT_FS),LIT_FS_RAW);progDepth=makeProgram(DEPTH_VS,DEPTH_FS);progSky=makeProgramPacked(SKY_VS,sizeof(SKY_VS),SKY_FS,sizeof(SKY_FS),SKY_FS_RAW);progPost=makeProgramPacked(POST_VS,sizeof(POST_VS),POST_FS,sizeof(POST_FS),POST_FS_RAW);
+  progLit=makeProgramPacked(LIT_VS,sizeof(LIT_VS),LIT_VS_RAW,LIT_FS,sizeof(LIT_FS),LIT_FS_RAW);progDepth=makeProgram(DEPTH_VS,DEPTH_FS);progSky=makeProgramPackedFS(SKY_VS,SKY_FS,sizeof(SKY_FS),SKY_FS_RAW);progPost=makeProgramPackedFS(POST_VS,POST_FS,sizeof(POST_FS),POST_FS_RAW);
   if(progLit&&progDepth&&progSky&&progPost){
    pGenFramebuffers(1,&shadowFbo);glGenTextures(1,&shadowTex);glBindTexture(GL_TEXTURE_2D,shadowTex);
    glTexImage2D(GL_TEXTURE_2D,0,K_DEPTH24,SHADOW_SIZE,SHADOW_SIZE,0,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,nullptr);
