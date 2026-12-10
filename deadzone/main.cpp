@@ -1000,42 +1000,25 @@ static void buildWorld(){
 
 // ---------------------------------------------------------------- characters (shared articulated rig)
 enum CharacterSpecies{SPECIES_CAT=0,SPECIES_BEAR=1,SPECIES_BUNNY=2,SPECIES_RACCOON=3,SPECIES_SQUIRREL=4,SPECIES_DOG=5};
-struct TownNPC{int species;float x,z,homeX,homeZ,yaw,targetX,targetZ,wait,phase,idle;};
 struct TownNPC{int species;float x,z,homeX,homeZ,yaw,targetX,targetZ,wait,phase,idle;int schedulePeriod,routeStage;bool focused;};
 static TownNPC townNPCs[]={
- {SPECIES_RACCOON,-29.0f,18.0f,-29.0f,18.0f,0,0,0,1.2f,0,0},
- {SPECIES_SQUIRREL,-20.0f,18.0f,-20.0f,18.0f,1,0,0,2.4f,1,0},
- {SPECIES_DOG,-10.0f,18.0f,-10.0f,18.0f,2,0,0,3.1f,2,0},
- {SPECIES_CAT,0.0f,18.0f,0.0f,18.0f,3,0,0,1.8f,3,0},
- {SPECIES_BEAR,10.0f,18.0f,10.0f,18.0f,.5f,0,0,2.7f,4,0},
- {SPECIES_BUNNY,20.0f,18.0f,20.0f,18.0f,1.5f,0,0,3.6f,5,0},
- {SPECIES_RACCOON,29.0f,18.0f,29.0f,18.0f,2.5f,0,0,1.4f,6,0},
- {SPECIES_DOG,-28.0f,24.0f,-28.0f,24.0f,-.5f,0,0,2.1f,7,0},
- {SPECIES_SQUIRREL,-12.0f,24.0f,-12.0f,24.0f,1.2f,0,0,3.0f,8,0},
- {SPECIES_CAT,2.0f,24.0f,2.0f,24.0f,-1.0f,0,0,2.0f,9,0},
- {SPECIES_BEAR,22.0f,17.0f,22.0f,17.0f,2.2f,0,0,3.4f,10,0},
+ {SPECIES_RACCOON,-29.0f,18.0f,-29.0f,18.0f,0,0,0,1.2f,0,0,-1,0,false},
+ {SPECIES_SQUIRREL,-20.0f,18.0f,-20.0f,18.0f,1,0,0,2.4f,1,0,-1,0,false},
+ {SPECIES_DOG,-10.0f,18.0f,-10.0f,18.0f,2,0,0,3.1f,2,0,-1,0,false},
+ {SPECIES_CAT,0.0f,18.0f,0.0f,18.0f,3,0,0,1.8f,3,0,-1,0,false},
+ {SPECIES_BEAR,10.0f,18.0f,10.0f,18.0f,.5f,0,0,2.7f,4,0,-1,0,false},
+ {SPECIES_BUNNY,20.0f,18.0f,20.0f,18.0f,1.5f,0,0,3.6f,5,0,-1,0,false},
+ {SPECIES_RACCOON,29.0f,18.0f,29.0f,18.0f,2.5f,0,0,1.4f,6,0,-1,0,false},
+ {SPECIES_DOG,-28.0f,24.0f,-28.0f,24.0f,-.5f,0,0,2.1f,7,0,-1,0,false},
+ {SPECIES_SQUIRREL,-12.0f,24.0f,-12.0f,24.0f,1.2f,0,0,3.0f,8,0,-1,0,false},
+ {SPECIES_CAT,2.0f,24.0f,2.0f,24.0f,-1.0f,0,0,2.0f,9,0,-1,0,false},
+ {SPECIES_BEAR,22.0f,17.0f,22.0f,17.0f,2.2f,0,0,3.4f,10,0,-1,0,false},
  {SPECIES_BUNNY,32.0f,17.0f,32.0f,17.0f,-.7f,0,0,1.6f,11,0,-1,0,false}
 };
 static constexpr int TOWN_NPC_COUNT=int(sizeof(townNPCs)/sizeof(townNPCs[0]));
 static int nearbyNPCIndex(){if(interiorActive)return -1;int best=-1;float bd=2.35f;for(int i=0;i<TOWN_NPC_COUNT;++i){const TownNPC&n=townNPCs[i];float dx=n.x-px,dz=n.z-pz,d=std::sqrt(dx*dx+dz*dz);if(d<bd){bd=d;best=i;}}return best;}
 static bool beginTalkWithNearbyNPC(){int i=nearbyNPCIndex();if(i<0)return false;conversationNPC=i;conversationActive=true;conversationChoice=0;conversationReply=-1;conversationTime=0;conversationAnim=0;moveVX=moveVZ=0;walkWeight=runWeight=0;return true;}
 static void chooseConversationReply(){if(!conversationActive||conversationNPC<0)return;conversationReply=conversationChoice;if(conversationChoice==2){townNPCs[conversationNPC].wait=0.0f;conversationActive=false;return;}conversationChoice=(conversationChoice+1)%3;}
-static void npcScheduleDestination(int index,TownNPC&n,int period){
- float tx=n.homeX,tz=n.homeZ;
- if(period==1){int shop=(index*3+1)%std::max(1,NSHOP-1);tx=shops[shop].x;tz=shops[shop].z+shops[shop].d*.5f+2.0f;}
- else if(period==2){int choice=index%4;if(choice==0){tx=shops[4].x;tz=shops[4].z+shops[4].d*.5f+2.0f;}else if(choice==1){tx=0;tz=-13.0f;}else if(choice==2){tx=shops[1].x;tz=shops[1].z+shops[1].d*.5f+2.0f;}else{tx=20.0f;tz=-27.0f;}}
- else if(period==3){if(index%3==0){tx=shops[0].x;tz=shops[0].z+shops[0].d*.5f+2.0f;}else if(index%3==1){tx=shops[3].x;tz=shops[3].z+shops[3].d*.5f+2.0f;}else{tx=0;tz=-13.0f;}}
- else if(period==4){if(index%3==0){tx=shops[5].x;tz=shops[5].z+shops[5].d*.5f+2.0f;}else if(index%3==1){tx=shops[4].x;tz=shops[4].z+shops[4].d*.5f+2.0f;}else{tx=20.0f;tz=-27.0f;}}
- float rx,rz;nearestRoadPoint(n.x,n.z,rx,rz);n.targetX=rx;n.targetZ=rz;n.routeStage=0;
- n.schedulePeriod=period;n.wait=-1.0f;
- // Keep the intended stop as a compact second waypoint after reaching the street.
- n.homeX=n.homeX; n.homeZ=n.homeZ;
- n.idle+=0.0f;
- // Store final destination in the extra route fields encoded by target when routeStage changes.
- n.routeStage=0;
- static float destinations[TOWN_NPC_COUNT][2];
- destinations[index][0]=tx;destinations[index][1]=tz;
-}
 static float npcDestinations[TOWN_NPC_COUNT][2]{};
 static void setNPCSchedule(int index,TownNPC&n,int period){
  float tx=n.homeX,tz=n.homeZ;
