@@ -568,6 +568,10 @@ static void drawInteriorShell(float br,float bg,float bb,float sr,float sg,float
  cube(3.65f,h*.5f,5.0f,4.7f,h,.22f,fr,fg,fb);
  cube(0,3.40f,5.0f,2.55f,.30f,.24f,tr,tg,tb);
 }
+static DZ_NOINLINE void drawInteriorDoorJambs(float r,float g,float b){
+ cube(-1.28f,1.72f,4.91f,.16f,3.45f,.30f,r,g,b);
+ cube(1.28f,1.72f,4.91f,.16f,3.45f,.30f,r,g,b);
+}
 static void drawInteriorRoom(){
  const float wallH=3.55f;
  // Worn floor, dark skirting and plaster walls. The open front keeps the whole room readable.
@@ -575,8 +579,7 @@ static void drawInteriorRoom(){
  for(int i=-5;i<=5;++i)cube(float(i),.002f,0,.018f,.012f,9.7f,.48f,.45f,.42f);
  if(interiorKind==1){
   drawInteriorShell(.48f,.43f,.34f,.42f,.39f,.32f,.46f,.41f,.33f,.46f,.41f,.33f);
-  cube(-1.28f,1.72f,4.91f,.16f,3.45f,.30f,.25f,.22f,.18f);
-  cube(1.28f,1.72f,4.91f,.16f,3.45f,.30f,.25f,.22f,.18f);
+  drawInteriorDoorJambs(.25f,.22f,.18f);
    // Open ceiling: the shop is intentionally roofless.
   // Old fluorescent fixtures and a warm counter lamp.
   cube(-2.2f,3.20f,-.8f,2.0f,.08f,.32f,.88f,.78f,.56f);
@@ -611,7 +614,7 @@ static void drawInteriorRoom(){
   cube(5.84f,2.25f,-2.7f,.035f,.92f,1.25f,.72f,.62f,.45f);
   cube(5.81f,2.25f,-2.7f,.035f,.72f,1.02f,.42f,.48f,.42f);
  }else if(interiorKind==4){
-  drawInteriorShell(.34f,.46f,.47f,.30f,.40f,.42f,.35f,.45f,.45f,.35f,.45f,.45f);cube(-1.28f,1.72f,4.91f,.16f,3.45f,.30f,.24f,.22f,.18f);cube(1.28f,1.72f,4.91f,.16f,3.45f,.30f,.24f,.22f,.18f);
+  drawInteriorShell(.34f,.46f,.47f,.30f,.40f,.42f,.35f,.45f,.45f,.35f,.45f,.45f);drawInteriorDoorJambs(.24f,.22f,.18f);
   for(int k=0;k<3;++k){float y=.62f+k*.82f;cube(0,y,-4.62f,8.8f,.12f,.62f,.42f,.30f,.20f);for(int j=0;j<9;++j){float x=-3.9f+j*.97f;cube(x,y+.25f,-4.45f,.48f,.42f,.34f,(j%3==0)?.72f:.34f,(j%3==1)?.56f:.42f,(j%3==2)?.34f:.48f);cube(x,y+.48f,-4.44f,.38f,.035f,.35f,.88f,.78f,.59f);}}
   cube(-4.65f,1.05f,-.35f,1.65f,2.05f,6.4f,.26f,.34f,.36f);cube(-4.65f,2.10f,-.35f,1.72f,.12f,6.5f,.62f,.78f,.78f);for(int i=0;i<5;++i){float z=-2.7f+i*1.15f;facetedBall(-4.60f,1.52f,z,.48f,.20f,.25f,(i&1)?.58f:.43f,.62f,.66f);spike(-4.95f,1.52f,z,-1,0,0,.28f,.12f,.58f,.67f,.68f);}
   cube(0,.62f,.45f,7.4f,1.18f,2.5f,.43f,.28f,.18f);cube(0,1.24f,.45f,7.55f,.14f,2.65f,.65f,.48f,.30f);cube(1.65f,1.43f,.25f,.62f,.30f,.48f,.28f,.31f,.31f);cube(1.65f,1.61f,.20f,.40f,.08f,.30f,.78f,.83f,.78f);
@@ -649,8 +652,7 @@ static void drawInteriorRoom(){
  }else if(interiorKind==3){
   // Roofless garage workshop with a clear central aisle.
   drawInteriorShell(.39f,.40f,.40f,.34f,.35f,.36f,.37f,.38f,.39f,.37f,.38f,.39f);
-  cube(-1.28f,1.72f,4.91f,.16f,3.45f,.30f,.24f,.25f,.26f);
-  cube(1.28f,1.72f,4.91f,.16f,3.45f,.30f,.24f,.25f,.26f);
+  drawInteriorDoorJambs(.24f,.25f,.26f);
   for(int i=-2;i<=2;++i)cube(float(i)*2.1f,.012f,0,.035f,.018f,8.7f,.63f,.58f,.45f);
   // Workbench, drawers and pegboard on the rear wall.
   cube(-2.0f,.62f,-3.65f,4.2f,1.15f,1.35f,.43f,.29f,.19f);
@@ -676,8 +678,7 @@ static void drawInteriorRoom(){
   for(int i=-1;i<=1;i+=2){cube(float(i)*4.8f,3.05f,-.5f,.28f,.16f,.42f,.22f,.23f,.24f);facetedBall(float(i)*4.8f,2.91f,-.5f,.18f,.12f,.18f,.95f,.72f,.42f);}
  }else{
   drawInteriorShell(.57f,.49f,.39f,.54f,.46f,.38f,.57f,.49f,.39f,.57f,.49f,.39f);
-  cube(-1.28f,1.72f,4.91f,.16f,3.45f,.30f,.34f,.28f,.22f);
-  cube(1.28f,1.72f,4.91f,.16f,3.45f,.30f,.34f,.28f,.22f);
+  drawInteriorDoorJambs(.34f,.28f,.22f);
    // Open ceiling: the apartment is intentionally roofless.
   // Back window with a thick painted frame.
   cube(-2.6f,2.05f,-4.84f,2.65f,1.55f,.07f,.27f,.24f,.21f);
@@ -1628,6 +1629,16 @@ static void drawTVSubtitle(){
  glColor3f(.94f,.91f,.82f);glRasterPos2f(width*.20f,51);glListBase(subtitleFont);const char* msg=tvText+TV_TEXT_OFFSETS[tvChannel*4+line];glCallLists((GLsizei)std::strlen(msg),GL_UNSIGNED_BYTE,msg);
  endOverlay();
 }
+static DZ_NOINLINE void renderPostProcess(){
+ pBindFramebuffer(K_FB,0);glViewport(0,0,width,height);glDisable(GL_DEPTH_TEST);
+ glMatrixMode(GL_PROJECTION);glLoadIdentity();glMatrixMode(GL_MODELVIEW);glLoadIdentity();
+ pUseProgram(progPost);glBindTexture(GL_TEXTURE_2D,rtColor);
+ pUniform1i(pGetUniformLocation(progPost,"uTex"),0);
+ pUniform2f(pGetUniformLocation(progPost,"uRes"),float(rtW),float(rtH));
+ pUniform1f(pGetUniformLocation(progPost,"uTime"),gTime);
+ glBegin(GL_QUADS);glVertex2f(-1,-1);glVertex2f(1,-1);glVertex2f(1,1);glVertex2f(-1,1);glEnd();
+ pUseProgram(0);glEnable(GL_DEPTH_TEST);
+}
 static void renderShopBrowse(){
  float aspect=float(width)/float(height);
  if(fancy)ensureTargets();
@@ -1671,16 +1682,7 @@ static void renderShopBrowse(){
   glPopMatrix();
  }
  glDisable(GL_LIGHTING);
- if(fancy){
-  pBindFramebuffer(K_FB,0);glViewport(0,0,width,height);glDisable(GL_DEPTH_TEST);
-  glMatrixMode(GL_PROJECTION);glLoadIdentity();glMatrixMode(GL_MODELVIEW);glLoadIdentity();
-  pUseProgram(progPost);glBindTexture(GL_TEXTURE_2D,rtColor);
-  pUniform1i(pGetUniformLocation(progPost,"uTex"),0);
-  pUniform2f(pGetUniformLocation(progPost,"uRes"),float(rtW),float(rtH));
-  pUniform1f(pGetUniformLocation(progPost,"uTime"),gTime);
-  glBegin(GL_QUADS);glVertex2f(-1,-1);glVertex2f(1,-1);glVertex2f(1,1);glVertex2f(-1,1);glEnd();
-  pUseProgram(0);glEnable(GL_DEPTH_TEST);
- }
+ if(fancy)renderPostProcess();
 }
 static void renderInterior(){
  float aspect=float(width)/float(height);
@@ -1703,16 +1705,7 @@ static void renderInterior(){
  if(interiorKind==4)drawRigCharacter(SPECIES_CAT,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==5)drawRigCharacter(SPECIES_RACCOON,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==6)drawRigCharacter(SPECIES_BUNNY,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==7)drawRigCharacter(SPECIES_BEAR,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==1)drawHumanShopkeeper(0.0f,-1.62f,PI,shopBrowseTime);
  drawRigCharacter(playerSpecies,px,pz,facing,walkPhase,runPhase,walkWeight,runWeight,idleVariant[playerSpecies],idleClock[playerSpecies],inventoryAnim,inventoryTime);
  glDisable(GL_LIGHTING);
- if(fancy){
-  pBindFramebuffer(K_FB,0);glViewport(0,0,width,height);glDisable(GL_DEPTH_TEST);
-  glMatrixMode(GL_PROJECTION);glLoadIdentity();glMatrixMode(GL_MODELVIEW);glLoadIdentity();
-  pUseProgram(progPost);glBindTexture(GL_TEXTURE_2D,rtColor);
-  pUniform1i(pGetUniformLocation(progPost,"uTex"),0);
-  pUniform2f(pGetUniformLocation(progPost,"uRes"),float(rtW),float(rtH));
-  pUniform1f(pGetUniformLocation(progPost,"uTime"),gTime);
-  glBegin(GL_QUADS);glVertex2f(-1,-1);glVertex2f(1,-1);glVertex2f(1,1);glVertex2f(-1,1);glEnd();
-  pUseProgram(0);glEnable(GL_DEPTH_TEST);
- }
+ if(fancy)renderPostProcess();
  drawTVSubtitle();
  if(!wardrobeOpen&&interiorKind==2&&subtitleFont){
   const char* prompt=nullptr;
