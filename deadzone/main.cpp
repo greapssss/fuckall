@@ -20,6 +20,9 @@ struct DZ_XINPUT_GAMEPAD{WORD buttons;BYTE lt,rt;SHORT lx,ly,rx,ry;};
 struct DZ_XINPUT_STATE{DWORD packet;DZ_XINPUT_GAMEPAD gamepad;};
 typedef DWORD (WINAPI* DZ_XINPUT_GET_STATE)(DWORD,DZ_XINPUT_STATE*);
 static HMODULE xinputModule=nullptr;static DZ_XINPUT_GET_STATE xinputGetState=nullptr;static bool controllerAWasDown=false;
+static bool inventoryOpenTarget=false,inventoryYWasDown=false,inventoryBWasDown=false,inventoryKeyYWasDown=false,inventoryKeyBWasDown=false;
+static float inventoryAnim=0.0f,inventoryTime=0.0f;static int inventorySelection=0;
+static bool inventoryLeftWasDown=false,inventoryRightWasDown=false,inventoryUpWasDown=false,inventoryDownWasDown=false;
 static float interactionPromptAlpha=0.0f;
 static float controllerMoveX=0.0f,controllerMoveY=0.0f;
 static int width=1280,height=720;
@@ -983,7 +986,7 @@ static void drawOutfitTorso(float phase,float motion){
  softBall(0,1.00f,.492f,.255f,.245f,.045f,.48f,.32f,.21f);
  softBall(0,1.27f,.385f,.205f,.065f,.11f,.54f,.38f,.24f);
 }
-static void drawRigCharacter(int species,float x,float z,float yaw,float wp,float rp,float walkW,float runW,int idleKind,float idleT){
+static void drawRigCharacter(int species,float x,float z,float yaw,float wp,float rp,float walkW,float runW,int idleKind,float idleT,float bagPose=0.0f,float rummageT=0.0f){
  const float w=std::clamp(walkW,0.0f,1.0f),run=std::clamp(runW,0.0f,1.0f),idle=std::clamp(1.0f-w-run,0.0f,1.0f);
  const float walkS=std::sin(wp),runS=std::sin(rp),phase=wp*w+rp*run;
  const float bounce=(.5f-.5f*std::cos(wp*2.0f))*.014f*w+(.5f-.5f*std::cos(rp*2.0f))*.028f*run;
@@ -1007,6 +1010,19 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  if(!bear&&!bunny)softBall(0,.96f,-.17f,.20f,.30f,.15f,.96f,.88f,.76f);                // cream belly
  // Wardrobe-selected winter outfit replaces the old delivery uniform.
  drawOutfitTorso(phase,w+run);
+ if(bagPose>.001f){
+  glPushMatrix();glTranslatef(-.12f*bagPose,1.02f,.36f-.58f*bagPose);glRotatef(112.0f*bagPose,0,1,0);glRotatef(18.0f*bagPose,1,0,0);
+  cube(0,0,0,.62f,.72f,.28f,.34f,.20f,.13f);cube(0,-.08f,-.155f,.48f,.38f,.055f,.43f,.27f,.17f);
+  cube(0,.31f,-.015f,.58f,.12f,.31f,.28f,.16f,.11f);
+  for(int strap=-1;strap<=1;strap+=2)cube(strap*.245f,.12f,.17f,.075f,.62f,.065f,.24f,.15f,.11f);
+  glPopMatrix();
+ }else{
+  glPushMatrix();glTranslatef(0,1.02f,.385f);
+  cube(0,0,0,.62f,.72f,.28f,.34f,.20f,.13f);cube(0,-.08f,-.155f,.48f,.38f,.055f,.43f,.27f,.17f);
+  cube(0,.31f,-.015f,.58f,.12f,.31f,.28f,.16f,.11f);
+  for(int strap=-1;strap<=1;strap+=2)cube(strap*.245f,.12f,.17f,.075f,.62f,.065f,.24f,.15f,.11f);
+  glPopMatrix();
+ }
  glPushMatrix();glTranslatef(0,1.64f,-.045f);glRotatef(bodyPitch*.24f+idleNod,1,0,0);glRotatef(idleLook,0,1,0);
  softBall(0,0,0,bear?.43f:(bunny?.355f:(dog?.39f:.405f)),bear?.37f:(bunny?.365f:.365f),bear?.35f:(dog?.34f:.30f),headR,headG,headB);
  if(bear){
@@ -1047,7 +1063,12 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  for(int side=-1;side<=1;side+=2){
   const float armSwing=-(walkS*.25f*w+runS*.43f*run)*side;
   const float armX=side*(bear?.315f:.29f);
-  rigLimb(armX,1.13f,0,bear?.29f:.27f,.20f,armSwing,furR,furG,furB,true);
+  if(bagPose>.08f&&side==-1){
+   glPushMatrix();glTranslatef(armX,1.13f,0);glRotatef(48.0f*bagPose,0,0,1);
+   float rummage=bagPose>.58f?std::sin(rummageT*7.0f)*.24f:0.0f;
+   rigLimb(0,0,0,bear?.29f:.27f,.20f,-.72f*bagPose+rummage,furR,furG,furB,true);
+   glPopMatrix();
+  }else rigLimb(armX,1.13f,0,bear?.29f:.27f,.20f,armSwing,furR,furG,furB,true);
   glPushMatrix();glTranslatef(armX,.88f,0);glRotatef(armSwing*1.8f,0,0,1);
   softBall(0,-.055f,-.012f,.135f,.105f,.125f,furR*.94f,furG*.94f,furB*.94f);
   for(int toe=-1;toe<=1;++toe)softBall(toe*.065f,-.105f,-.075f,.043f,.052f,.052f,furR*.90f,furG*.90f,furB*.90f);
@@ -1078,7 +1099,7 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  glPopMatrix();glPopMatrix();
 }
 static void drawCharacters(){
- drawRigCharacter(playerSpecies,px,pz,facing,walkPhase,runPhase,walkWeight,runWeight,idleVariant[playerSpecies],idleClock[playerSpecies]);
+ drawRigCharacter(playerSpecies,px,pz,facing,walkPhase,runPhase,walkWeight,runWeight,idleVariant[playerSpecies],idleClock[playerSpecies],inventoryAnim,inventoryTime);
  for(int i=0;i<TOWN_NPC_COUNT;++i){const TownNPC&n=townNPCs[i];
   if(interiorActive)continue;
   float moving=n.wait<0.0f?1.0f:0.0f;
