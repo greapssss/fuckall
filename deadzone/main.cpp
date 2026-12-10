@@ -32,7 +32,11 @@ static int interiorKind=0; // 1 = shop, 2 = rented room, 3 = rented garage
 static bool garageRented=false; // Locked at game start; rental system can enable this later.
 static float savedOutsideX=0,savedOutsideZ=0,savedOutsideFacing=0,savedCamX=0,savedCamZ=0,savedCamYaw=0,savedCamYawT=0;
 static bool transitionActive=false,transitionToInterior=false,transitionSwitched=false;
-static float transitionTime=0.0f;
+static bool shopBrowseActive=false,transitionToBrowse=false,transitionBrowseTarget=false;
+static float transitionTime=0.0f,shopBrowseTime=0.0f;
+static int shopBrowseSelection=0;
+static bool controllerBWasDown=false;
+static bool browseLeftWasDown=false,browseRightWasDown=false,browseUpWasDown=false,browseDownWasDown=false;
 static int tvChannel=0;
 static GLuint subtitleFont=0;
 static float walkPhase=0,runPhase=0,walkWeight=0,runWeight=0,camRunBob=0;
@@ -456,9 +460,10 @@ static void drawInteriorRoom(){
    cube(-4.48f,1.30f,z,.035f,1.92f,1.06f,.55f,.70f,.70f);
    for(int k=0;k<4;++k)cube(-4.43f,.48f+k*.48f,z,.045f,.035f,1.05f,.82f,.78f,.63f);
   }
-  // Checkout counter, kick plate, top and register.
-  cube(0,.62f,.35f,4.5f,1.18f,.95f,.49f,.31f,.21f);
-  cube(0,1.24f,.35f,4.65f,.14f,1.05f,.68f,.51f,.35f);
+  // Long checkout counter and broad display surface.
+  cube(0,.62f,.35f,7.45f,1.18f,2.55f,.49f,.31f,.21f);
+  cube(0,1.24f,.35f,7.62f,.14f,2.72f,.68f,.51f,.35f);
+  for(int side=-1;side<=1;side+=2)for(int z=-1;z<=1;z+=2)cube(side*3.48f,.64f,.35f+z*.98f,.16f,1.22f,.16f,.34f,.23f,.16f);
   cube(1.35f,1.43f,.12f,.62f,.30f,.48f,.24f,.25f,.25f);
   cube(1.35f,1.60f,.05f,.40f,.10f,.30f,.16f,.20f,.22f);
   cube(-1.45f,1.36f,.25f,.52f,.18f,.35f,.83f,.72f,.52f);
@@ -608,7 +613,8 @@ static void leaveInterior(){
  camVX=camVZ=moveVX=moveVZ=0;walkWeight=runWeight=0;camRunBob=0;
 }
 static void performInteraction(){
- if(transitionActive||sleepActive)return;
+ if(transitionActive||sleepActive||shopBrowseActive)return;
+ if(interiorActive&&interiorKind==1&&std::fabs(px)<3.9f&&pz>1.75f&&pz<3.95f){transitionActive=true;transitionToBrowse=true;transitionBrowseTarget=true;transitionSwitched=false;transitionTime=0;return;}
  if(interiorActive&&interiorKind==2&&wardrobeOpen){wardrobeOpen=false;return;}
  if(interiorActive&&interiorKind==2&&std::fabs(px-5.12f)<1.65f&&std::fabs(pz-.45f)<1.65f){wardrobeOpen=true;return;}
  if(interiorActive&&interiorKind==2&&std::fabs(px-3.35f)<1.65f&&std::fabs(pz+2.25f)<1.75f){sleepActive=true;sleepTime=0.0f;sleepSwitched=false;wardrobeOpen=false;return;}
@@ -617,8 +623,9 @@ static void performInteraction(){
  if(canExit||canEnter){transitionActive=true;transitionToInterior=canEnter;transitionSwitched=false;transitionTime=0;}
 }
 static const char* interactionHint(){
- if(transitionActive||sleepActive||wardrobeOpen)return nullptr;
+ if(transitionActive||sleepActive||wardrobeOpen||shopBrowseActive)return nullptr;
  if(interiorActive){
+  if(interiorKind==1&&std::fabs(px)<3.9f&&pz>1.75f&&pz<3.95f)return "BROWSE GOODS";
   if(interiorKind==2&&std::fabs(px-5.12f)<1.9f&&std::fabs(pz-.45f)<1.9f)return "WARDROBE";
   if(interiorKind==2&&std::fabs(px-3.35f)<1.9f&&std::fabs(pz+2.25f)<2.0f)return "SLEEP";
   if(std::fabs(px)<1.65f&&pz>3.0f)return "LEAVE";
@@ -1252,6 +1259,7 @@ static void renderInterior(){
  GLfloat amb[4]={.68f,.62f,.54f,1},dif[4]={.82f,.72f,.58f,1},lp[4]={-2.8f,6.5f,3.5f,1};
  glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightfv(GL_LIGHT0,GL_POSITION,lp);
  drawInteriorRoom();
+ if(interiorKind==1)drawRigCharacter(SPECIES_BEAR,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime);
  drawRigCharacter(playerSpecies,px,pz,facing,walkPhase,runPhase,walkWeight,runWeight,idleVariant[playerSpecies],idleClock[playerSpecies]);
  glDisable(GL_LIGHTING);
  if(fancy){
@@ -1335,6 +1343,7 @@ static void drawClockOverlay(){
 }
 
 static void render(){
+ if(shopBrowseActive){renderShopBrowse();return;}
  if(interiorActive){renderInterior();return;}
  float aspect=float(width)/float(height);
  if(!fancy){ // fixed-function fallback for very old drivers
@@ -1465,7 +1474,7 @@ static void update(float dt){
   float sx=state.gamepad.lx/32767.0f,sy=state.gamepad.ly/32767.0f,mag=std::sqrt(sx*sx+sy*sy);
   const float deadzone=.18f;if(mag>deadzone){float scaled=std::min(1.0f,(mag-deadzone)/(1.0f-deadzone));controllerMoveX=(sx/mag)*scaled;controllerMoveY=(sy/mag)*scaled;}
  }}
- if(aDown&&!controllerAWasDown)performInteraction();controllerAWasDown=aDown;
+ if(aDown&&!controllerAWasDown&&!shopBrowseActive)performInteraction();controllerAWasDown=aDown;
  const float promptTarget=interactionHint()?1.0f:0.0f;
  interactionPromptAlpha+=(promptTarget-interactionPromptAlpha)*(1.0f-std::exp(-dt*8.0f));
  if(sleepActive){
@@ -1479,11 +1488,12 @@ static void update(float dt){
  if(transitionActive){
   transitionTime+=dt;
   if(!transitionSwitched&&transitionTime>=.18f){
-   if(transitionToInterior)enterNearbyInterior();else leaveInterior();
+   if(transitionToBrowse){shopBrowseActive=transitionBrowseTarget;shopBrowseTime=0;shopBrowseSelection=0;}
+   else if(transitionToInterior)enterNearbyInterior();else leaveInterior();
    transitionTime=.18f; // hold a fully black frame while the scene changes
    transitionSwitched=true;
   }
-  if(transitionTime>=.36f){transitionActive=false;transitionTime=0;transitionSwitched=false;}
+  if(transitionTime>=.36f){transitionActive=false;transitionToBrowse=false;transitionTime=0;transitionSwitched=false;}
   return;
  }
  if(interiorActive){
@@ -1576,6 +1586,7 @@ static LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l){
  case WM_SIZE:width=std::max(1,int(LOWORD(l)));height=std::max(1,int(HIWORD(l)));return 0;
  case WM_KEYDOWN:
   if(w=='E'&&!keys['E'])performInteraction();
+  if(w=='B'&&shopBrowseActive)keys['B']=true;
   if(w<256)keys[w]=true;
   if(!interiorActive){if(w=='1')playerSpecies=SPECIES_CAT;if(w=='2')playerSpecies=SPECIES_BEAR;if(w=='3')playerSpecies=SPECIES_BUNNY;}
   if(w=='P')pixMode=(pixMode+1)%4;              // cycle internal resolution: 270 / 360 / 540 / native
