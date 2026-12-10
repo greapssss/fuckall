@@ -1002,18 +1002,18 @@ static void buildWorld(){
 enum CharacterSpecies{SPECIES_CAT=0,SPECIES_BEAR=1,SPECIES_BUNNY=2,SPECIES_RACCOON=3,SPECIES_SQUIRREL=4,SPECIES_DOG=5};
 struct TownNPC{int species;float x,z,homeX,homeZ,yaw,targetX,targetZ,wait,phase,idle;int schedulePeriod,routeStage;bool focused;};
 static TownNPC townNPCs[]={
- {SPECIES_RACCOON,-29.0f,18.0f,-29.0f,18.0f,0,0,0,1.2f,0,0,-1,0,false},
- {SPECIES_SQUIRREL,-20.0f,18.0f,-20.0f,18.0f,1,0,0,2.4f,1,0,-1,0,false},
- {SPECIES_DOG,-10.0f,18.0f,-10.0f,18.0f,2,0,0,3.1f,2,0,-1,0,false},
- {SPECIES_CAT,0.0f,18.0f,0.0f,18.0f,3,0,0,1.8f,3,0,-1,0,false},
- {SPECIES_BEAR,10.0f,18.0f,10.0f,18.0f,.5f,0,0,2.7f,4,0,-1,0,false},
- {SPECIES_BUNNY,20.0f,18.0f,20.0f,18.0f,1.5f,0,0,3.6f,5,0,-1,0,false},
- {SPECIES_RACCOON,29.0f,18.0f,29.0f,18.0f,2.5f,0,0,1.4f,6,0,-1,0,false},
- {SPECIES_DOG,-28.0f,24.0f,-28.0f,24.0f,-.5f,0,0,2.1f,7,0,-1,0,false},
- {SPECIES_SQUIRREL,-12.0f,24.0f,-12.0f,24.0f,1.2f,0,0,3.0f,8,0,-1,0,false},
- {SPECIES_CAT,2.0f,24.0f,2.0f,24.0f,-1.0f,0,0,2.0f,9,0,-1,0,false},
- {SPECIES_BEAR,22.0f,17.0f,22.0f,17.0f,2.2f,0,0,3.4f,10,0,-1,0,false},
- {SPECIES_BUNNY,32.0f,17.0f,32.0f,17.0f,-.7f,0,0,1.6f,11,0,-1,0,false}
+ {SPECIES_RACCOON,-32.0f,15.0f,-32.0f,15.0f,0,0,0,1.2f,0,0,-1,0,false},
+ {SPECIES_SQUIRREL,-20.0f,16.0f,-20.0f,16.0f,1,0,0,2.4f,1,0,-1,0,false},
+ {SPECIES_DOG,-10.0f,16.0f,-10.0f,16.0f,2,0,0,3.1f,2,0,-1,0,false},
+ {SPECIES_CAT,0.0f,15.0f,0.0f,15.0f,3,0,0,1.8f,3,0,-1,0,false},
+ {SPECIES_BEAR,10.0f,15.0f,10.0f,15.0f,.5f,0,0,2.7f,4,0,-1,0,false},
+ {SPECIES_BUNNY,20.0f,15.0f,20.0f,15.0f,1.5f,0,0,3.6f,5,0,-1,0,false},
+ {SPECIES_RACCOON,29.0f,14.0f,29.0f,14.0f,2.5f,0,0,1.4f,6,0,-1,0,false},
+ {SPECIES_DOG,-32.0f,26.0f,-32.0f,26.0f,-.5f,0,0,2.1f,7,0,-1,0,false},
+ {SPECIES_SQUIRREL,-12.0f,29.0f,-12.0f,29.0f,1.2f,0,0,3.0f,8,0,-1,0,false},
+ {SPECIES_CAT,2.0f,29.0f,2.0f,29.0f,-1.0f,0,0,2.0f,9,0,-1,0,false},
+ {SPECIES_BEAR,22.0f,12.0f,22.0f,12.0f,2.2f,0,0,3.4f,10,0,-1,0,false},
+ {SPECIES_BUNNY,34.0f,12.0f,34.0f,12.0f,-.7f,0,0,1.6f,11,0,-1,0,false}
 };
 static constexpr int TOWN_NPC_COUNT=int(sizeof(townNPCs)/sizeof(townNPCs[0]));
 static int nearbyNPCIndex(){if(interiorActive)return -1;int best=-1;float bd=2.35f;for(int i=0;i<TOWN_NPC_COUNT;++i){const TownNPC&n=townNPCs[i];float dx=n.x-px,dz=n.z-pz,d=std::sqrt(dx*dx+dz*dz);if(d<bd){bd=d;best=i;}}return best;}
