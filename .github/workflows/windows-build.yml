@@ -22,6 +22,12 @@ jobs:
         run: |
           $exe = Get-Item build/Release/DEADZONE.exe
           Write-Host ("DEADZONE.exe: {0:N0} bytes ({1:N2} KiB)" -f $exe.Length, ($exe.Length / 1KB))
+      - name: Inspect linker map
+        shell: pwsh
+        run: |
+          $map = Get-Content build/DEADZONE.map
+          $i = [Array]::FindIndex($map, [Predicate[string]]{ param($line) $line -match 'Publics by Value' })
+          if ($i -ge 0) { $map | Select-Object -Skip $i -First 90 | ForEach-Object { Write-Host $_ } }
       - name: Upload executable
         uses: actions/upload-artifact@v4
         with:
