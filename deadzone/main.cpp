@@ -745,7 +745,7 @@ static TownNPC townNPCs[]={
  {SPECIES_BEAR,10.0f,18.0f,10.0f,18.0f,.5f,0,0,2.7f,4,0},
  {SPECIES_BUNNY,20.0f,18.0f,20.0f,18.0f,1.5f,0,0,3.6f,5,0},
  {SPECIES_RACCOON,29.0f,18.0f,29.0f,18.0f,2.5f,0,0,1.4f,6,0},
- {SPECIES_DOG,-28.0f,24.0f,-28.0f,24.0ff,-.5f,0,0,2.1f,7,0},
+ {SPECIES_DOG,-28.0f,24.0f,-28.0f,24.0f,-.5f,0,0,2.1f,7,0},
  {SPECIES_SQUIRREL,-12.0f,24.0f,-12.0f,24.0f,1.2f,0,0,3.0f,8,0},
  {SPECIES_CAT,2.0f,24.0f,2.0f,24.0f,-1.0f,0,0,2.0f,9,0},
  {SPECIES_BEAR,22.0f,17.0f,22.0f,17.0f,2.2f,0,0,3.4f,10,0},
