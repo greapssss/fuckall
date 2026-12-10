@@ -423,7 +423,8 @@ static bool decodeDZT1(const std::vector<std::uint8_t>&b,int&w,int&h,std::vector
 static void loadShopSignTexture(){
  char path[MAX_PATH]{};DWORD n=GetModuleFileNameA(nullptr,path,MAX_PATH);if(!n||n>=MAX_PATH)return;
  char*slash=std::strrchr(path,'\\');if(!slash)return;slash[1]=0;
- std::strcat(path,"textures\\shop_sign.dztx");
+ const char*relative="textures\\shop_sign.dztx";if(std::strlen(path)+std::strlen(relative)>=MAX_PATH)return;
+ std::strcat(path,relative);
  std::ifstream f(path,std::ios::binary);if(!f)return;
  std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(f)),std::istreambuf_iterator<char>());
  int w=0,h=0;std::vector<std::uint8_t> pixels;if(!decodeDZT1(bytes,w,h,pixels))return;
