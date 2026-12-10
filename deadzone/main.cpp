@@ -128,6 +128,7 @@ static void initPaths(){
  for(int i=0;i<4;++i)segs[segCount++]={spine[i][0],spine[i][1],spine[i+1][0],spine[i+1][1]};
  segs[segCount++]={PLAZA_X,PLAZA_Z,29.0f,-32.0f};
  for(int i=0;i<NH;++i){float x,z;doorPos(i,1.6f,x,z);segs[segCount++]={PLAZA_X,PLAZA_Z,x,z};}
+ for(int i=0;i<NSHOP;++i)segs[segCount++]={PLAZA_X,PLAZA_Z,shops[i].x,shops[i].z+shops[i].d*.5f+1.4f};
 }
 static float pathDist(float x,float z){
  float best=1e9f;
