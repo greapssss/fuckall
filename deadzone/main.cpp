@@ -95,7 +95,7 @@ static GLuint compileShader(GLenum type,const char* src){
 }
 static GLuint makeProgramPacked(const unsigned char*vs,unsigned int vsSize,unsigned int vsRaw,const unsigned char*fs,unsigned int fsSize,unsigned int fsRaw){
  char text[4096];if(!unpackShader(vs,vsSize,vsRaw,text))return 0;GLuint a=compileShader(K_VS,text);if(!a)return 0;
- if(!unpackShader(fs,fsSize,fsRaw,text)){glDeleteShader(a);return 0;}GLuint b=compileShader(K_FS,text);if(!b){glDeleteShader(a);return 0;}
+ if(!unpackShader(fs,fsSize,fsRaw,text))return 0;GLuint b=compileShader(K_FS,text);if(!b)return 0;
  GLuint p=pCreateProgram();pAttachShader(p,a);pAttachShader(p,b);pLinkProgram(p);GLint ok=0;pGetProgramiv(p,K_LINK,&ok);
  if(!ok){char log[2048]{};pGetProgramInfoLog(p,2047,nullptr,log);OutputDebugStringA(log);return 0;}return p;
 }
