@@ -22,7 +22,8 @@ static bool wardrobeOpen=false,sleepActive=false,sleepSwitched=false;static floa
 static float cameraViewH=16.0f;               // mouse wheel zoom
 static float moveVX=0,moveVZ=0;
 static bool interiorActive=false;
-static int interiorKind=0; // 1 = shop, 2 = rented room
+static int interiorKind=0; // 1 = shop, 2 = rented room, 3 = rented garage
+static bool garageRented=false; // Locked at game start; rental system can enable this later.
 static float savedOutsideX=0,savedOutsideZ=0,savedOutsideFacing=0,savedCamX=0,savedCamZ=0,savedCamYaw=0,savedCamYawT=0;
 static bool transitionActive=false,transitionToInterior=false,transitionSwitched=false;
 static float transitionTime=0.0f;
