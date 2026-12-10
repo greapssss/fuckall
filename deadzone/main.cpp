@@ -1069,10 +1069,18 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
    rigLimb(0,0,0,bear?.29f:.27f,.20f,-.72f*bagPose+rummage,furR,furG,furB,true);
    glPopMatrix();
   }else rigLimb(armX,1.13f,0,bear?.29f:.27f,.20f,armSwing,furR,furG,furB,true);
-  glPushMatrix();glTranslatef(armX,.88f,0);glRotatef(armSwing*1.8f,0,0,1);
-  softBall(0,-.055f,-.012f,.135f,.105f,.125f,furR*.94f,furG*.94f,furB*.94f);
-  for(int toe=-1;toe<=1;++toe)softBall(toe*.065f,-.105f,-.075f,.043f,.052f,.052f,furR*.90f,furG*.90f,furB*.90f);
-  glPopMatrix();
+  if(bagPose>.08f&&side==-1){
+   float handSwing=-.72f*bagPose+(bagPose>.58f?std::sin(rummageT*7.0f)*.24f:0.0f);
+   glPushMatrix();glTranslatef(armX,1.13f,0);glRotatef(-42.0f*bagPose,0,0,1);glRotatef(handSwing*57.29578f,1,0,0);glTranslatef(0,-.50f,0);
+   softBall(0,-.055f,-.012f,.135f,.105f,.125f,furR*.94f,furG*.94f,furB*.94f);
+   for(int toe=-1;toe<=1;++toe)softBall(toe*.065f,-.105f,-.075f,.043f,.052f,.052f,furR*.90f,furG*.90f,furB*.90f);
+   glPopMatrix();
+  }else{
+   glPushMatrix();glTranslatef(armX,.88f,0);glRotatef(armSwing*1.8f,0,0,1);
+   softBall(0,-.055f,-.012f,.135f,.105f,.125f,furR*.94f,furG*.94f,furB*.94f);
+   for(int toe=-1;toe<=1;++toe)softBall(toe*.065f,-.105f,-.075f,.043f,.052f,.052f,furR*.90f,furG*.90f,furB*.90f);
+   glPopMatrix();
+  }
   const float legSwing=(walkS*.38f*w+runS*.58f*run)*side;
   rigLimb(side*.135f,.52f,.025f,bunny?.31f:.28f,.22f,legSwing,furR*.96f,furG*.96f,furB*.96f,false);
   if(bunny)softBall(side*.135f,.16f,-.12f,.16f,.10f,.22f,.91f,.86f,.79f);
@@ -1407,7 +1415,7 @@ static void renderInterior(){
  glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightfv(GL_LIGHT0,GL_POSITION,lp);
  drawInteriorRoom();
  if(interiorKind==1)drawRigCharacter(SPECIES_BEAR,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);
- drawRigCharacter(playerSpecies,px,pz,facing,walkPhase,runPhase,walkWeight,runWeight,idleVariant[playerSpecies],idleClock[playerSpecies]);
+ drawRigCharacter(playerSpecies,px,pz,facing,walkPhase,runPhase,walkWeight,runWeight,idleVariant[playerSpecies],idleClock[playerSpecies],inventoryAnim,inventoryTime);
  glDisable(GL_LIGHTING);
  if(fancy){
   pBindFramebuffer(K_FB,0);glViewport(0,0,width,height);glDisable(GL_DEPTH_TEST);
