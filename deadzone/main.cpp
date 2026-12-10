@@ -431,7 +431,7 @@ static void drawInteriorRoom(){
   cube(0,3.40f,5.0f,2.55f,.30f,.24f,.46f,.41f,.33f);
   cube(-1.28f,1.72f,4.91f,.16f,3.45f,.30f,.25f,.22f,.18f);
   cube(1.28f,1.72f,4.91f,.16f,3.45f,.30f,.25f,.22f,.18f);
-  cube(0,3.42f,0,12.0f,.18f,10.0f,.30f,.29f,.28f);
+   // Open ceiling: the shop is intentionally roofless.
   // Old fluorescent fixtures and a warm counter lamp.
   cube(-2.2f,3.20f,-.8f,2.0f,.08f,.32f,.88f,.78f,.56f);
   cube(2.4f,3.20f,-2.0f,1.5f,.08f,.30f,.88f,.78f,.56f);
@@ -464,7 +464,40 @@ static void drawInteriorRoom(){
   cube(5.84f,2.25f,-2.7f,.035f,.92f,1.25f,.72f,.62f,.45f);
   cube(5.81f,2.25f,-2.7f,.035f,.72f,1.02f,.42f,.48f,.42f);
  }else{
-  cube(0,wallH*.5f,-5.0f,12.0f,wallH,.22f,.57f,.49f,.39f);
+ }else if(interiorKind==3){
+  // Roofless garage workshop with a clear central aisle.
+  cube(0,wallH*.5f,-5.0f,12.0f,wallH,.22f,.39f,.40f,.40f);
+  cube(-6,wallH*.5f,0,.22f,wallH,10.0f,.34f,.35f,.36f);
+  cube(6,wallH*.5f,0,.22f,wallH,10.0f,.34f,.35f,.36f);
+  cube(-3.65f,wallH*.5f,5.0f,4.7f,wallH,.22f,.37f,.38f,.39f);
+  cube(3.65f,wallH*.5f,5.0f,4.7f,wallH,.22f,.37f,.38f,.39f);
+  cube(0,3.35f,5.0f,2.55f,.30f,.24f,.37f,.38f,.39f);
+  cube(-1.28f,1.72f,4.91f,.16f,3.45f,.30f,.24f,.25f,.26f);
+  cube(1.28f,1.72f,4.91f,.16f,3.45f,.30f,.24f,.25f,.26f);
+  for(int i=-2;i<=2;++i)cube(float(i)*2.1f,.012f,0,.035f,.018f,8.7f,.63f,.58f,.45f);
+  // Workbench, drawers and pegboard on the rear wall.
+  cube(-2.0f,.62f,-3.65f,4.2f,1.15f,1.35f,.43f,.29f,.19f);
+  cube(-2.0f,1.23f,-3.65f,4.35f,.14f,1.48f,.57f,.43f,.28f);
+  for(int i=0;i<4;++i){
+   cube(-3.48f+i*.98f,.62f,-2.94f,.78f,.42f,.035f,.29f,.20f,.14f);
+   cube(-3.48f+i*.98f,.62f,-2.90f,.10f,.07f,.035f,.76f,.63f,.42f);
+  }
+  cube(-2.0f,2.25f,-4.78f,4.7f,1.45f,.12f,.42f,.34f,.25f);
+  for(int i=0;i<8;++i){float x=-4.0f+i*.57f;cube(x,2.42f,-4.68f,.055f,.42f,.07f,.70f,.63f,.45f);cube(x+.13f,2.30f,-4.66f,.18f,.06f,.08f,.22f,.23f,.22f);}
+  // Storage shelves with bins along the left wall.
+  cube(-5.05f,1.45f,-1.25f,1.45f,2.9f,5.4f,.30f,.27f,.23f);
+  for(int k=0;k<4;++k){float y=.35f+k*.72f;cube(-4.95f,y,-1.25f,1.55f,.09f,5.2f,.53f,.39f,.25f);for(int j=0;j<4;++j){float z=-3.25f+j*1.32f;cube(-4.88f,y+.30f,z,.82f,.48f,.82f,(j&1)?.36f:.55f,(k&1)?.40f:.31f,.22f);cube(-4.88f,y+.55f,z,.58f,.035f,.60f,.70f,.57f,.39f);}}
+  // Utility sink, heater and wall-mounted tools.
+  cube(5.05f,.75f,-2.8f,1.55f,1.5f,1.65f,.43f,.44f,.42f);
+  cube(5.05f,1.53f,-2.8f,1.72f,.13f,1.82f,.65f,.66f,.61f);
+  cube(5.05f,1.68f,-2.8f,.42f,.14f,.38f,.34f,.40f,.40f);
+  cube(5.72f,1.35f,1.1f,.35f,1.65f,1.0f,.48f,.34f,.23f);
+  for(int k=0;k<5;++k)cube(5.51f,.72f+k*.27f,1.1f,.045f,.035f,.72f,.72f,.62f,.47f);
+  // Empty raised beds reserved for future cultivation gameplay.
+  for(int i=0;i<2;++i){float x=-1.65f+i*3.35f;cube(x,.30f,1.35f,2.65f,.56f,2.45f,.40f,.25f,.15f);cube(x,.59f,1.35f,2.42f,.08f,2.22f,.20f,.16f,.11f);cube(x,.65f,1.35f,2.28f,.06f,2.08f,.28f,.22f,.15f);}
+  // Exposed wall lamps; no ceiling geometry.
+  for(int i=-1;i<=1;i+=2){cube(float(i)*4.8f,3.05f,-.5f,.28f,.16f,.42f,.22f,.23f,.24f);facetedBall(float(i)*4.8f,2.91f,-.5f,.18f,.12f,.18f,.95f,.72f,.42f);}
+ }else{;
   cube(-6,wallH*.5f,0,.22f,wallH,10.0f,.54f,.46f,.38f);
   cube(6,wallH*.5f,0,.22f,wallH,10.0f,.54f,.46f,.38f);
   cube(-3.65f,wallH*.5f,5.0f,4.7f,wallH,.22f,.57f,.49f,.39f);
@@ -472,7 +505,7 @@ static void drawInteriorRoom(){
   cube(0,3.40f,5.0f,2.55f,.30f,.24f,.57f,.49f,.39f);
   cube(-1.28f,1.72f,4.91f,.16f,3.45f,.30f,.34f,.28f,.22f);
   cube(1.28f,1.72f,4.91f,.16f,3.45f,.30f,.34f,.28f,.22f);
-  cube(0,3.42f,0,12.0f,.18f,10.0f,.39f,.35f,.31f);
+   // Open ceiling: the apartment is intentionally roofless.
   // Back window with a thick painted frame.
   cube(-2.6f,2.05f,-4.84f,2.65f,1.55f,.07f,.27f,.24f,.21f);
   cube(-2.6f,2.05f,-4.78f,2.35f,1.28f,.035f,.42f,.55f,.62f);
@@ -537,6 +570,7 @@ static bool nearInteriorDoor(){
  float best=3.0f;
  for(int i=0;i<NSHOP;++i){float dx=px-shops[i].x,dz=pz-(shops[i].z+shops[i].d*.5f+1.35f);best=std::min(best,std::sqrt(dx*dx+dz*dz));}
  for(int i=0;i<NH;++i){float x,z;doorPos(i,1.8f,x,z);float dx=px-x,dz=pz-z;best=std::min(best,std::sqrt(dx*dx+dz*dz));}
+ for(int i=0;i<9;++i){float x=24.0f+i*3.0f,z=-10.47f,dx=px-x,dz=pz-z;best=std::min(best,std::sqrt(dx*dx+dz*dz));}
  return best<3.0f;
 }
 static bool enterNearbyInterior(){
@@ -550,6 +584,7 @@ static bool enterNearbyInterior(){
   float x,z;doorPos(i,1.8f,x,z);float dx=px-x,dz=pz-z,d=std::sqrt(dx*dx+dz*dz);
   if(d<best){best=d;kind=2;}
  }
+ for(int i=0;i<9;++i){float x=24.0f+i*3.0f,z=-10.47f,dx=px-x,dz=pz-z,d=std::sqrt(dx*dx+dz*dz);if(d<best){best=d;kind=3;}}
  if(!kind)return false;
  savedOutsideX=px;savedOutsideZ=pz;savedOutsideFacing=facing;
  savedCamX=camX;savedCamZ=camZ;savedCamYaw=camYaw;savedCamYawT=camYawT;
@@ -1183,7 +1218,8 @@ static void renderInterior(){
  float top=.5f*std::tan(32.0f*PI/180.0f);
  glMatrixMode(GL_PROJECTION);glLoadIdentity();glFrustum(-top*aspect,top*aspect,-top,top,.25,80.0);
  glMatrixMode(GL_MODELVIEW);glLoadIdentity();
- glTranslatef(0,0,-11.5f);glRotatef(34.0f,1,0,0);glTranslatef(-px,-1.05f,-pz);
+ // Fixed room framing: camera stays anchored to the interior, not the player.
+  glTranslatef(0,0,-11.5f);glRotatef(34.0f,1,0,0);glTranslatef(0,-1.05f,0);
  glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);
  glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
  GLfloat amb[4]={.68f,.62f,.54f,1},dif[4]={.82f,.72f,.58f,1},lp[4]={-2.8f,6.5f,3.5f,1};
