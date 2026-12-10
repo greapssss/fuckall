@@ -12,11 +12,7 @@
 #include <cmath>
 #include <cstring>
 #include <algorithm>
-
-// Tiny integer formatting avoids pulling the general-purpose printf formatter
-// into this small executable. Buffers are sized at each call site.
-static char* appendUnsigned(char* out,unsigned value){char digits[10];int n=0;do{digits[n++]=char('0'+value%10);value/=10;}while(value);while(n)*out++=digits[--n];return out;}
-static char* appendTwoDigits(char* out,int value){if(value<0){*out++='-';return appendUnsigned(out,unsigned(-value));}if(value<10)*out++='0';return appendUnsigned(out,unsigned(value));}
+#include <cstdio>
 
 static HWND g_hwnd=nullptr; static HDC g_dc=nullptr; static HGLRC g_gl=nullptr;
 static bool running=true, keys[256]{};
@@ -555,18 +551,22 @@ struct HomeDecoration{int type;float x,z,yaw,scale;};
 static HomeDecoration homeDecorations[12]={{0,-4.75f,2.1f,0,1.0f},{1,5.45f,-2.8f,0,1.0f},{2,-2.55f,-4.68f,0,1.0f}};
 static int homeDecorationCount=3;
 static void drawHomeDecorations(){for(int i=0;i<homeDecorationCount;++i){const HomeDecoration&d=homeDecorations[i];glPushMatrix();glTranslatef(d.x,0,d.z);glRotatef(d.yaw,0,1,0);glScalef(d.scale,d.scale,d.scale);if(d.type==0){cube(0,.35f,0,.42f,.70f,.42f,.42f,.22f,.15f);facetedBall(0,.92f,0,.42f,.58f,.42f,.20f,.42f,.25f);facetedBall(-.22f,1.12f,.08f,.25f,.36f,.24f,.27f,.52f,.30f);}else if(d.type==1){cube(0,1.05f,0,.10f,2.1f,.10f,.28f,.22f,.17f);facetedBall(0,2.18f,0,.34f,.28f,.34f,.94f,.72f,.43f);}else if(d.type==2){cube(0,2.15f,0,1.25f,.92f,.08f,.30f,.22f,.16f);cube(0,2.15f,-.05f,1.08f,.75f,.025f,.65f,.73f,.65f);facetedBall(-.18f,2.08f,-.08f,.22f,.25f,.035f,.38f,.52f,.40f);}glPopMatrix();}}
+static void drawInteriorShell(float br,float bg,float bb,float sr,float sg,float sb,float fr,float fg,float fb,float tr,float tg,float tb){
+ const float h=3.55f;
+ cube(0,h*.5f,-5.0f,12.0f,h,.22f,br,bg,bb);
+ cube(-6,h*.5f,0,.22f,h,10.0f,sr,sg,sb);
+ cube(6,h*.5f,0,.22f,h,10.0f,sr,sg,sb);
+ cube(-3.65f,h*.5f,5.0f,4.7f,h,.22f,fr,fg,fb);
+ cube(3.65f,h*.5f,5.0f,4.7f,h,.22f,fr,fg,fb);
+ cube(0,3.40f,5.0f,2.55f,.30f,.24f,tr,tg,tb);
+}
 static void drawInteriorRoom(){
  const float wallH=3.55f;
  // Worn floor, dark skirting and plaster walls. The open front keeps the whole room readable.
  cube(0,-.16f,0,12.0f,.30f,10.0f,.34f,.32f,.31f);
  for(int i=-5;i<=5;++i)cube(float(i),.002f,0,.018f,.012f,9.7f,.48f,.45f,.42f);
  if(interiorKind==1){
-  cube(0,wallH*.5f,-5.0f,12.0f,wallH,.22f,.48f,.43f,.34f);
-  cube(-6,wallH*.5f,0,.22f,wallH,10.0f,.42f,.39f,.32f);
-  cube(6,wallH*.5f,0,.22f,wallH,10.0f,.42f,.39f,.32f);
-  cube(-3.65f,wallH*.5f,5.0f,4.7f,wallH,.22f,.46f,.41f,.33f);
-  cube(3.65f,wallH*.5f,5.0f,4.7f,wallH,.22f,.46f,.41f,.33f);
-  cube(0,3.40f,5.0f,2.55f,.30f,.24f,.46f,.41f,.33f);
+  drawInteriorShell(.48f,.43f,.34f,.42f,.39f,.32f,.46f,.41f,.33f,.46f,.41f,.33f);
   cube(-1.28f,1.72f,4.91f,.16f,3.45f,.30f,.25f,.22f,.18f);
   cube(1.28f,1.72f,4.91f,.16f,3.45f,.30f,.25f,.22f,.18f);
    // Open ceiling: the shop is intentionally roofless.
@@ -603,7 +603,7 @@ static void drawInteriorRoom(){
   cube(5.84f,2.25f,-2.7f,.035f,.92f,1.25f,.72f,.62f,.45f);
   cube(5.81f,2.25f,-2.7f,.035f,.72f,1.02f,.42f,.48f,.42f);
  }else if(interiorKind==4){
-  cube(0,wallH*.5f,-5.0f,12,wallH,.22f,.34f,.46f,.47f);cube(-6,wallH*.5f,0,.22f,wallH,10,.30f,.40f,.42f);cube(6,wallH*.5f,0,.22f,wallH,10,.30f,.40f,.42f);cube(-3.65f,wallH*.5f,5,4.7f,wallH,.22f,.35f,.45f,.45f);cube(3.65f,wallH*.5f,5,4.7f,wallH,.22f,.35f,.45f,.45f);cube(0,3.4f,5,2.55f,.30f,.24f,.35f,.45f,.45f);cube(-1.28f,1.72f,4.91f,.16f,3.45f,.30f,.24f,.22f,.18f);cube(1.28f,1.72f,4.91f,.16f,3.45f,.30f,.24f,.22f,.18f);
+  drawInteriorShell(.34f,.46f,.47f,.30f,.40f,.42f,.35f,.45f,.45f,.35f,.45f,.45f);cube(-1.28f,1.72f,4.91f,.16f,3.45f,.30f,.24f,.22f,.18f);cube(1.28f,1.72f,4.91f,.16f,3.45f,.30f,.24f,.22f,.18f);
   for(int k=0;k<3;++k){float y=.62f+k*.82f;cube(0,y,-4.62f,8.8f,.12f,.62f,.42f,.30f,.20f);for(int j=0;j<9;++j){float x=-3.9f+j*.97f;cube(x,y+.25f,-4.45f,.48f,.42f,.34f,(j%3==0)?.72f:.34f,(j%3==1)?.56f:.42f,(j%3==2)?.34f:.48f);cube(x,y+.48f,-4.44f,.38f,.035f,.35f,.88f,.78f,.59f);}}
   cube(-4.65f,1.05f,-.35f,1.65f,2.05f,6.4f,.26f,.34f,.36f);cube(-4.65f,2.10f,-.35f,1.72f,.12f,6.5f,.62f,.78f,.78f);for(int i=0;i<5;++i){float z=-2.7f+i*1.15f;facetedBall(-4.60f,1.52f,z,.48f,.20f,.25f,(i&1)?.58f:.43f,.62f,.66f);spike(-4.95f,1.52f,z,-1,0,0,.28f,.12f,.58f,.67f,.68f);}
   cube(0,.62f,.45f,7.4f,1.18f,2.5f,.43f,.28f,.18f);cube(0,1.24f,.45f,7.55f,.14f,2.65f,.65f,.48f,.30f);cube(1.65f,1.43f,.25f,.62f,.30f,.48f,.28f,.31f,.31f);cube(1.65f,1.61f,.20f,.40f,.08f,.30f,.78f,.83f,.78f);
@@ -613,7 +613,7 @@ static void drawInteriorRoom(){
   for(int side=-1;side<=1;side+=2){cube(side*4.8f,3.05f,-.5f,.28f,.16f,.42f,.22f,.23f,.24f);facetedBall(side*4.8f,2.91f,-.5f,.18f,.12f,.18f,1,.72f,.42f);}
  }else if(interiorKind==5){
    // Garden, seed and hand-tool shop: green-painted timber and practical displays.
-   cube(0,wallH*.5f,-5,12,wallH,.22f,.39f,.48f,.34f);cube(-6,wallH*.5f,0,.22f,wallH,10,.34f,.43f,.32f);cube(6,wallH*.5f,0,.22f,wallH,10,.34f,.43f,.32f);cube(-3.65f,wallH*.5f,5,4.7f,wallH,.22f,.38f,.46f,.33f);cube(3.65f,wallH*.5f,5,4.7f,wallH,.22f,.38f,.46f,.33f);cube(0,3.4f,5,2.55f,.3f,.24f,.38f,.46f,.33f);
+   drawInteriorShell(.39f,.48f,.34f,.34f,.43f,.32f,.38f,.46f,.33f,.38f,.46f,.33f);
    for(int row=0;row<3;++row){float y=.72f+row*.88f;cube(0,y,-4.62f,9.0f,.12f,.62f,.42f,.29f,.18f);for(int j=0;j<10;++j){float x=-4.05f+j*.90f;float cr=(j%3==0)?.78f:((j%3==1)?.48f:.72f);cube(x,y+.27f,-4.48f,.48f,.48f,.12f,cr,.57f,.32f);cube(x,y+.27f,-4.40f,.28f,.22f,.025f,.88f,.78f,.56f);}}
    cube(5.48f,2.0f,-.5f,.12f,2.45f,8.4f,.30f,.35f,.25f);
    for(int i=0;i<7;++i){float z=-3.45f+i*1.12f;glPushMatrix();glTranslatef(5.20f,1.65f,z);glRotatef(-12,0,0,1);cube(0,0,0,.075f,2.15f,.075f,.57f,.37f,.20f);if(i%3==0){cube(-.12f,-.78f,0,.42f,.24f,.12f,.65f,.68f,.65f);cube(-.27f,-.78f,0,.13f,.24f,.13f,.65f,.68f,.65f);}else if(i%3==1)cube(-.02f,.88f,0,.40f,.22f,.13f,.62f,.65f,.62f);else cube(-.18f,-.78f,0,.44f,.14f,.12f,.68f,.70f,.66f);glPopMatrix();}
@@ -623,7 +623,7 @@ static void drawInteriorRoom(){
    cube(-3.8f,.38f,1.8f,.82f,.76f,.82f,.47f,.31f,.18f);cube(3.8f,.38f,1.8f,.82f,.76f,.82f,.47f,.31f,.18f);
  }else if(interiorKind==6){
   // Warm neighbourhood cafe: timber walls, espresso bar, pastry case and small tables.
-  cube(0,wallH*.5f,-5,12,wallH,.22f,.48f,.34f,.25f);cube(-6,wallH*.5f,0,.22f,wallH,10,.42f,.30f,.23f);cube(6,wallH*.5f,0,.22f,wallH,10,.42f,.30f,.23f);cube(-3.65f,wallH*.5f,5,4.7f,wallH,.22f,.48f,.34f,.25f);cube(3.65f,wallH*.5f,5,4.7f,wallH,.22f,.48f,.34f,.25f);cube(0,3.4f,5,2.55f,.30f,.24f,.48f,.34f,.25f);
+  drawInteriorShell(.48f,.34f,.25f,.42f,.30f,.23f,.48f,.34f,.25f,.48f,.34f,.25f);
   cube(0,.62f,-2.55f,8.5f,1.18f,1.45f,.35f,.20f,.13f);cube(0,1.25f,-2.55f,8.65f,.15f,1.58f,.67f,.48f,.30f);cube(-2.6f,1.55f,-3.15f,1.25f,.48f,.72f,.24f,.27f,.27f);cube(-2.6f,1.82f,-3.15f,.84f,.10f,.50f,.47f,.50f,.48f);cube(-1.35f,1.48f,-3.0f,.62f,.35f,.55f,.32f,.34f,.32f);
   cube(2.35f,1.48f,-3.05f,2.25f,.78f,1.0f,.55f,.65f,.62f,.24f);cube(2.35f,1.08f,-3.05f,2.35f,.12f,1.08f,.35f,.23f,.16f);for(int i=0;i<4;++i)facetedBall(1.55f+i*.52f,1.48f,-3.05f,.20f,.15f,.20f,.78f,.48f,.27f);
   cube(0,2.55f,-4.78f,3.8f,1.25f,.10f,.16f,.17f,.15f);cube(0,2.55f,-4.70f,3.5f,1.0f,.035f,.31f,.25f,.18f);for(int i=-1;i<=1;++i)cube(i*.88f,2.58f,-4.66f,.035f,.62f,.018f,.88f,.77f,.60f);
@@ -632,7 +632,7 @@ static void drawInteriorRoom(){
   for(int i=-1;i<=1;++i){cube(i*3.2f,3.05f,-.6f,.24f,.12f,.24f,.24f,.18f,.12f);facetedBall(i*3.2f,2.88f,-.6f,.22f,.18f,.22f,1,.70f,.40f);}
  }else if(interiorKind==7){
   // A separate neighbourhood pub: dark timber, warm lamps, a long bar and snug seating.
-  cube(0,wallH*.5f,-5,12,wallH,.22f,.30f,.22f,.18f);cube(-6,wallH*.5f,0,.22f,wallH,10,.27f,.19f,.16f);cube(6,wallH*.5f,0,.22f,wallH,10,.27f,.19f,.16f);cube(-3.65f,wallH*.5f,5,4.7f,wallH,.22f,.30f,.22f,.18f);cube(3.65f,wallH*.5f,5,4.7f,wallH,.22f,.30f,.22f,.18f);cube(0,3.4f,5,2.55f,.30f,.24f,.30f,.22f,.18f);
+  drawInteriorShell(.30f,.22f,.18f,.27f,.19f,.16f,.30f,.22f,.18f,.30f,.22f,.18f);
   cube(0,.66f,-2.85f,9.0f,1.28f,1.35f,.28f,.16f,.11f);cube(0,1.34f,-2.85f,9.2f,.16f,1.52f,.48f,.31f,.18f);
   cube(0,2.55f,-4.76f,8.7f,1.20f,.12f,.20f,.13f,.10f);for(int i=0;i<8;++i){float x=-3.55f+i*1.02f;cube(x,2.55f,-4.62f,.34f,.62f,.16f,.43f,.27f,.15f);facetedBall(x,2.98f,-4.60f,.18f,.16f,.16f,(i%2)?.60f:.78f,.35f,.19f);}
   for(int i=-2;i<=2;++i){float x=i*1.55f;cube(x,.48f,.25f,.76f,.12f,.76f,.42f,.27f,.16f);cube(x,.90f,.25f,.10f,.78f,.10f,.27f,.18f,.12f);facetedBall(x,1.42f,.25f,.32f,.32f,.32f,.38f,.24f,.15f);}
@@ -640,12 +640,7 @@ static void drawInteriorRoom(){
   for(int side=-1;side<=1;side+=2){cube(side*4.9f,3.05f,-.5f,.24f,.12f,.24f,.25f,.17f,.11f);facetedBall(side*4.9f,2.86f,-.5f,.23f,.18f,.23f,1.0f,.60f,.30f);}
  }else if(interiorKind==3){
   // Roofless garage workshop with a clear central aisle.
-  cube(0,wallH*.5f,-5.0f,12.0f,wallH,.22f,.39f,.40f,.40f);
-  cube(-6,wallH*.5f,0,.22f,wallH,10.0f,.34f,.35f,.36f);
-  cube(6,wallH*.5f,0,.22f,wallH,10.0f,.34f,.35f,.36f);
-  cube(-3.65f,wallH*.5f,5.0f,4.7f,wallH,.22f,.37f,.38f,.39f);
-  cube(3.65f,wallH*.5f,5.0f,4.7f,wallH,.22f,.37f,.38f,.39f);
-  cube(0,3.35f,5.0f,2.55f,.30f,.24f,.37f,.38f,.39f);
+  drawInteriorShell(.39f,.40f,.40f,.34f,.35f,.36f,.37f,.38f,.39f,.37f,.38f,.39f);
   cube(-1.28f,1.72f,4.91f,.16f,3.45f,.30f,.24f,.25f,.26f);
   cube(1.28f,1.72f,4.91f,.16f,3.45f,.30f,.24f,.25f,.26f);
   for(int i=-2;i<=2;++i)cube(float(i)*2.1f,.012f,0,.035f,.018f,8.7f,.63f,.58f,.45f);
@@ -672,12 +667,7 @@ static void drawInteriorRoom(){
   // Exposed wall lamps; no ceiling geometry.
   for(int i=-1;i<=1;i+=2){cube(float(i)*4.8f,3.05f,-.5f,.28f,.16f,.42f,.22f,.23f,.24f);facetedBall(float(i)*4.8f,2.91f,-.5f,.18f,.12f,.18f,.95f,.72f,.42f);}
  }else{
-  cube(0,wallH*.5f,-5.0f,12.0f,wallH,.22f,.57f,.49f,.39f);
-  cube(-6,wallH*.5f,0,.22f,wallH,10.0f,.54f,.46f,.38f);
-  cube(6,wallH*.5f,0,.22f,wallH,10.0f,.54f,.46f,.38f);
-  cube(-3.65f,wallH*.5f,5.0f,4.7f,wallH,.22f,.57f,.49f,.39f);
-  cube(3.65f,wallH*.5f,5.0f,4.7f,wallH,.22f,.57f,.49f,.39f);
-  cube(0,3.40f,5.0f,2.55f,.30f,.24f,.57f,.49f,.39f);
+  drawInteriorShell(.57f,.49f,.39f,.54f,.46f,.38f,.57f,.49f,.39f,.57f,.49f,.39f);
   cube(-1.28f,1.72f,4.91f,.16f,3.45f,.30f,.34f,.28f,.22f);
   cube(1.28f,1.72f,4.91f,.16f,3.45f,.30f,.34f,.28f,.22f);
    // Open ceiling: the apartment is intentionally roofless.
@@ -1728,7 +1718,7 @@ static void renderInterior(){
   glColor4f(.025f,.03f,.035f,.92f);glBegin(GL_QUADS);glVertex2f(width*.28f,height*.25f);glVertex2f(width*.72f,height*.25f);glVertex2f(width*.72f,height*.75f);glVertex2f(width*.28f,height*.75f);glEnd();
   if(subtitleFont){glListBase(subtitleFont);glColor3f(.92f,.89f,.80f);
    const char* title="WARDROBE - CHOOSE YOUR CLOTHES";glRasterPos2f(width*.32f,height*.68f);glCallLists((GLsizei)std::strlen(title),GL_UNSIGNED_BYTE,title);
-   for(int i=0;i<4;++i){char line[96];char* p=line;p=appendUnsigned(p,unsigned(i+1));*p++=' ';*p++=' ';const char* name=outfitNames[i];while(*name)*p++=*name++;if(i==outfitStyle){const char* selected="   < SELECTED >";while(*selected)*p++=*selected++;}*p=0;glRasterPos2f(width*.34f,height*(.59f-i*.075f));glCallLists((GLsizei)(p-line),GL_UNSIGNED_BYTE,line);}
+   for(int i=0;i<4;++i){char line[96];std::sprintf(line,"%d  %s%s",i+1,outfitNames[i],i==outfitStyle?"   < SELECTED >":"");glRasterPos2f(width*.34f,height*(.59f-i*.075f));glCallLists((GLsizei)std::strlen(line),GL_UNSIGNED_BYTE,line);}
    const char* hint="PRESS 1-4 TO CHANGE | E TO CLOSE";glRasterPos2f(width*.32f,height*.31f);glCallLists((GLsizei)std::strlen(hint),GL_UNSIGNED_BYTE,hint);
   }
   glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
@@ -1776,7 +1766,7 @@ static void drawInteractionPrompt(){
 }
 static void drawClockOverlay(){
  if(!subtitleFont||inventoryAnim>.01f)return;
- int hh=int(worldHour),mm=int((worldHour-hh)*60.0f);char clock[64];char* cp=clock;const char* dayLabel="DAY ";while(*dayLabel)*cp++=*dayLabel++;cp=appendTwoDigits(cp,dayNumber);*cp++=' ';*cp++=' ';*cp++=' ';cp=appendTwoDigits(cp,hh);*cp++=':';cp=appendTwoDigits(cp,mm);*cp=0;
+ int hh=int(worldHour),mm=int((worldHour-hh)*60.0f);char clock[64];std::sprintf(clock,"DAY %02d   %02d:%02d",dayNumber,hh,mm);
  glPushAttrib(GL_ALL_ATTRIB_BITS);if(pUseProgram)pUseProgram(0);
  glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
  glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,width,0,height,-1,1);
