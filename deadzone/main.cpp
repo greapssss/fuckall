@@ -978,7 +978,7 @@ static TownNPC townNPCs[]={
 static constexpr int TOWN_NPC_COUNT=int(sizeof(townNPCs)/sizeof(townNPCs[0]));
 static int nearbyNPCIndex(){if(interiorActive)return -1;int best=-1;float bd=2.35f;for(int i=0;i<TOWN_NPC_COUNT;++i){const TownNPC&n=townNPCs[i];float dx=n.x-px,dz=n.z-pz,d=std::sqrt(dx*dx+dz*dz);if(d<bd){bd=d;best=i;}}return best;}
 static bool beginTalkWithNearbyNPC(){int i=nearbyNPCIndex();if(i<0)return false;conversationNPC=i;conversationActive=true;conversationChoice=0;conversationReply=-1;conversationTime=0;conversationAnim=0;moveVX=moveVZ=0;walkWeight=runWeight=0;return true;}
-static void chooseConversationReply(){if(!conversationActive||conversationNPC<0)return;conversationReply=conversationChoice;if(conversationChoice==2){conversationActive=false;return;}conversationChoice=(conversationChoice+1)%3;}
+static void chooseConversationReply(){if(!conversationActive||conversationNPC<0)return;conversationReply=conversationChoice;if(conversationChoice==2){townNPCs[conversationNPC].wait=0.0f;conversationActive=false;return;}conversationChoice=(conversationChoice+1)%3;}
 static void updateTownNPCs(float dt){
  for(int i=0;i<TOWN_NPC_COUNT;++i){TownNPC&n=townNPCs[i];n.idle+=dt;
   if(conversationActive&&i==conversationNPC){float dx=px-n.x,dz=pz-n.z;n.yaw=std::atan2(-dx,-dz);n.wait=1.0f;n.phase+=dt*.35f;continue;}
@@ -1731,7 +1731,7 @@ static void renderConversationPanel(){
  if(subtitleFont){glListBase(subtitleFont);const char* title="LOCAL RESIDENT";glColor3f(.78f,.66f,.49f);glRasterPos2f(34,height*.235f);glCallLists((GLsizei)std::strlen(title),GL_UNSIGNED_BYTE,title);
   const char* lines[3]={"HOW'S LIFE IN THIS TOWN?","KNOW ANYTHING INTERESTING?","SEE YOU."};const char* reply=conversationReply==0?"Pretty quiet. That's what I like about it.":(conversationReply==1?"Try the lake, shops, or the noticeboard.":nullptr);
   if(reply){glColor3f(.94f,.89f,.78f);glRasterPos2f(34,height*.185f);glCallLists((GLsizei)std::strlen(reply),GL_UNSIGNED_BYTE,reply);}
-  for(int i=0;i<3;++i){float y=height*(.125f-i*.042f);bool sel=i==conversationChoice;glColor3f(sel?.98f:.58f,sel?.84f:.62f,sel?.63f);char mark[2]={sel?'>':' ',0};glRasterPos2f(38,y);glCallLists(1,GL_UNSIGNED_BYTE,mark);glRasterPos2f(58,y);glCallLists((GLsizei)std::strlen(lines[i]),GL_UNSIGNED_BYTE,lines[i]);}
+  for(int i=0;i<3;++i){float y=height*(.125f-i*.042f);bool sel=i==conversationChoice;glColor3f(sel?.98f:.58f,sel?.84f:.62f,sel?.63f:.42f);char mark[2]={sel?'>':' ',0};glRasterPos2f(38,y);glCallLists(1,GL_UNSIGNED_BYTE,mark);glRasterPos2f(58,y);glCallLists((GLsizei)std::strlen(lines[i]),GL_UNSIGNED_BYTE,lines[i]);}
   glColor3f(.58f,.64f,.60f);const char* hint="ARROWS / D-PAD SELECT     A / E TALK     B CLOSE";glRasterPos2f(34,20);glCallLists((GLsizei)std::strlen(hint),GL_UNSIGNED_BYTE,hint);
  }
  glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
@@ -1962,7 +1962,7 @@ static void update(float dt){
   return;
  }
  if(conversationActive){conversationTime+=dt;conversationAnim+=(1.0f-conversationAnim)*(1.0f-std::exp(-dt*9.0f));moveVX=moveVZ=0;walkWeight=runWeight=0;camRunBob=0;updateTownNPCs(dt);
-  if(bPressed){conversationActive=false;}
+  if(bPressed){if(conversationNPC>=0)townNPCs[conversationNPC].wait=0.0f;conversationActive=false;}
   else{bool up=(keys[VK_UP]||keys['W']||(controllerButtons&0x0001)),down=(keys[VK_DOWN]||keys['S']||(controllerButtons&0x0004));if(up&&!conversationUpWasDown)conversationChoice=(conversationChoice+2)%3;if(down&&!conversationDownWasDown)conversationChoice=(conversationChoice+1)%3;conversationUpWasDown=up;conversationDownWasDown=down;if(ePressed)chooseConversationReply();}
   return;
  }
