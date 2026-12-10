@@ -30,7 +30,7 @@ static int tvChannel=0;
 static GLuint subtitleFont=0;
 static float walkPhase=0,runPhase=0,walkWeight=0,runWeight=0,camRunBob=0;
 static float idleClock[6]={0.0f,1.7f,3.1f,2.2f,4.0f,5.1f},idleNext[6]={4.2f,5.4f,4.8f,5.0f,4.5f,5.8f};
-static int idleVariant[3]={0,1,2};
+static int idleVariant[6]={0,1,2,0,1,2};
 static LARGE_INTEGER freq,lastTick;
 static constexpr float PI=3.1415926535f;
 static constexpr float CAM_PITCH=45.0f, CAM_FOV=36.0f;
