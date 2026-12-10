@@ -1010,7 +1010,7 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  if(!bear&&!bunny)softBall(0,.96f,-.17f,.20f,.30f,.15f,.96f,.88f,.76f);                // cream belly
  // Wardrobe-selected winter outfit replaces the old delivery uniform.
  drawOutfitTorso(phase,w+run);
- if(bagPose>.001f){
+ if(bagPose>=0.0f){
   glPushMatrix();glTranslatef(-.12f*bagPose,1.02f,.36f-.58f*bagPose);glRotatef(112.0f*bagPose,0,1,0);glRotatef(18.0f*bagPose,1,0,0);
   cube(0,0,0,.62f,.72f,.28f,.34f,.20f,.13f);cube(0,-.08f,-.155f,.48f,.38f,.055f,.43f,.27f,.17f);
   cube(0,.31f,-.015f,.58f,.12f,.31f,.28f,.16f,.11f);
@@ -1103,7 +1103,7 @@ static void drawCharacters(){
  for(int i=0;i<TOWN_NPC_COUNT;++i){const TownNPC&n=townNPCs[i];
   if(interiorActive)continue;
   float moving=n.wait<0.0f?1.0f:0.0f;
-  drawRigCharacter(n.species,n.x,n.z,n.yaw,n.phase,0.0f,moving,0.0f,int(i%4),n.idle);
+  drawRigCharacter(n.species,n.x,n.z,n.yaw,n.phase,0.0f,moving,0.0f,int(i%4),n.idle,-1.0f,0.0f);
  }
 }
 
@@ -1406,7 +1406,7 @@ static void renderInterior(){
  GLfloat amb[4]={.68f,.62f,.54f,1},dif[4]={.82f,.72f,.58f,1},lp[4]={-2.8f,6.5f,3.5f,1};
  glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightfv(GL_LIGHT0,GL_POSITION,lp);
  drawInteriorRoom();
- if(interiorKind==1)drawRigCharacter(SPECIES_BEAR,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime);
+ if(interiorKind==1)drawRigCharacter(SPECIES_BEAR,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);
  drawRigCharacter(playerSpecies,px,pz,facing,walkPhase,runPhase,walkWeight,runWeight,idleVariant[playerSpecies],idleClock[playerSpecies]);
  glDisable(GL_LIGHTING);
  if(fancy){
@@ -1569,7 +1569,7 @@ static void renderInventoryPanel(){
 }
 static void render(){
  if(shopBrowseActive){renderShopBrowse();return;}
- if(interiorActive){renderInterior();return;}
+ if(interiorActive){renderInterior();renderInventoryPanel();return;}
  float aspect=float(width)/float(height);
  if(!fancy){ // fixed-function fallback for very old drivers
   glViewport(0,0,width,height);glClearColor(FOG_COL[0],FOG_COL[1],FOG_COL[2],1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
@@ -1580,7 +1580,7 @@ static void render(){
   GLfloat amb[]={.045f+.38f*daylight,.055f+.43f*daylight,.095f+.50f*daylight,1};
   GLfloat dif[]={.20f+.80f*daylight,.22f+.58f*daylight,.30f+.42f*daylight,1};glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);
   glEnable(GL_FOG);glFogi(GL_FOG_MODE,GL_EXP2);glFogf(GL_FOG_DENSITY,.02f);glFogfv(GL_FOG_COLOR,FOG_COL);
-  glEnable(GL_LIGHTING);glCallList(listTerrain);drawSnowTrail();drawWorld();glDisable(GL_LIGHTING);glDisable(GL_FOG);return;
+  glEnable(GL_LIGHTING);glCallList(listTerrain);drawSnowTrail();drawWorld();glDisable(GL_LIGHTING);glDisable(GL_FOG);renderInventoryPanel();return;
  }
  ensureTargets();
  const float sl=std::sqrt(sunX*sunX+sunY*sunY+sunZ*sunZ),sx=sunX/sl,sy=sunY/sl,sz=sunZ/sl;
@@ -1666,7 +1666,7 @@ static void render(){
  pUseProgram(progPost);glBindTexture(GL_TEXTURE_2D,rtColor);
  pUniform1i(pGetUniformLocation(progPost,"uTex"),0);pUniform2f(pGetUniformLocation(progPost,"uRes"),float(rtW),float(rtH));pUniform1f(pGetUniformLocation(progPost,"uTime"),gTime);
  glBegin(GL_QUADS);glVertex2f(-1,-1);glVertex2f(1,-1);glVertex2f(1,1);glVertex2f(-1,1);glEnd();
- pUseProgram(0);glEnable(GL_DEPTH_TEST);
+ pUseProgram(0);glEnable(GL_DEPTH_TEST);renderInventoryPanel();
 }
 
 static void drawTransitionFade(){
@@ -1694,12 +1694,12 @@ static void updateDayLighting(){
 }
 static void update(float dt){
  dt=std::clamp(dt,0.0f,.05f);gTime+=dt;
- bool aDown=false;controllerMoveX=controllerMoveY=0.0f;
- if(xinputGetState){DZ_XINPUT_STATE state{};if(xinputGetState(0,&state)==0){aDown=(state.gamepad.buttons&0x1000)!=0;
+ bool aDown=false,bDown=false,yDown=false;WORD controllerButtons=0;controllerMoveX=controllerMoveY=0.0f;
+ if(xinputGetState){DZ_XINPUT_STATE state{};if(xinputGetState(0,&state)==0){controllerButtons=state.gamepad.buttons;aDown=(controllerButtons&0x1000)!=0;bDown=(controllerButtons&0x2000)!=0;yDown=(controllerButtons&0x0800)!=0;
   float sx=state.gamepad.lx/32767.0f,sy=state.gamepad.ly/32767.0f,mag=std::sqrt(sx*sx+sy*sy);
   const float deadzone=.18f;if(mag>deadzone){float scaled=std::min(1.0f,(mag-deadzone)/(1.0f-deadzone));controllerMoveX=(sx/mag)*scaled;controllerMoveY=(sy/mag)*scaled;}
  }}
- if(aDown&&!controllerAWasDown&&!shopBrowseActive)performInteraction();controllerAWasDown=aDown;
+ if(aDown&&!controllerAWasDown&&!shopBrowseActive&&!inventoryOpenTarget&&inventoryAnim<.01f)performInteraction();controllerAWasDown=aDown;
  const float promptTarget=interactionHint()?1.0f:0.0f;
  interactionPromptAlpha+=(promptTarget-interactionPromptAlpha)*(1.0f-std::exp(-dt*8.0f));
  if(sleepActive){
@@ -1710,6 +1710,10 @@ static void update(float dt){
  }
  worldHour+=dt*(24.0f/900.0f);if(worldHour>=24.0f)worldHour-=24.0f;
  updateDayLighting();
+ bool keyY=keys['Y'],keyB=keys['B'];
+ bool yPressed=(yDown&&!inventoryYWasDown)||(keyY&&!inventoryKeyYWasDown);
+ bool bPressed=(bDown&&!inventoryBWasDown)||(keyB&&!inventoryKeyBWasDown);
+ inventoryYWasDown=yDown;inventoryBWasDown=bDown;inventoryKeyYWasDown=keyY;inventoryKeyBWasDown=keyB;
  if(transitionActive){
   transitionTime+=dt;
   if(!transitionSwitched&&transitionTime>=.18f){
@@ -1721,10 +1725,27 @@ static void update(float dt){
   if(transitionTime>=.36f){transitionActive=false;transitionToBrowse=false;transitionTime=0;transitionSwitched=false;}
   return;
  }
+ if(!shopBrowseActive&&!transitionActive&&!sleepActive&&!wardrobeOpen){
+  if(yPressed)inventoryOpenTarget=!inventoryOpenTarget;
+  if(inventoryOpenTarget&&bPressed)inventoryOpenTarget=false;
+ }
+ inventoryAnim+=(float(inventoryOpenTarget)-inventoryAnim)*(1.0f-std::exp(-dt*9.0f));
+ if(inventoryAnim<.001f&&!inventoryOpenTarget)inventoryAnim=0.0f;
+ if(inventoryOpenTarget||inventoryAnim>.01f){
+  inventoryTime+=dt;moveVX=moveVZ=0;walkWeight=runWeight=0;camRunBob=0;
+  bool left=(keys[VK_LEFT]||keys['A'])||((controllerButtons&0x0002)!=0);
+  bool right=(keys[VK_RIGHT]||keys['D'])||((controllerButtons&0x0008)!=0);
+  bool up=(keys[VK_UP]||keys['W'])||((controllerButtons&0x0001)!=0);
+  bool down=(keys[VK_DOWN]||keys['S'])||((controllerButtons&0x0004)!=0);
+  if(left&&!inventoryLeftWasDown)inventorySelection=(inventorySelection/4)*4+(inventorySelection%4+3)%4;
+  if(right&&!inventoryRightWasDown)inventorySelection=(inventorySelection/4)*4+(inventorySelection%4+1)%4;
+  if(up&&!inventoryUpWasDown)inventorySelection=(inventorySelection+4)%8;
+  if(down&&!inventoryDownWasDown)inventorySelection=(inventorySelection+4)%8;
+  inventoryLeftWasDown=left;inventoryRightWasDown=right;inventoryUpWasDown=up;inventoryDownWasDown=down;
+  return;
+ }
  if(shopBrowseActive){
   shopBrowseTime+=dt;
-  bool bDown=false;
-  if(xinputGetState){DZ_XINPUT_STATE st{};if(xinputGetState(0,&st)==0)bDown=(st.gamepad.buttons&0x2000)!=0;}
   if((bDown&&!controllerBWasDown)||keys['B']){
    transitionActive=true;transitionToBrowse=true;transitionBrowseTarget=false;transitionSwitched=false;transitionTime=0;keys['B']=false;
   }
@@ -1833,7 +1854,7 @@ static LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l){
  case WM_SIZE:width=std::max(1,int(LOWORD(l)));height=std::max(1,int(HIWORD(l)));return 0;
  case WM_KEYDOWN:
   if(w=='E'&&!keys['E'])performInteraction();
-  if(w=='B'&&shopBrowseActive)keys['B']=true;
+  if(w=='B')keys['B']=true;
   if(w<256)keys[w]=true;
   if(!interiorActive){if(w=='1')playerSpecies=SPECIES_CAT;if(w=='2')playerSpecies=SPECIES_BEAR;if(w=='3')playerSpecies=SPECIES_BUNNY;}
   if(w=='P')pixMode=(pixMode+1)%4;              // cycle internal resolution: 270 / 360 / 540 / native
