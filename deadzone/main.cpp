@@ -1009,7 +1009,7 @@ static TownNPC townNPCs[]={
  {SPECIES_BEAR,10.0f,15.0f,10.0f,15.0f,.5f,0,0,2.7f,4,0,-1,0,false},
  {SPECIES_BUNNY,20.0f,15.0f,20.0f,15.0f,1.5f,0,0,3.6f,5,0,-1,0,false},
  {SPECIES_RACCOON,29.0f,14.0f,29.0f,14.0f,2.5f,0,0,1.4f,6,0,-1,0,false},
- {SPECIES_DOG,-32.0f,26.0f,-32.0f,26.0f,-.5f,0,0,2.1f,7,0,-1,0,false},
+ {SPECIES_DOG,-36.0f,30.0f,-36.0f,30.0f,-.5f,0,0,2.1f,7,0,-1,0,false},
  {SPECIES_SQUIRREL,-12.0f,29.0f,-12.0f,29.0f,1.2f,0,0,3.0f,8,0,-1,0,false},
  {SPECIES_CAT,2.0f,29.0f,2.0f,29.0f,-1.0f,0,0,2.0f,9,0,-1,0,false},
  {SPECIES_BEAR,22.0f,12.0f,22.0f,12.0f,2.2f,0,0,3.4f,10,0,-1,0,false},
@@ -1044,7 +1044,7 @@ static void updateTownNPCs(float dt){
   if(!npcClear(n.x+dx*std::min(1.0f,.12f/std::max(d,.001f)),n.z+dz*std::min(1.0f,.12f/std::max(d,.001f)))){
    float rx,rz;nearestRoadPoint(n.x,n.z,rx,rz);if(std::fabs(rx-n.x)+std::fabs(rz-n.z)>.5f){n.targetX=rx;n.targetZ=rz;n.routeStage=0;}else n.wait=rr(2.0f,4.0f);continue;
   }
-  float speed=n.focused?.82f:.48f;float step=std::min(d,speed*dt);n.x+=dx/d*step;n.z+=dz/d*step;n.yaw=std::atan2(-dx,-dz);n.phase+=dt*5.2f;
+  float speed=n.focused?.66f:.42f;float step=std::min(d,speed*dt);n.x+=dx/d*step;n.z+=dz/d*step;n.yaw=std::atan2(-dx,-dz);n.phase+=dt*5.2f;
  }
 }
 static int playerSpecies=SPECIES_CAT;
