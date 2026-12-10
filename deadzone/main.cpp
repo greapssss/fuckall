@@ -12,10 +12,6 @@
 #include <cstdio>
 #include <cstring>
 #include <algorithm>
-#include <cstdint>
-#include <vector>
-#include <fstream>
-#include <iterator>
 
 static HWND g_hwnd=nullptr; static HDC g_dc=nullptr; static HGLRC g_gl=nullptr;
 static bool running=true, keys[256]{};
@@ -401,38 +397,44 @@ static void drawApartment(const CityBlock&B){
 
 // ---------------------------------------------------------------- compact DZT1 game textures
 static GLuint shopSignTexture=0;
-static std::uint16_t dztU16(const std::vector<std::uint8_t>&b,std::size_t p){
- return std::uint16_t(b[p])|std::uint16_t(b[p+1])<<8;
+static unsigned dztU16(const unsigned char*b,std::size_t p){
+ return unsigned(b[p])|(unsigned(b[p+1])<<8);
 }
-static bool decodeDZT1(const std::vector<std::uint8_t>&b,int&w,int&h,std::vector<std::uint8_t>&rgba){
- rgba.clear();if(b.size()<10||b[0]!='D'||b[1]!='Z'||b[2]!='T'||b[3]!='1')return false;
- w=dztU16(b,4);h=dztU16(b,6);unsigned colors=dztU16(b,8);
+static bool decodeDZT1(const unsigned char*b,std::size_t size,int&w,int&h,unsigned char*&rgba){
+ rgba=nullptr;if(size<10||b[0]!='D'||b[1]!='Z'||b[2]!='T'||b[3]!='1')return false;
+ w=int(dztU16(b,4));h=int(dztU16(b,6));unsigned colors=dztU16(b,8);
  if(w<1||h<1||w>4096||h>4096||colors<1)return false;
  const std::size_t pixels=std::size_t(w)*std::size_t(h),paletteEnd=10+std::size_t(colors)*4;
- if(paletteEnd>b.size())return false;
- rgba.reserve(pixels*4);std::size_t p=paletteEnd;
- while(p+3<=b.size()&&rgba.size()/4<pixels){
+ if(paletteEnd>size||pixels>0xFFFFFFFFu/4u)return false;
+ unsigned char*out=(unsigned char*)HeapAlloc(GetProcessHeap(),0,pixels*4);if(!out)return false;
+ std::size_t p=paletteEnd,done=0;
+ while(p+3<=size&&done<pixels){
   unsigned count=b[p++],index=unsigned(b[p])|(unsigned(b[p+1])<<8);p+=2;
-  if(!count||index>=colors||count>pixels-rgba.size()/4){rgba.clear();return false;}
-  const std::uint8_t*c=&b[10+std::size_t(index)*4];
-  for(unsigned i=0;i<count;++i)rgba.insert(rgba.end(),c,c+4);
+  if(!count||index>=colors||count>pixels-done){HeapFree(GetProcessHeap(),0,out);return false;}
+  const unsigned char*c=b+10+std::size_t(index)*4;
+  for(unsigned i=0;i<count;++i){unsigned char*d=out+(done++)*4;d[0]=c[0];d[1]=c[1];d[2]=c[2];d[3]=c[3];}
  }
- if(rgba.size()!=pixels*4||p!=b.size()){rgba.clear();return false;}
- return true;
+ if(done!=pixels||p!=size){HeapFree(GetProcessHeap(),0,out);return false;}
+ rgba=out;return true;
 }
 static void loadShopSignTexture(){
  char path[MAX_PATH]{};DWORD n=GetModuleFileNameA(nullptr,path,MAX_PATH);if(!n||n>=MAX_PATH)return;
  char*slash=std::strrchr(path,'\\');if(!slash)return;slash[1]=0;
  const char*relative="textures\\shop_sign.dztx";if(std::strlen(path)+std::strlen(relative)>=MAX_PATH)return;
  std::strcat(path,relative);
- std::ifstream f(path,std::ios::binary);if(!f)return;
- std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(f)),std::istreambuf_iterator<char>());
- int w=0,h=0;std::vector<std::uint8_t> pixels;if(!decodeDZT1(bytes,w,h,pixels))return;
+ HANDLE file=CreateFileA(path,GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+ if(file==INVALID_HANDLE_VALUE)return;
+ LARGE_INTEGER length{};if(!GetFileSizeEx(file,&length)||length.QuadPart<10||length.QuadPart>64ll*1024ll*1024ll){CloseHandle(file);return;}
+ std::size_t size=std::size_t(length.QuadPart);unsigned char*bytes=(unsigned char*)HeapAlloc(GetProcessHeap(),0,size);
+ if(!bytes){CloseHandle(file);return;}
+ DWORD got=0;BOOL readOk=ReadFile(file,bytes,(DWORD)size,&got,nullptr);CloseHandle(file);
+ if(!readOk||got!=size){HeapFree(GetProcessHeap(),0,bytes);return;}
+ int w=0,h=0;unsigned char*pixels=nullptr;bool valid=decodeDZT1(bytes,size,w,h,pixels);HeapFree(GetProcessHeap(),0,bytes);if(!valid)return;
  glGenTextures(1,&shopSignTexture);glBindTexture(GL_TEXTURE_2D,shopSignTexture);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,0x2901);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,0x2901);
- glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
- glBindTexture(GL_TEXTURE_2D,0);
+ glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+ HeapFree(GetProcessHeap(),0,pixels);glBindTexture(GL_TEXTURE_2D,0);
 }
 static void texturedFrontQuad(float x0,float y0,float x1,float y1,float z){
  if(!shopSignTexture)return;
