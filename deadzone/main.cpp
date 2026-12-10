@@ -738,18 +738,18 @@ static void buildWorld(){
 enum CharacterSpecies{SPECIES_CAT=0,SPECIES_BEAR=1,SPECIES_BUNNY=2,SPECIES_RACCOON=3,SPECIES_SQUIRREL=4,SPECIES_DOG=5};
 struct TownNPC{int species;float x,z,homeX,homeZ,yaw,targetX,targetZ,wait,phase,idle;};
 static TownNPC townNPCs[]={
- {SPECIES_RACCOON,-19.0f,16.0f,-19.0f,16.0f,0,0,0,1.2f,0,0},
- {SPECIES_SQUIRREL,-8.0f,16.5f,-8.0f,16.5f,1,0,0,2.4f,1,0},
- {SPECIES_DOG,2.0f,16.0f,2.0f,16.0f,2,0,0,3.1f,2,0},
- {SPECIES_CAT,12.0f,16.0f,12.0f,16.0f,3,0,0,1.8f,3,0},
- {SPECIES_BEAR,-29.0f,25.0f,-29.0f,25.0f,.5f,0,0,2.7f,4,0},
- {SPECIES_BUNNY,-14.0f,28.0f,-14.0f,28.0f,1.5f,0,0,3.6f,5,0},
- {SPECIES_RACCOON,5.0f,28.0f,5.0f,28.0f,2.5f,0,0,1.4f,6,0},
- {SPECIES_DOG,25.0f,17.0f,25.0f,17.0f,-.5f,0,0,2.1f,7,0},
- {SPECIES_SQUIRREL,30.0f,32.0f,30.0f,32.0f,1.2f,0,0,3.0f,8,0},
- {SPECIES_CAT,-31.0f,5.0f,-31.0f,5.0f,-1.0f,0,0,2.0f,9,0},
- {SPECIES_BEAR,18.0f,35.0f,18.0f,35.0f,2.2f,0,0,3.4f,10,0},
- {SPECIES_BUNNY,-3.0f,34.0f,-3.0f,34.0f,-.7f,0,0,1.6f,11,0}
+ {SPECIES_RACCOON,-29.0f,18.0f,-29.0f,18.0f,0,0,0,1.2f,0,0},
+ {SPECIES_SQUIRREL,-20.0f,18.0f,-20.0f,18.0f,1,0,0,2.4f,1,0},
+ {SPECIES_DOG,-10.0f,18.0f,-10.0f,18.0f,2,0,0,3.1f,2,0},
+ {SPECIES_CAT,0.0f,18.0f,0.0f,18.0f,3,0,0,1.8f,3,0},
+ {SPECIES_BEAR,10.0f,18.0f,10.0f,18.0f,.5f,0,0,2.7f,4,0},
+ {SPECIES_BUNNY,20.0f,18.0f,20.0f,18.0f,1.5f,0,0,3.6f,5,0},
+ {SPECIES_RACCOON,29.0f,18.0f,29.0f,18.0f,2.5f,0,0,1.4f,6,0},
+ {SPECIES_DOG,-28.0f,24.0f,-28.0f,24.0ff,-.5f,0,0,2.1f,7,0},
+ {SPECIES_SQUIRREL,-12.0f,24.0f,-12.0f,24.0f,1.2f,0,0,3.0f,8,0},
+ {SPECIES_CAT,2.0f,24.0f,2.0f,24.0f,-1.0f,0,0,2.0f,9,0},
+ {SPECIES_BEAR,22.0f,17.0f,22.0f,17.0f,2.2f,0,0,3.4f,10,0},
+ {SPECIES_BUNNY,32.0f,17.0f,32.0f,17.0f,-.7f,0,0,1.6f,11,0}
 };
 static constexpr int TOWN_NPC_COUNT=int(sizeof(townNPCs)/sizeof(townNPCs[0]));
 static int playerSpecies=SPECIES_CAT;
