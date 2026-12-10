@@ -29,7 +29,7 @@ static float transitionTime=0.0f;
 static int tvChannel=0;
 static GLuint subtitleFont=0;
 static float walkPhase=0,runPhase=0,walkWeight=0,runWeight=0,camRunBob=0;
-static float idleClock[3]={0.0f,1.7f,3.1f},idleNext[3]={4.2f,5.4f,4.8f};
+static float idleClock[6]={0.0f,1.7f,3.1f,2.2f,4.0f,5.1f},idleNext[6]={4.2f,5.4f,4.8f,5.0f,4.5f,5.8f};
 static int idleVariant[3]={0,1,2};
 static LARGE_INTEGER freq,lastTick;
 static constexpr float PI=3.1415926535f;
@@ -656,23 +656,7 @@ static bool npcClear(float x,float z){
  for(int i=0;i<NSHOP;++i){float dx=x-shops[i].x,dz=z-shops[i].z;if(std::fabs(dx)<shops[i].w*.58f+1.0f&&std::fabs(dz)<shops[i].d*.58f+1.0f)return false;}
  return true;
 }
-static void updateTownNPCs(float dt){
- for(int i=0;i<TOWN_NPC_COUNT;++i){TownNPC&n=townNPCs[i];n.idle+=dt;
-  if(n.wait>=0.0f){
-   n.wait-=dt;n.phase+=dt*.35f;
-   if(n.wait<=0.0f){
-    float a=rr(0.0f,2.0f*PI),r=rr(1.0f,4.0f);
-    float tx=n.homeX+std::cos(a)*r,tz=n.homeZ+std::sin(a)*r;
-    if(npcClear(tx,tz)){n.targetX=tx;n.targetZ=tz;n.wait=-1.0f;}
-    else n.wait=rr(1.5f,4.5f);
-   }
-  }else{
-   float dx=n.targetX-n.x,dz=n.targetZ-n.z,d=std::sqrt(dx*dx+dz*dz);
-   if(d<.16f||!npcClear(n.x+dx*.05f,n.z+dz*.05f)){n.wait=rr(2.0f,6.0f);continue;}
-   float step=std::min(d,.72f*dt);n.x+=dx/d*step;n.z+=dz/d*step;n.yaw=std::atan2(-dx,-dz);n.phase+=dt*5.2f;
-  }
- }
-}
+
 
 static GLuint listTerrain=0,listWorld=0;
 static void buildWorld(){
@@ -752,6 +736,23 @@ static TownNPC townNPCs[]={
  {SPECIES_BUNNY,32.0f,17.0f,32.0f,17.0f,-.7f,0,0,1.6f,11,0}
 };
 static constexpr int TOWN_NPC_COUNT=int(sizeof(townNPCs)/sizeof(townNPCs[0]));
+static void updateTownNPCs(float dt){
+ for(int i=0;i<TOWN_NPC_COUNT;++i){TownNPC&n=townNPCs[i];n.idle+=dt;
+  if(n.wait>=0.0f){
+   n.wait-=dt;n.phase+=dt*.35f;
+   if(n.wait<=0.0f){
+    float a=rr(0.0f,2.0f*PI),r=rr(1.0f,4.0f);
+    float tx=n.homeX+std::cos(a)*r,tz=n.homeZ+std::sin(a)*r;
+    if(npcClear(tx,tz)){n.targetX=tx;n.targetZ=tz;n.wait=-1.0f;}
+    else n.wait=rr(1.5f,4.5f);
+   }
+  }else{
+   float dx=n.targetX-n.x,dz=n.targetZ-n.z,d=std::sqrt(dx*dx+dz*dz);
+   if(d<.16f||!npcClear(n.x+dx*.05f,n.z+dz*.05f)){n.wait=rr(2.0f,6.0f);continue;}
+   float step=std::min(d,.72f*dt);n.x+=dx/d*step;n.z+=dz/d*step;n.yaw=std::atan2(-dx,-dz);n.phase+=dt*5.2f;
+  }
+ }
+}
 static int playerSpecies=SPECIES_CAT;
 // One shared outfit palette and silhouette for every species.
 static float JACKET_R=.30f,JACKET_G=.39f,JACKET_B=.48f;
