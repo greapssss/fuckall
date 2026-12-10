@@ -751,7 +751,7 @@ static void performInteraction(){
  if(canExit||canEnter){transitionActive=true;transitionToInterior=canEnter;transitionSwitched=false;transitionTime=0;}
 }
 static const char* interactionHint(){
- if(transitionActive||sleepActive||wardrobeOpen||shopBrowseActive)return nullptr;
+ if(transitionActive||sleepActive||wardrobeOpen||shopBrowseActive||conversationActive)return nullptr;
  if(interiorActive){
   if((interiorKind==1||interiorKind==4||interiorKind==5)&&std::fabs(px)<3.9f&&pz>1.75f&&pz<3.95f)return interiorKind==4?"BROWSE FISH & GEAR":(interiorKind==5?"BROWSE GARDEN TOOLS":"BROWSE GOODS");
   if(interiorKind==2&&std::fabs(px-5.12f)<1.9f&&std::fabs(pz-.45f)<1.9f)return "WARDROBE";
@@ -978,7 +978,7 @@ static TownNPC townNPCs[]={
 static constexpr int TOWN_NPC_COUNT=int(sizeof(townNPCs)/sizeof(townNPCs[0]));
 static int nearbyNPCIndex(){if(interiorActive)return -1;int best=-1;float bd=2.35f;for(int i=0;i<TOWN_NPC_COUNT;++i){const TownNPC&n=townNPCs[i];float dx=n.x-px,dz=n.z-pz,d=std::sqrt(dx*dx+dz*dz);if(d<bd){bd=d;best=i;}}return best;}
 static bool beginTalkWithNearbyNPC(){int i=nearbyNPCIndex();if(i<0)return false;conversationNPC=i;conversationActive=true;conversationChoice=0;conversationReply=-1;conversationTime=0;conversationAnim=0;moveVX=moveVZ=0;walkWeight=runWeight=0;return true;}
-static void chooseConversationReply(){if(!conversationActive||conversationNPC<0)return;conversationReply=conversationChoice;if(conversationChoice==2){conversationActive=false;conversationNPC=-1;conversationReply=-1;return;}conversationChoice=(conversationChoice+1)%3;}
+static void chooseConversationReply(){if(!conversationActive||conversationNPC<0)return;conversationReply=conversationChoice;if(conversationChoice==2){conversationActive=false;return;}conversationChoice=(conversationChoice+1)%3;}
 static void updateTownNPCs(float dt){
  for(int i=0;i<TOWN_NPC_COUNT;++i){TownNPC&n=townNPCs[i];n.idle+=dt;
   if(conversationActive&&i==conversationNPC){float dx=px-n.x,dz=pz-n.z;n.yaw=std::atan2(-dx,-dz);n.wait=1.0f;n.phase+=dt*.35f;continue;}
@@ -1962,11 +1962,11 @@ static void update(float dt){
   return;
  }
  if(conversationActive){conversationTime+=dt;conversationAnim+=(1.0f-conversationAnim)*(1.0f-std::exp(-dt*9.0f));moveVX=moveVZ=0;walkWeight=runWeight=0;camRunBob=0;updateTownNPCs(dt);
-  if(bPressed){conversationActive=false;conversationNPC=-1;conversationReply=-1;}
+  if(bPressed){conversationActive=false;}
   else{bool up=(keys[VK_UP]||keys['W']||(controllerButtons&0x0001)),down=(keys[VK_DOWN]||keys['S']||(controllerButtons&0x0004));if(up&&!conversationUpWasDown)conversationChoice=(conversationChoice+2)%3;if(down&&!conversationDownWasDown)conversationChoice=(conversationChoice+1)%3;conversationUpWasDown=up;conversationDownWasDown=down;if(ePressed)chooseConversationReply();}
   return;
  }
- if(!conversationActive&&conversationAnim>.001f){conversationAnim+=(0.0f-conversationAnim)*(1.0f-std::exp(-dt*9.0f));if(conversationAnim<.002f)conversationAnim=0;}
+ if(!conversationActive&&conversationAnim>.001f){conversationAnim+=(0.0f-conversationAnim)*(1.0f-std::exp(-dt*9.0f));if(conversationAnim<.002f){conversationAnim=0;conversationNPC=-1;conversationReply=-1;}}
  if(!shopBrowseActive&&!transitionActive&&!sleepActive&&!wardrobeOpen){
   if(yPressed)inventoryOpenTarget=!inventoryOpenTarget;
   if(inventoryOpenTarget&&bPressed)inventoryOpenTarget=false;
@@ -2095,7 +2095,7 @@ static LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l){
  case WM_MOUSEWHEEL:cameraViewH*=(GET_WHEEL_DELTA_WPARAM(w)>0)?0.88f:1.13636f;cameraViewH=std::clamp(cameraViewH,7.0f,30.0f);return 0;
  case WM_SIZE:width=std::max(1,int(LOWORD(l)));height=std::max(1,int(HIWORD(l)));return 0;
  case WM_KEYDOWN:
-  if(w=='E'&&!keys['E']&&!inventoryOpenTarget&&inventoryAnim<.01f){if(conversationActive)chooseConversationReply();else performInteraction();}
+  if(w=='E'&&!keys['E']&&!inventoryOpenTarget&&inventoryAnim<.01f&&!conversationActive){performInteraction();conversationKeyEWasDown=true;}
   if(w=='B')keys['B']=true;
   if(w<256)keys[w]=true;
   if(!interiorActive){if(w=='1')playerSpecies=SPECIES_CAT;if(w=='2')playerSpecies=SPECIES_BEAR;if(w=='3')playerSpecies=SPECIES_BUNNY;}
