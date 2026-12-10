@@ -454,8 +454,8 @@ static void drawShop(const CityBlock&B,int index){
  cube(B.x+.85f,y+1.35f,B.z+B.d*.5f+.12f,1.22f,1.55f,.05f,.65f,.78f,.78f,.18f);
  cube(B.x,y+1.35f,B.z+B.d*.5f+.16f,.12f,1.62f,.08f,.24f,.19f,.15f);
  cube(B.x,y+B.h-.48f,B.z+B.d*.5f+.18f,B.w*.96f,.54f,.24f,.34f,.20f,.15f);
- cube(B.x,y+B.h-.48f,B.z+B.d*.5f+.32f,B.w*.72f,.10f,.04f,.96f,.83f,.63f);
- texturedFrontQuad(B.x-B.w*.36f,y+B.h-.53f,B.x+B.w*.36f,y+B.h-.43f,B.z+B.d*.5f+.343f);
+ cube(B.x,y+B.h-.48f,B.z+B.d*.5f+.32f,B.w*.72f,.58f,.04f,.96f,.83f,.63f);
+ texturedFrontQuad(B.x-B.w*.36f,y+B.h-.77f,B.x+B.w*.36f,y+B.h-.19f,B.z+B.d*.5f+.343f);
  cube(B.x,y+2.42f,B.z+B.d*.5f+.36f,B.w*.94f,.20f,.82f,.82f,.43f,.27f);
  for(int i=-3;i<=3;++i)cube(B.x+i*.82f,y+2.31f,B.z+B.d*.5f+.43f,.32f,.10f,.86f,(i&1)?.94f:.72f,(i&1)?.84f:.42f,(i&1)?.68f:.30f);
  cube(B.x-B.w*.36f,y+.72f,B.z+B.d*.5f+.16f,.72f,1.44f,.16f,.29f,.22f,.18f);
