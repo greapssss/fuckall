@@ -463,7 +463,6 @@ static void drawInteriorRoom(){
   // A faded poster on the right-hand wall.
   cube(5.84f,2.25f,-2.7f,.035f,.92f,1.25f,.72f,.62f,.45f);
   cube(5.81f,2.25f,-2.7f,.035f,.72f,1.02f,.42f,.48f,.42f);
- }else{
  }else if(interiorKind==3){
   // Roofless garage workshop with a clear central aisle.
   cube(0,wallH*.5f,-5.0f,12.0f,wallH,.22f,.39f,.40f,.40f);
