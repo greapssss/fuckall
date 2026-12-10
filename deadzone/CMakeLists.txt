@@ -7,7 +7,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_executable(DEADZONE WIN32 main.cpp)
 target_link_libraries(DEADZONE PRIVATE opengl32 user32 gdi32)
 if(MSVC)
-  target_compile_options(DEADZONE PRIVATE /W4 /O1 /Os /GL)
+  # Favor size and let the linker discard unused functions and global data.
+  target_compile_options(DEADZONE PRIVATE /W4 /O1 /Os /GL /Gy /Gw)
   target_link_options(DEADZONE PRIVATE /LTCG /OPT:REF /OPT:ICF)
 else()
   # Fixed-capacity arrays keep the renderer independent of the C++ heap/container runtime.
