@@ -1841,6 +1841,7 @@ static void renderInventoryPanel(){
  glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);
  glPopAttrib();
 }
+static void renderTownPanels();
 static void render(){
  if(shopBrowseActive){renderShopBrowse();return;}
  if(interiorActive){renderInterior();renderInventoryPanel();renderConversationPanel();renderTownPanels();return;}
