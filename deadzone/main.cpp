@@ -793,20 +793,19 @@ static void rigLimb(float x,float y,float z,float upper,float lower,float swing,
  glPopMatrix();
 }
 static void drawOutfitTorso(float phase,float motion){
- // Padded winter jacket, shared proportions keep it usable on all three animal rigs.
- softBall(0,.96f,.005f,.414f,.57f,.315f,JACKET_R,JACKET_G,JACKET_B);
- cube(0,.665f,.0f,.70f,.105f,.49f,.24f,.32f,.40f);
- cube(0,.99f,-.307f,.045f,.55f,.025f,.16f,.22f,.28f);
+ // Rounded winter coat with soft silhouette and small tailored details.
+ softBall(0,.99f,.005f,.405f,.535f,.315f,JACKET_R,JACKET_G,JACKET_B);
+ softBall(0,.69f,-.015f,.325f,.105f,.265f,JACKET_R*.86f,JACKET_G*.86f,JACKET_B*.86f);
+ softBall(0,1.405f,-.025f,.245f,.105f,.245f,JACKET_R*.78f,JACKET_G*.78f,JACKET_B*.78f);
+ softBall(0,1.04f,-.310f,.018f,.36f,.018f,.17f,.22f,.27f);
  for(int side=-1;side<=1;side+=2){
-  cube(side*.305f,.88f,-.319f,.035f,.045f,.025f,.72f,.68f,.53f);
-  cube(side*.285f,1.22f,-.22f,.055f,.20f,.04f,.25f,.33f,.41f);
+  softBall(side*.285f,.86f,-.285f,.105f,.105f,.045f,JACKET_R*.78f,JACKET_G*.78f,JACKET_B*.78f);
+  softBall(side*.285f,.86f,-.324f,.018f,.018f,.012f,.78f,.70f,.52f);
+  softBall(side*.245f,1.18f,-.17f,.075f,.22f,.10f,JACKET_R*.90f,JACKET_G*.90f,JACKET_B*.90f);
  }
- // backpack sits behind the body, with shoulder straps visible from the front.
- cube(0,1.02f,.315f,.39f,.48f,.22f,.38f,.25f,.17f);
- cube(0,1.03f,.438f,.30f,.29f,.035f,.48f,.32f,.21f);
- cube(0,1.29f,.36f,.25f,.08f,.13f,.54f,.38f,.24f);
- for(int side=-1;side<=1;side+=2)
-  cube(side*.245f,1.16f,.105f,.065f,.39f,.055f,.20f,.27f,.34f);
+ softBall(0,1.02f,.315f,.34f,.405f,.205f,.38f,.25f,.17f);
+ softBall(0,1.00f,.492f,.255f,.245f,.045f,.48f,.32f,.21f);
+ softBall(0,1.27f,.385f,.205f,.065f,.11f,.54f,.38f,.24f);
 }
 static void drawRigCharacter(int species,float x,float z,float yaw,float wp,float rp,float walkW,float runW,int idleKind,float idleT){
  const float w=std::clamp(walkW,0.0f,1.0f),run=std::clamp(runW,0.0f,1.0f),idle=std::clamp(1.0f-w-run,0.0f,1.0f);
