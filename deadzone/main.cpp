@@ -848,6 +848,7 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
   spike(-.245f,.20f,-.015f,-.42f,1.0f,0,.34f,.145f,furR*.95f,furG*.95f,furB*.95f);spike(.245f,.20f,-.015f,.42f,1.0f,0,.34f,.145f,furR*.95f,furG*.95f,furB*.95f);
   facetedBall(-.065f,-.18f,-.305f,.085f,.058f,.045f,.96f,.88f,.78f);facetedBall(.065f,-.18f,-.305f,.085f,.058f,.045f,.96f,.88f,.78f);
  }
+ if(raccoon)facetedBall(0,.025f,-.292f,.30f,.105f,.055f,.19f,.19f,.20f); // dark eye mask
  const float eyeX=bear?.145f:.125f,eyeY=bear?-.015f:.025f,eyeZ=bear?-.315f:-.292f;
  for(int s=-1;s<=1;s+=2){
   facetedBall(s*eyeX,eyeY,eyeZ,.047f,.064f,.032f,.08f,.07f,.07f);
