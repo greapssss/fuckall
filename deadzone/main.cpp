@@ -101,10 +101,8 @@ static const CityBlock apartments[]={
 };
 static const int NAPART=int(sizeof(apartments)/sizeof(apartments[0]));
 static const CityBlock shops[]={
- {-18.0f,17.0f,7.0f,6.0f,3.8f,.62f,.48f,.38f},
- { -6.5f,22.0f,7.0f,6.0f,4.0f,.43f,.52f,.54f},
- {  6.5f,22.0f,7.0f,6.0f,3.8f,.60f,.43f,.36f},
- { 18.0f,17.0f,7.0f,6.0f,3.9f,.48f,.51f,.42f}
+ {-25.0f,21.5f,6.4f,5.0f,3.7f,.66f,.49f,.37f},
+ { 14.0f,21.5f,6.4f,5.0f,3.7f,.46f,.57f,.59f}
 };
 static const int NSHOP=int(sizeof(shops)/sizeof(shops[0]));
 struct Road{float ax,az,bx,bz;};
@@ -314,6 +312,12 @@ static void drawHouse(int i){
  cube(0,-.25f,0,W+.2f,1.2f,D+.2f,.40f,.42f,.50f);                         // stone footing
  cube(0,B+Ht*.5f,0,W,Ht,D,H.wall[0],H.wall[1],H.wall[2]);                // walls
  cube(0,B+.06f,D*.5f+.01f,W+.04f,.12f,.04f,H.wall[0]*.75f,H.wall[1]*.75f,H.wall[2]*.75f);
+  for(int row=0;row<5;++row){
+   float sy=B+.42f+row*.43f;
+   cube(0,sy,D*.5f+.035f,W-.18f,.035f,.045f,H.wall[0]*.86f,H.wall[1]*.86f,H.wall[2]*.86f);
+  }
+  for(int edge=-1;edge<=1;edge+=2)
+   cube(edge*(W*.5f-.12f),B+Ht*.5f,D*.5f+.06f,.18f,Ht-.12f,.10f,.91f,.84f,.70f);
  const float o=.55f,rh=1.55f,E=D*.5f+o,L=std::sqrt(E*E+rh*rh),al=std::atan2(rh,E)*57.29578f;
  // gable ends
  {float cen[3]={0,top+.4f,0};glColor3f(H.wall[0]*.92f,H.wall[1]*.92f,H.wall[2]*.92f);glBegin(GL_TRIANGLES);
@@ -350,36 +354,51 @@ static void drawApartment(const CityBlock&B){
  float y=snowSurface(B.x,B.z),W=B.w,D=B.d,H=B.h;
  cube(B.x,y+H*.5f,B.z,W,H,D,B.r,B.g,B.b);
  cube(B.x,y+.22f,B.z,W+.35f,.44f,D+.35f,.31f,.32f,.34f);
- // Flat roof with a low parapet: austere panel-block silhouette.
- cube(B.x,y+H+.12f,B.z,W+.35f,.24f,D+.35f,.34f,.35f,.36f);
+ for(int edge=-1;edge<=1;edge+=2)
+  cube(B.x+edge*(W*.5f-.16f),y+H*.51f,B.z+D*.5f+.055f,.22f,H-.42f,.12f,B.r*.78f,B.g*.78f,B.b*.78f);
  for(int floor=0;floor<3;++floor){
   float wy=y+1.65f+floor*2.15f;
+  cube(B.x,wy-.72f,B.z+D*.5f+.045f,W-.30f,.11f,.10f,.88f,.84f,.75f);
   for(int side=-1;side<=1;++side){
    float wx=B.x+side*W*.31f;
-   cube(wx,wy,B.z+D*.5f+.035f,1.22f,1.12f,.07f,.20f,.25f,.29f);
-   cube(wx,wy,B.z+D*.5f+.08f,1.02f,.91f,.035f,.77f,.68f,.48f,.12f);
-   cube(wx,wy,B.z+D*.5f+.105f,.055f,.94f,.025f,.24f,.27f,.29f);
+   cube(wx,wy,B.z+D*.5f+.075f,1.42f,1.32f,.12f,.18f,.22f,.25f);
+   cube(wx,wy,B.z+D*.5f+.15f,1.12f,1.02f,.045f,.78f,.69f,.50f,.12f);
+   cube(wx,wy,B.z+D*.5f+.19f,.075f,1.05f,.035f,.24f,.27f,.29f);
+   cube(wx,wy,B.z+D*.5f+.19f,1.15f,.075f,.035f,.24f,.27f,.29f);
+   cube(wx,wy-.78f,B.z+D*.5f+.43f,1.55f,.13f,.82f,.42f,.40f,.36f);
+   for(int q=-1;q<=1;++q)cube(wx+q*.58f,wy-.39f,B.z+D*.5f+.79f,.055f,.65f,.055f,.22f,.25f,.27f);
+   cube(wx,wy-.12f,B.z+D*.5f+.79f,1.22f,.055f,.055f,.22f,.25f,.27f);
   }
   for(int side=-1;side<=1;++side){
    float wz=B.z+side*D*.30f;
-   cube(B.x+W*.5f+.035f,wy,wz,.07f,1.12f,1.18f,.20f,.24f,.28f);
-   cube(B.x+W*.5f+.08f,wy,wz,.035f,.91f,.98f,.74f,.66f,.47f,.10f);
+   cube(B.x+W*.5f+.075f,wy,wz,.12f,1.32f,1.42f,.18f,.22f,.25f);
+   cube(B.x+W*.5f+.15f,wy,wz,.045f,1.02f,1.12f,.74f,.66f,.47f,.10f);
   }
  }
- // Entrance and shallow canopy.
- cube(B.x,y+1.05f,B.z+D*.5f+.10f,1.05f,2.1f,.12f,.25f,.27f,.28f);
+ cube(B.x,y+H+.12f,B.z,W+.55f,.26f,D+.55f,.34f,.35f,.36f);
+ cube(B.x,y+H+.28f,B.z,W+.25f,.08f,D+.25f,.94f,.96f,.98f);
+ cube(B.x,y+1.05f,B.z+D*.5f+.10f,1.05f,2.1f,.12f,.20f,.22f,.24f);
  cube(B.x,y+2.25f,B.z+D*.5f+.38f,2.0f,.18f,.8f,.35f,.37f,.38f);
+ cube(B.x-1.0f,y+2.05f,B.z+D*.5f+.22f,.16f,.34f,.10f,.96f,.72f,.35f,.08f);
+ cube(B.x+1.0f,y+2.05f,B.z+D*.5f+.22f,.16f,.34f,.10f,.96f,.72f,.35f,.08f);
 }
 static void drawShop(const CityBlock&B,int index){
  float y=snowSurface(B.x,B.z);
  cube(B.x,y+B.h*.5f,B.z,B.w,B.h,B.d,B.r,B.g,B.b);
- cube(B.x,y+B.h+.16f,B.z,B.w+.35f,.32f,B.d+.35f,.25f,.27f,.29f);
- // Recessed storefront and a coloured sign band.
- cube(B.x,y+1.35f,B.z+B.d*.5f+.035f,B.w*.70f,1.85f,.08f,.18f,.22f,.24f);
- cube(B.x,y+1.45f,B.z+B.d*.5f+.09f,B.w*.59f,1.48f,.04f,.62f,.68f,.65f,.14f);
- cube(B.x,y+B.h-.48f,B.z+B.d*.5f+.12f,B.w*.92f,.62f,.16f,.72f,.39f,.22f);
- cube(B.x,y+B.h-.48f,B.z+B.d*.5f+.22f,B.w*.68f,.12f,.04f,.92f,.83f,.65f);
- cube(B.x-B.w*.34f,y+.72f,B.z+B.d*.5f+.13f,.72f,1.44f,.14f,.29f,.22f,.18f);
+ cube(B.x,y+.22f,B.z,B.w+.25f,.44f,B.d+.25f,.30f,.29f,.27f);
+ cube(B.x,y+B.h+.13f,B.z,B.w+.42f,.24f,B.d+.42f,.31f,.32f,.34f);
+ cube(B.x,y+1.34f,B.z+B.d*.5f+.045f,B.w*.82f,1.92f,.12f,.19f,.20f,.19f);
+ cube(B.x-.85f,y+1.35f,B.z+B.d*.5f+.12f,1.22f,1.55f,.05f,.65f,.78f,.78f,.18f);
+ cube(B.x+.85f,y+1.35f,B.z+B.d*.5f+.12f,1.22f,1.55f,.05f,.65f,.78f,.78f,.18f);
+ cube(B.x,y+1.35f,B.z+B.d*.5f+.16f,.12f,1.62f,.08f,.24f,.19f,.15f);
+ cube(B.x,y+B.h-.48f,B.z+B.d*.5f+.18f,B.w*.96f,.54f,.24f,.34f,.20f,.15f);
+ cube(B.x,y+B.h-.48f,B.z+B.d*.5f+.32f,B.w*.72f,.10f,.04f,.96f,.83f,.63f);
+ cube(B.x,y+2.42f,B.z+B.d*.5f+.36f,B.w*.94f,.20f,.82f,.82f,.43f,.27f);
+ for(int i=-3;i<=3;++i)cube(B.x+i*.82f,y+2.31f,B.z+B.d*.5f+.43f,.32f,.10f,.86f,(i&1)?.94f:.72f,(i&1)?.84f:.42f,(i&1)?.68f:.30f);
+ cube(B.x-B.w*.36f,y+.72f,B.z+B.d*.5f+.16f,.72f,1.44f,.16f,.29f,.22f,.18f);
+ cube(B.x+B.w*.38f,y+3.0f,B.z+B.d*.5f+.55f,.85f,.62f,.12f,.77f,.58f,.31f);
+ cube(B.x+B.w*.38f,y+3.0f,B.z+B.d*.5f+.64f,.62f,.38f,.04f,.94f,.85f,.67f);
+ cube(B.x-B.w*.48f,y+2.55f,B.z+B.d*.5f+.30f,.18f,.38f,.18f,.96f,.70f,.34f,.08f);
 }
 static void drawInteriorShelf(float x,float z,float w){
  glPushMatrix();glTranslatef(x,0,z);
