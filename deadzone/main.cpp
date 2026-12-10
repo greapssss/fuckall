@@ -1128,15 +1128,11 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  if(!bear&&!bunny)softBall(0,.96f,-.17f,.20f,.30f,.15f,.96f,.88f,.76f);                // cream belly
  // Wardrobe-selected winter outfit replaces the old delivery uniform.
  drawOutfitTorso(phase,w+run);
- if(bagPose>=0.0f){
-  glPushMatrix();glTranslatef(-.50f*bagPose,1.02f,.36f-.21f*bagPose);glRotatef(72.0f*bagPose,0,1,0);glRotatef(18.0f*bagPose,1,0,0);
-  drawBackpackMesh();
-  glPopMatrix();
- }else{
-  glPushMatrix();glTranslatef(0,1.02f,.385f);
-  drawBackpackMesh();
-  glPopMatrix();
- }
+ glPushMatrix();
+ if(bagPose>=0.0f){glTranslatef(-.50f*bagPose,1.02f,.36f-.21f*bagPose);glRotatef(72.0f*bagPose,0,1,0);glRotatef(18.0f*bagPose,1,0,0);}
+ else glTranslatef(0,1.02f,.385f);
+ drawBackpackMesh();
+ glPopMatrix();
  glPushMatrix();glTranslatef(0,1.64f,-.045f);glRotatef(bodyPitch*.24f+idleNod,1,0,0);glRotatef(idleLook,0,1,0);
  softBall(0,0,0,bear?.43f:(bunny?.355f:(dog?.39f:.405f)),bear?.37f:(bunny?.365f:.365f),bear?.35f:(dog?.34f:.30f),headR,headG,headB);
  if(bear){
