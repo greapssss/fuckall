@@ -22,6 +22,38 @@ jobs:
         run: |
           $exe = Get-Item build/Release/DEADZONE.exe
           Write-Host ("DEADZONE.exe: {0:N0} bytes ({1:N2} KiB)" -f $exe.Length, ($exe.Length / 1KB))
+      - name: Create runtime-packed executable
+        shell: pwsh
+        run: |
+          $release = Invoke-RestMethod https://api.github.com/repos/upx/upx/releases/latest
+          $asset = $release.assets | Where-Object { $_.name -match 'win64.*\\.zip        shell: pwsh
+        run: |
+          $map = Get-Content build/DEADZONE.map
+          $i = [Array]::FindIndex($map, [Predicate[string]]{ param($line) $line -match 'Publics by Value' })
+          if ($i -ge 0) { $map | Select-Object -Skip $i -First 90 | ForEach-Object { Write-Host $_ } }
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEADZONE-win32
+          path: |
+            build/Release/DEADZONE.exe
+            build/Release/DEADZONE-packed.exe
+            build/DEADZONE.map
+          if-no-files-found: error
+ } | Select-Object -First 1
+          if (-not $asset) { throw 'Official UPX win64 release asset not found' }
+          Invoke-WebRequest $asset.browser_download_url -OutFile upx.zip
+          Expand-Archive upx.zip -DestinationPath upx -Force
+          $upxExe = Get-ChildItem upx -Filter upx.exe -Recurse | Select-Object -First 1
+          if (-not $upxExe) { throw 'UPX executable missing from archive' }
+          Copy-Item build/Release/DEADZONE.exe build/Release/DEADZONE-packed.exe
+          & $upxExe.FullName --best --lzma build/Release/DEADZONE-packed.exe
+          if ($LASTEXITCODE -ne 0) { throw 'UPX compression failed' }
+          & $upxExe.FullName -t build/Release/DEADZONE-packed.exe
+          if ($LASTEXITCODE -ne 0) { throw 'UPX integrity test failed' }
+          $plain = (Get-Item build/Release/DEADZONE.exe).Length
+          $packed = (Get-Item build/Release/DEADZONE-packed.exe).Length
+          Write-Host ("Original: {0:N0} bytes; UPX: {1:N0} bytes; saved: {2:N0} bytes ({3:N1}%)" -f $plain,$packed,($plain-$packed),(100.0*($plain-$packed)/$plain))
       - name: Inspect linker map
         shell: pwsh
         run: |
