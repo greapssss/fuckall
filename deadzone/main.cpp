@@ -21,7 +21,7 @@ struct DZ_XINPUT_STATE{DWORD packet;DZ_XINPUT_GAMEPAD gamepad;};
 typedef DWORD (WINAPI* DZ_XINPUT_GET_STATE)(DWORD,DZ_XINPUT_STATE*);
 static HMODULE xinputModule=nullptr;static DZ_XINPUT_GET_STATE xinputGetState=nullptr;static bool controllerAWasDown=false;
 static bool inventoryOpenTarget=false,inventoryYWasDown=false,inventoryBWasDown=false,inventoryKeyYWasDown=false,inventoryKeyBWasDown=false;
-static bool boardOpen=false,cafeMenuOpen=false,boardJustOpened=false;static int boardSelection=0,cafeMenuSelection=0;static bool boardAccepted[3]={};
+static bool boardOpen=false,cafeMenuOpen=false,boardJustOpened=false,panelUpWasDown=false,panelDownWasDown=false;static int boardSelection=0,cafeMenuSelection=0;static bool boardAccepted[3]={};
 static float inventoryAnim=0.0f,inventoryTime=0.0f;static int inventorySelection=0;
 static bool inventoryLeftWasDown=false,inventoryRightWasDown=false,inventoryUpWasDown=false,inventoryDownWasDown=false;
 static bool conversationActive=false,conversationKeyEWasDown=false,conversationUpWasDown=false,conversationDownWasDown=false;static float conversationAnim=0.0f,conversationTime=0.0f;static int conversationNPC=-1,conversationChoice=0,conversationReply=-1;
@@ -1940,7 +1940,7 @@ static void render(){
  pUseProgram(progPost);glBindTexture(GL_TEXTURE_2D,rtColor);
  pUniform1i(pGetUniformLocation(progPost,"uTex"),0);pUniform2f(pGetUniformLocation(progPost,"uRes"),float(rtW),float(rtH));pUniform1f(pGetUniformLocation(progPost,"uTime"),gTime);
  glBegin(GL_QUADS);glVertex2f(-1,-1);glVertex2f(1,-1);glVertex2f(1,1);glVertex2f(-1,1);glEnd();
- pUseProgram(0);glEnable(GL_DEPTH_TEST);renderInventoryPanel();renderConversationPanel();
+ pUseProgram(0);glEnable(GL_DEPTH_TEST);renderInventoryPanel();renderConversationPanel();renderTownPanels();
 }
 
 static void renderTownPanels(){
@@ -1995,7 +1995,7 @@ static void update(float dt){
  bool yPressed=(yDown&&!inventoryYWasDown)||(keyY&&!inventoryKeyYWasDown);
  bool bPressed=(bDown&&!inventoryBWasDown)||(keyB&&!inventoryKeyBWasDown);
  inventoryYWasDown=yDown;inventoryBWasDown=bDown;inventoryKeyYWasDown=keyY;inventoryKeyBWasDown=keyB;
- if(boardOpen||cafeMenuOpen){moveVX=moveVZ=0;walkWeight=runWeight=0;bool up=(keys[VK_UP]||keys['W']||(controllerButtons&0x0001)),down=(keys[VK_DOWN]||keys['S']||(controllerButtons&0x0004));if(boardJustOpened)boardJustOpened=false;else if(boardOpen){if(up)boardSelection=(boardSelection+2)%3;if(down)boardSelection=(boardSelection+1)%3;if((aPressed||ePressed)&&!boardAccepted[boardSelection])boardAccepted[boardSelection]=true;}else{if(up)cafeMenuSelection=(cafeMenuSelection+3)%4;if(down)cafeMenuSelection=(cafeMenuSelection+1)%4;}if(bPressed){boardOpen=false;cafeMenuOpen=false;}return;}
+ if(boardOpen||cafeMenuOpen){moveVX=moveVZ=0;walkWeight=runWeight=0;bool up=(keys[VK_UP]||keys['W']||(controllerButtons&0x0001)),down=(keys[VK_DOWN]||keys['S']||(controllerButtons&0x0004));if(boardJustOpened)boardJustOpened=false;else{if(up&&!panelUpWasDown){if(boardOpen)boardSelection=(boardSelection+2)%3;else cafeMenuSelection=(cafeMenuSelection+3)%4;}if(down&&!panelDownWasDown){if(boardOpen)boardSelection=(boardSelection+1)%3;else cafeMenuSelection=(cafeMenuSelection+1)%4;}if(boardOpen&&(aPressed||ePressed)&&!boardAccepted[boardSelection])boardAccepted[boardSelection]=true;}panelUpWasDown=up;panelDownWasDown=down;if(bPressed){boardOpen=false;cafeMenuOpen=false;panelUpWasDown=panelDownWasDown=false;}return;}
  if(transitionActive){
   transitionTime+=dt;
   if(!transitionSwitched&&transitionTime>=.18f){
