@@ -650,7 +650,7 @@ static void drawPark(){
  }
 }
 static void drawLake(){
- const float cx=29.0f,cz=-32.0f,rx=8.2f,rz=6.4f,y=.24f;
+ const float cx=29.0f,cz=-32.0f,rx=8.2f,rz=6.4f,y=.34f;
  glColor3f(.28f,.48f,.59f);glBegin(GL_TRIANGLE_FAN);glVertex3f(cx,y,cz);
  for(int i=0;i<=48;++i){float a=2*PI*i/48.0f,w=1.0f+.055f*std::sin(a*5.0f)+.035f*std::cos(a*3.0f);
   glVertex3f(cx+std::cos(a)*rx*w,y+.025f*std::sin(a*4.0f),cz+std::sin(a)*rz*w);}
