@@ -728,7 +728,7 @@ static bool nearInteriorDoor(){
  for(int i=0;i<NSHOP;++i){float dx=px-shops[i].x,dz=pz-(shops[i].z+shops[i].d*.5f+1.35f);best=std::min(best,std::sqrt(dx*dx+dz*dz));}
  for(int i=0;i<NH;++i){float x,z;doorPos(i,1.8f,x,z);float dx=px-x,dz=pz-z;best=std::min(best,std::sqrt(dx*dx+dz*dz));}
  if(garageRented)for(int i=0;i<9;++i){float x=24.0f+i*3.0f,z=-10.47f,dx=px-x,dz=pz-z;best=std::min(best,std::sqrt(dx*dx+dz*dz));}
- best=std::min(best,std::sqrt((px+6.2f)*(px+6.2f)+(pz+2.2f)*(pz+2.2f)));
+ // Noticeboard interaction is handled separately from building doors.
   return best<3.0f;
 }
 static bool enterNearbyInterior(){
