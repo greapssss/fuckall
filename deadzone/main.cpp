@@ -99,6 +99,10 @@ static GLuint makeProgramPacked(const unsigned char*vs,unsigned int vsSize,unsig
  GLuint p=pCreateProgram();pAttachShader(p,a);pAttachShader(p,b);pLinkProgram(p);GLint ok=0;pGetProgramiv(p,K_LINK,&ok);
  if(!ok){char log[2048]{};pGetProgramInfoLog(p,2047,nullptr,log);OutputDebugStringA(log);return 0;}return p;
 }
+static GLuint makeProgramPackedFS(const char*vs,const unsigned char*fs,unsigned int fsSize,unsigned int fsRaw){
+ char text[4096];GLuint a=compileShader(K_VS,vs);if(!a)return 0;if(!unpackShader(fs,fsSize,fsRaw,text))return 0;GLuint b=compileShader(K_FS,text);if(!b)return 0;
+ GLuint p=pCreateProgram();pAttachShader(p,a);pAttachShader(p,b);pLinkProgram(p);GLint ok=0;pGetProgramiv(p,K_LINK,&ok);if(!ok){char log[2048]{};pGetProgramInfoLog(p,2047,nullptr,log);OutputDebugStringA(log);return 0;}return p;
+}
 static GLuint makeProgram(const char* vs,const char* fs){
  GLuint a=compileShader(K_VS,vs),b=compileShader(K_FS,fs); if(!a||!b)return 0;
  GLuint p=pCreateProgram(); pAttachShader(p,a); pAttachShader(p,b); pLinkProgram(p);
