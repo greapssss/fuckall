@@ -81,11 +81,11 @@ static GLuint makeProgram(const char* vs,const char* fs){
 // ---------------------------------------------------------------- world layout
 struct House{float x,z,w,d,h;float wall[3],roof[3];};
 static const House houses[]={
- {  0,-21, 7.2f,5.4f,3.1f,{.95f,.80f,.52f},{.70f,.22f,.20f}},   // depot: butter yellow, red roof
- {-12,-15, 5.4f,4.6f,2.7f,{.40f,.66f,.70f},{.34f,.25f,.38f}},   // teal / plum
- { 12.5f,-14,5.6f,4.6f,2.8f,{.90f,.52f,.44f},{.27f,.33f,.48f}}, // coral / slate
- {-16,-1, 5.0f,4.4f,2.6f,{.72f,.66f,.88f},{.62f,.33f,.24f}},    // lavender / terracotta
- { 16,-2, 5.2f,4.4f,2.6f,{.58f,.82f,.60f},{.80f,.47f,.22f}},    // mint / orange
+ {  0,-25, 7.2f,5.4f,3.1f,{.95f,.80f,.52f},{.70f,.22f,.20f}},
+ {-21,-15, 5.4f,4.6f,2.7f,{.40f,.66f,.70f},{.34f,.25f,.38f}},
+ { 21,-15, 5.6f,4.6f,2.8f,{.90f,.52f,.44f},{.27f,.33f,.48f}},
+ {-24,  5, 5.0f,4.4f,2.6f,{.72f,.66f,.88f},{.62f,.33f,.24f}},
+ { 24,  5, 5.2f,4.4f,2.6f,{.58f,.82f,.60f},{.80f,.47f,.22f}},
 };
 static const int NH=int(sizeof(houses)/sizeof(houses[0]));
 static const float PLAZA_X=0,PLAZA_Z=-6;
@@ -101,17 +101,17 @@ static const CityBlock apartments[]={
 };
 static const int NAPART=int(sizeof(apartments)/sizeof(apartments[0]));
 static const CityBlock shops[]={
- {-14.0f,10.0f,7.0f,6.0f,3.8f,.62f,.48f,.38f},
- { -5.0f,12.0f,7.0f,6.0f,4.0f,.43f,.52f,.54f},
- {  5.0f,12.0f,7.0f,6.0f,3.8f,.60f,.43f,.36f},
- { 14.0f,10.0f,7.0f,6.0f,3.9f,.48f,.51f,.42f}
+ {-18.0f,17.0f,7.0f,6.0f,3.8f,.62f,.48f,.38f},
+ { -6.5f,22.0f,7.0f,6.0f,4.0f,.43f,.52f,.54f},
+ {  6.5f,22.0f,7.0f,6.0f,3.8f,.60f,.43f,.36f},
+ { 18.0f,17.0f,7.0f,6.0f,3.9f,.48f,.51f,.42f}
 };
 static const int NSHOP=int(sizeof(shops)/sizeof(shops[0]));
 struct Road{float ax,az,bx,bz;};
 static const Road cityRoads[]={
- {-34,43,34,43},{-34,20,34,20},{-34,-2,34,-2},
- {-34,43,-34,-2},{-12,43,-12,-2},{10,43,10,-2},{32,43,32,-2},
- {-12,20,10,20},{10,20,32,20}
+ {-38,38,-25,27},{-25,27,0,29},{0,29,25,27},{25,27,38,15},
+ {-38,38,-35,2},{-35,2,-27,-20},{-27,-20,-10,-34},{-10,-34,14,-36},{14,-36,32,-25},{32,-25,38,15},
+ {-25,27,-20,13},{-20,13,-8,3},{-8,3,0,-6},{0,-6,12,2},{12,2,25,27}
 };
 static const int NROAD=int(sizeof(cityRoads)/sizeof(cityRoads[0]));
 
@@ -126,6 +126,7 @@ static int segCount=0;
 static void initPaths(){
  const float spine[][2]={{4,46},{3,30},{-1,18},{0,8},{PLAZA_X,PLAZA_Z}};
  for(int i=0;i<4;++i)segs[segCount++]={spine[i][0],spine[i][1],spine[i+1][0],spine[i+1][1]};
+ segs[segCount++]={PLAZA_X,PLAZA_Z,29.0f,-32.0f};
  for(int i=0;i<NH;++i){float x,z;doorPos(i,1.6f,x,z);segs[segCount++]={PLAZA_X,PLAZA_Z,x,z};}
 }
 static float pathDist(float x,float z){
@@ -152,6 +153,7 @@ static float terrainHeight(float x,float z){
  float h=0.42f*std::sin(x*0.105f+0.4f)*std::cos(z*0.092f-0.7f)+0.27f*std::sin((x+z)*0.065f)+0.17f*std::cos(x*0.19f-z*0.14f);
  h+=mound(-26,-8,6,1.6f)+mound(28,-20,7,2.0f)+mound(-22,16,7,1.5f)+mound(30,10,6,1.4f)+mound(1,30,5,1.2f);
  h+=mound(-42,-32,13,5.5f)+mound(40,-36,14,6.5f)+mound(2,-54,17,8.0f)+mound(-52,6,12,4.5f)+mound(54,2,12,5.0f);
+ float lakeBlend=1.0f-sstep(.72f,1.18f,std::sqrt((x-29.0f)*(x-29.0f)/(8.2f*8.2f)+(z+32.0f)*(z+32.0f)/(6.4f*6.4f)));h=h*(1.0f-lakeBlend)+(-.12f)*lakeBlend;
  // flatten building sites and the plaza so houses sit on level ground
  float w=sstep(4.0f,9.5f,std::sqrt((x-PLAZA_X)*(x-PLAZA_X)+(z-PLAZA_Z)*(z-PLAZA_Z)));
  for(int i=0;i<NH;++i){float dx=x-houses[i].x,dz=z-houses[i].z;w*=sstep(houses[i].w*.8f,houses[i].w*.8f+4.5f,std::sqrt(dx*dx+dz*dz));}
@@ -242,7 +244,7 @@ static void softBall(float x,float y,float z,float sx,float sy,float sz,float r,
 
 // ---------------------------------------------------------------- props
 struct TreeInfo{float x,z,s;};
-static TreeInfo trees[150];
+static TreeInfo trees[210];
 static int treeCount=0;
 static float lightsW[13*6]; // x,y,z,r,g,b per light (world)
 static int lightCount=0;
@@ -646,8 +648,22 @@ static void drawPark(){
   addWorldLight(x,y+2.6f,z,.65f,.58f,.42f);
  }
 }
+static void drawLake(){
+ const float cx=29.0f,cz=-32.0f,rx=8.2f,rz=6.4f,y=.24f;
+ glColor3f(.28f,.48f,.59f);glBegin(GL_TRIANGLE_FAN);glVertex3f(cx,y,cz);
+ for(int i=0;i<=48;++i){float a=2*PI*i/48.0f,w=1.0f+.055f*std::sin(a*5.0f)+.035f*std::cos(a*3.0f);
+  glVertex3f(cx+std::cos(a)*rx*w,y+.025f*std::sin(a*4.0f),cz+std::sin(a)*rz*w);}
+ glEnd();
+ glColor3f(.58f,.73f,.79f);glBegin(GL_TRIANGLE_FAN);glVertex3f(cx-.8f,y+.035f,cz+.2f);
+ for(int i=0;i<=32;++i){float a=2*PI*i/32.0f;glVertex3f(cx-.8f+std::cos(a)*4.0f,y+.04f,cz+.2f+std::sin(a)*2.5f);}glEnd();
+ for(int i=0;i<18;++i){float a=2*PI*i/18.0f,x=cx+std::cos(a)*rx*1.04f,z=cz+std::sin(a)*rz*1.04f,gy=snowSurface(x,z);
+  if(i%2==0)facetedBall(x,gy+.20f,z,.48f,.30f,.42f,.48f,.52f,.57f);else bush(x,z,.62f);}
+ for(int i=0;i<7;++i){float a=.25f+i*.72f,x=cx+std::cos(a)*7.0f,z=cz+std::sin(a)*5.3f,gy=snowSurface(x,z);
+  for(int k=0;k<3;++k)spike(x+(k-1)*.12f,gy,z,0,1,0,.48f+float(k%2)*.22f,.035f,.43f,.48f,.34f);}
+}
 static bool blocked(float x,float z,float m){
  if(std::sqrt(x*x+(z-2)*(z-2))<3.5f)return true;
+ if(((x-29.0f)*(x-29.0f)/(8.8f*8.8f)+(z+32.0f)*(z+32.0f)/(7.0f*7.0f))<1.0f+m*.10f)return true;
  if(pathDist(x,z)<m+1.8f)return true;
  if(std::sqrt((x-PLAZA_X)*(x-PLAZA_X)+(z-PLAZA_Z)*(z-PLAZA_Z))<7.0f+m)return true;
  for(int i=0;i<NH;++i){float dx=x-houses[i].x,dz=z-houses[i].z;if(std::sqrt(dx*dx+dz*dz)<std::max(houses[i].w,houses[i].d)*.75f+m+1.2f)return true;}
@@ -667,7 +683,7 @@ static bool npcClear(float x,float z){
 static GLuint listTerrain=0,listWorld=0;
 static void buildWorld(){
  initPaths();rngState=20240607u;
- for(int i=0;i<900&&treeCount<150;++i){
+ for(int i=0;i<1500&&treeCount<210;++i){
   float x=rr(-58,58),z=rr(-58,58);
   if(blocked(x,z,1.6f))continue;
   bool ok=true;for(int ti=0;ti<treeCount;++ti){const TreeInfo&t=trees[ti];float dx=t.x-x,dz=t.z-z;if(dx*dx+dz*dz<(1.8f+(t.s+1)*.5f)*(1.8f+(t.s+1)*.5f)*.55f){ok=false;break;}}
@@ -677,13 +693,13 @@ static void buildWorld(){
  for(int i=0;i<NH;++i)drawHouse(i);
  for(int i=0;i<NAPART;++i)drawApartment(apartments[i]);
  for(int i=0;i<NSHOP;++i)drawShop(shops[i],i);
- drawGarageRow();drawStreetProps();drawWasteProps();drawApartmentEntries();drawPark();
+ drawGarageRow();drawStreetProps();drawWasteProps();drawApartmentEntries();drawPark();drawLake();
  for(int i=0;i<NLAMP;++i)lamp(lampPts[i][0],lampPts[i][1]);
  for(int ti=0;ti<treeCount;++ti){const TreeInfo&t=trees[ti];pine(t.x,t.z,t.s,rnd()*6.0f);}
  snowman(6.2f,-3.0f);
  crate(-3.6f,-23.3f,.3f,1.0f,.62f,.45f,.30f);crate(-2.7f,-23.6f,-.2f,.8f,.70f,.52f,.34f);crate(-3.1f,-23.1f,.5f,.6f,.55f,.40f,.28f);
  crate(3.6f,-23.4f,.1f,.9f,.62f,.45f,.30f);
- for(int i=0;i<40;++i){float x=rr(-50,50),z=rr(-50,50);if(blocked(x,z,.6f))continue;if(rnd()<.5f)rock(x,z,rr(.6f,1.5f));else bush(x,z,rr(.7f,1.3f));}
+ for(int i=0;i<105;++i){float x=rr(-52,52),z=rr(-52,52);if(blocked(x,z,.7f))continue;if(rnd()<.24f)rock(x,z,rr(.6f,1.5f));else bush(x,z,rr(.7f,1.3f));}
  glEndList();
 
  // terrain with baked vertex colour: snow tint, concavity AO, packed-snow paths, blob shadows under trees/houses
