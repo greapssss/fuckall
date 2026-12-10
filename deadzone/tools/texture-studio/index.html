@@ -28,7 +28,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted)
 @media(max-width:850px){.workspace{grid-template-columns:52px 1fr 205px}.sidebar{padding:8px}.stage{padding:15px}}
 </style></head><body>
 <header><div class="brand">LITTLE TOWN <span>／ TEXTURE STUDIO</span></div>
-<button id="newDoc">Новый</button><button id="openProject">Открыть проект</button><button id="saveProject">Сохранить проект</button><button id="exportTexture">Экспорт DZT1</button><button id="importImage">Импорт исходника</button>
+<button id="newDoc">Новый</button><button id="openProject">Открыть проект</button><button id="saveProject">Сохранить проект</button><button id="exportTexture">Экспорт .dztx</button><button id="importImage">Импорт исходника</button>
 <input id="projectFile" type="file" accept=".ltproj" hidden><input id="imageFile" type="file" accept="image/*" hidden>
 <div style="flex:1"></div><span class="hint">v0.2 · локальный редактор</span></header>
 <div class="workspace">
@@ -114,11 +114,10 @@ c.globalAlpha=1;render()}
 document.querySelectorAll('.material').forEach(b=>b.onclick=()=>mat(b.dataset.mat));
 $('newDoc').onclick=()=>{let w=+(prompt('Ширина текстуры',W)||W),h=+(prompt('Высота текстуры',H)||H);if(w<8||h<8||w>4096||h>4096)return;W=w;H=h;init();$('docW').value=W;$('docH').value=H};
 function downloadBlob(blob,name){let u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
-function exportDZT(){composite();let rgba=canvasBytes(comp),map=new Map(),palette=[],idx=new Uint8Array(W*H),overflow=false;
-for(let p=0,j=0;p<rgba.length;p+=4,j++){let r=rgba[p],g=rgba[p+1],b=rgba[p+2],a=rgba[p+3],key=(r<<24)|(g<<16)|(b<<8)|a,n=map.get(key);if(n===undefined){if(palette.length>=256){overflow=true;break}n=palette.length;map.set(key,n);palette.push([r,g,b,a])}idx[j]=n}
-if(overflow){palette=[];map.clear();for(let i=0;i<256;i++)palette.push([(((i>>5)&7)*255/7)|0,(((i>>2)&7)*255/7)|0,((i&3)*255/3)|0,255]);for(let p=0,j=0;p<rgba.length;p+=4,j++)idx[j]=(rgba[p]>>5)<<5|(rgba[p+1]>>5)<<2|(rgba[p+2]>>6)}
-let runs=[];for(let i=0;i<idx.length;){let v=idx[i],n=1;while(i+n<idx.length&&idx[i+n]===v&&n<255)n++;runs.push(n,v);i+=n}
-let out=new Uint8Array(10+palette.length*4+runs.length);out.set([68,90,84,49,W&255,W>>8,H&255,H>>8,palette.length&255,palette.length>>8]);let q=10;for(const c of palette){out.set(c,q);q+=4}out.set(runs,q);downloadBlob(new Blob([out],{type:'application/octet-stream'}),'texture.dztx')}
+function exportDZT(){composite();let rgba=canvasBytes(comp),map=new Map(),palette=[],idx=new Uint16Array(W*H);
+for(let p=0,j=0;p<rgba.length;p+=4,j++){let key=((rgba[p]*256+rgba[p+1])*256+rgba[p+2])*256+rgba[p+3],n=map.get(key);if(n===undefined){if(palette.length>=65535){alert('В текстуре больше 65 535 уникальных RGBA-цветов. Экспорт остановлен без потери качества. Уменьши цветовую сложность или размер изображения.');return}n=palette.length;map.set(key,n);palette.push([rgba[p],rgba[p+1],rgba[p+2],rgba[p+3]])}idx[j]=n}
+let runs=[];for(let i=0;i<idx.length;){let v=idx[i],n=1;while(i+n<idx.length&&idx[i+n]===v&&n<255)n++;runs.push(n,v&255,v>>8);i+=n}
+let out=new Uint8Array(10+palette.length*4+runs.length);out.set([68,90,84,49,W&255,W>>8,H&255,H>>8,palette.length&255,palette.length>>8]);let q=10;for(const c of palette){out.set(c,q);q+=4}out.set(runs,q);let name=(prompt('Имя текстуры (для вывески магазина используй shop_sign)','shop_sign')||'shop_sign').replace(/[^a-zA-Z0-9_-]/g,'_');downloadBlob(new Blob([out],{type:'application/octet-stream'}),name+'.dztx')}
 $('exportTexture').onclick=exportDZT;
 $('saveProject').onclick=async()=>{let data={format:'LTPR',version:2,width:W,height:H,layers:saveProjectData()};let raw=new TextEncoder().encode(JSON.stringify(data));if(!('CompressionStream'in window)){alert('Нужен современный браузер с поддержкой gzip');return}let stream=new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'));downloadBlob(await new Response(stream).blob(),'texture-project.ltproj')};
 $('openProject').onclick=()=>$('projectFile').click();$('projectFile').onchange=e=>{let f=e.target.files[0];if(!f)return;(async()=>{try{let stream=f.stream().pipeThrough(new DecompressionStream('gzip'));let d=JSON.parse(await new Response(stream).text());if(d.format!=='LTPR'||d.version!==2||!Array.isArray(d.layers))throw Error('wrong');W=d.width;H=d.height;restoreProjectData(d.layers);$('docW').value=W;$('docH').value=H}catch(_){alert('Не удалось открыть проект LTPR')}})();e.target.value=''};
