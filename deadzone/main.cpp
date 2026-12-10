@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <vector>
 #include <fstream>
+#include <iterator>
 
 static HWND g_hwnd=nullptr; static HDC g_dc=nullptr; static HGLRC g_gl=nullptr;
 static bool running=true, keys[256]{};
@@ -70,7 +71,8 @@ static float rr(float a,float b){return a+(b-a)*rnd();}
 #define DZ_DECL(r,n,a) static r (APIENTRY *p##n)a=nullptr;
 GLFN(DZ_DECL)
 static constexpr GLenum K_VS=0x8B31,K_FS=0x8B30,K_COMPILE=0x8B81,K_LINK=0x8B82,K_FB=0x8D40,K_DEPTH_ATT=0x8D00,
-  K_COLOR_ATT0=0x8CE0,K_FB_OK=0x8CD5,K_DEPTH24=0x81A6,K_CLAMP_EDGE=0x812F;
+  K_COLOR_ATT0=0x8CE0,K_FB_OK=0x8CD5,K_DEPTH24=0x81A6,K_CLAMP_EDGE=0x812F,K_TEXTURE1=0x84C1;
+static void (APIENTRY *pActiveTexture)(GLenum)=nullptr;
 
 static bool loadGLProc(void** out,const char* name){
  *out=(void*)wglGetProcAddress(name);
@@ -434,7 +436,7 @@ static void loadShopSignTexture(){
 static void texturedFrontQuad(float x0,float y0,float x1,float y1,float z){
  if(!shopSignTexture)return;
  glPushAttrib(GL_ENABLE_BIT|GL_TEXTURE_BIT|GL_CURRENT_BIT);
- glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,shopSignTexture);glColor4f(1,1,1,1);
+ glEnable(GL_TEXTURE_2D);glColor4f(1,1,1,.999f);
  glBegin(GL_QUADS);glNormal3f(0,0,1);
  glTexCoord2f(0,1);glVertex3f(x0,y0,z);glTexCoord2f(1,1);glVertex3f(x1,y0,z);
  glTexCoord2f(1,0);glVertex3f(x1,y1,z);glTexCoord2f(0,0);glVertex3f(x0,y1,z);
@@ -1131,18 +1133,18 @@ static void drawFlakes(){
 // ---------------------------------------------------------------- shaders
 static const char* LIT_VS=R"(#version 120
 uniform mat4 uLight;
-varying vec4 vShadow; varying vec3 vNormal; varying vec3 vPos; varying vec3 vWorld; varying vec4 vColor;
+varying vec4 vShadow; varying vec3 vNormal; varying vec3 vPos; varying vec3 vWorld; varying vec4 vColor; varying vec2 vUV;
 void main(){
  vec4 vp=gl_ModelViewMatrix*gl_Vertex; vec3 nv=gl_NormalMatrix*gl_Normal;
- vNormal=nv; vPos=vp.xyz; vWorld=gl_Vertex.xyz; vColor=gl_Color;
+ vNormal=nv; vPos=vp.xyz; vWorld=gl_Vertex.xyz; vColor=gl_Color; vUV=gl_MultiTexCoord0.st;
  vShadow=uLight*vec4(vp.xyz+normalize(nv)*0.07,1.0);
  gl_Position=ftransform();
 })";
 static const char* LIT_FS=R"(#version 120
-uniform sampler2D uShadow; uniform int uMode;
+uniform sampler2D uShadow; uniform sampler2D uAlbedo; uniform int uMode;
 uniform vec3 uLightDir,uUp,uFogCol; uniform float uFogDen,uTime,uShadowTexel,uDaylight;
 uniform vec3 uLampPos[8]; uniform vec3 uLampCol[8];
-varying vec4 vShadow; varying vec3 vNormal; varying vec3 vPos; varying vec3 vWorld; varying vec4 vColor;
+varying vec4 vShadow; varying vec3 vNormal; varying vec3 vPos; varying vec3 vWorld; varying vec4 vColor; varying vec2 vUV;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
@@ -1175,6 +1177,7 @@ void main(){
    light+=uLampCol[i]*at*(dot(n,d/r)*0.5+0.5)*2.6;
   }
   vec3 base=vColor.rgb;
+  if(vColor.a>0.998&&vColor.a<1.0)base*=texture2D(uAlbedo,vUV).rgb;
   if(uMode==1){
    float m=vnoise(vWorld.xz*1.1)*0.6+vnoise(vWorld.xz*4.3)*0.4;
    base*=vec3(0.95,0.96,0.98)+vec3(0.07,0.06,0.04)*m;
@@ -1404,7 +1407,18 @@ static void renderInterior(){
   glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
  }
 }
-static void drawWorld(){if(shopSignTexture)glBindTexture(GL_TEXTURE_2D,shopSignTexture);glCallList(listWorld);glBindTexture(GL_TEXTURE_2D,0);drawCharacters();}
+static void drawWorld(){
+ if(shopSignTexture){
+  if(fancy&&pActiveTexture){pActiveTexture(K_TEXTURE1);glBindTexture(GL_TEXTURE_2D,shopSignTexture);pActiveTexture(0x84C0);}
+  else glBindTexture(GL_TEXTURE_2D,shopSignTexture);
+ }
+ glCallList(listWorld);
+ if(shopSignTexture){
+  if(fancy&&pActiveTexture){pActiveTexture(K_TEXTURE1);glBindTexture(GL_TEXTURE_2D,0);pActiveTexture(0x84C0);}
+  else glBindTexture(GL_TEXTURE_2D,0);
+ }
+ drawCharacters();
+}
 static void promptRoundRect(float x0,float y0,float x1,float y1,float r){
  const float cx=(x0+x1)*.5f,cy=(y0+y1)*.5f;
  glBegin(GL_TRIANGLE_FAN);glVertex2f(cx,cy);
@@ -1520,7 +1534,7 @@ static void render(){
  pUniform3f(pGetUniformLocation(progLit,"uFogCol"),FOG_COL[0],FOG_COL[1],FOG_COL[2]);
  pUniform1f(pGetUniformLocation(progLit,"uDaylight"),daylight);
  pUniform1f(pGetUniformLocation(progLit,"uFogDen"),.034f);pUniform1f(pGetUniformLocation(progLit,"uTime"),gTime);
- pUniform1f(pGetUniformLocation(progLit,"uShadowTexel"),1.0f/SHADOW_SIZE);pUniform1i(pGetUniformLocation(progLit,"uShadow"),0);
+ pUniform1f(pGetUniformLocation(progLit,"uShadowTexel"),1.0f/SHADOW_SIZE);pUniform1i(pGetUniformLocation(progLit,"uShadow"),0);pUniform1i(pGetUniformLocation(progLit,"uAlbedo"),1);
  // nearest 8 lights, converted to view space
  {
   int n=lightCount;bool used[13]={};float lp[24]{},lc[24]{};
@@ -1680,6 +1694,7 @@ static void initRenderer(){
  bool ok=true;
 #define DZ_LOAD(r,n,a) ok&=loadGLProc((void**)&p##n,"gl" #n);
  GLFN(DZ_LOAD)
+ loadGLProc((void**)&pActiveTexture,"glActiveTexture");
  glEnable(GL_DEPTH_TEST);glDisable(GL_CULL_FACE);glShadeModel(GL_SMOOTH);glEnable(GL_NORMALIZE);glDisable(GL_DITHER);
  // fixed-function fallback lighting
  glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
