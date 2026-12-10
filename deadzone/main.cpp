@@ -217,19 +217,25 @@ static void spike(float bx,float by,float bz,float dx,float dy,float dz,float le
  float cen[3]={bx,by,bz};glColor3f(cr,cg,cb);glBegin(GL_TRIANGLES);
  tri3(c0,c1,t,cen);tri3(c1,c2,t,cen);tri3(c2,c3,t,cen);tri3(c3,c0,t,cen);glEnd();
 }
-// Icosahedron blob: soft silhouette, crisp facets.
-static void facetedBall(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float a=1){
- const float t=1.61803398875f;
- const float raw[12][3]={{-1,t,0},{1,t,0},{-1,-t,0},{1,-t,0},{0,-1,t},{0,1,t},{0,-1,-t},{0,1,-t},{t,0,-1},{t,0,1},{-t,0,-1},{-t,0,1}};
- const int F[20][3]={{0,11,5},{0,5,1},{0,1,7},{0,7,10},{0,10,11},{1,5,9},{5,11,4},{11,10,2},{10,7,6},{7,1,8},{3,9,4},{3,4,2},{3,2,6},{3,6,8},{3,8,9},{4,9,5},{2,4,11},{6,2,10},{8,6,7},{9,8,1}};
- float v[12][3];
- for(int i=0;i<12;++i){float n=std::sqrt(raw[i][0]*raw[i][0]+raw[i][1]*raw[i][1]+raw[i][2]*raw[i][2]);for(int k=0;k<3;++k)v[i][k]=raw[i][k]/n;}
- float o[3]={0,0,0};glBegin(GL_TRIANGLES);
- for(int i=0;i<20;++i){
-  float sh=1.0f+((i*5+3)%7-3)*.022f;glColor4f(r*sh,g*sh,b*sh,a);
-  float q[3][3];for(int k=0;k<3;++k){q[k][0]=v[F[i][k]][0]*sx;q[k][1]=v[F[i][k]][1]*sy;q[k][2]=v[F[i][k]][2]*sz;}
-  float w[3][3];for(int k=0;k<3;++k){w[k][0]=x+q[k][0];w[k][1]=y+q[k][1];w[k][2]=z+q[k][2];}
-  float cen[3]={x,y,z};(void)o;tri3(w[0],w[1],w[2],cen);
+
+ // Smooth procedural ellipsoid for characters. Geometry is generated at runtime:
+ // 6 latitude bands x 12 segments, with analytic normals and no stored mesh/assets.
+static void softBall(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float a=1){
+ const int rings=6,sides=12;
+ auto vertex=[&](float u,float v){
+  const float nx=std::cos(v)*std::sin(u),ny=std::cos(u),nz=std::sin(v)*std::sin(u);
+  const float nl=std::sqrt((nx/sx)*(nx/sx)+(ny/sy)*(ny/sy)+(nz/sz)*(nz/sz));
+  glNormal3f((nx/sx)/nl,(ny/sy)/nl,(nz/sz)/nl);
+  glVertex3f(x+nx*sx,y+ny*sy,z+nz*sz);
+ };
+ glColor4f(r,g,b,a);glBegin(GL_TRIANGLES);
+ for(int j=0;j<rings;++j){
+  float u0=PI*j/rings,u1=PI*(j+1)/rings;
+  for(int i=0;i<sides;++i){
+   float v0=2*PI*i/sides,v1=2*PI*(i+1)/sides;
+   vertex(u0,v0);vertex(u1,v0);vertex(u1,v1);
+   vertex(u0,v0);vertex(u1,v1);vertex(u0,v1);
+  }
  }
  glEnd();
 }
@@ -775,20 +781,20 @@ static void setOutfit(int style){
 static void rigLimb(float x,float y,float z,float upper,float lower,float swing,float r,float g,float b,bool arm){
  glPushMatrix();glTranslatef(x,y,z);glRotatef(swing*57.29578f,1,0,0);
  float cr=arm?JACKET_R:PANTS_R,cg=arm?JACKET_G:PANTS_G,cb=arm?JACKET_B:PANTS_B;
- facetedBall(0,-upper*.43f,0,arm?.125f:.145f,upper*.61f,arm?.135f:.15f,cr,cg,cb);
+ softBall(0,-upper*.43f,0,arm?.125f:.145f,upper*.61f,arm?.135f:.15f,cr,cg,cb);
  glTranslatef(0,-upper*.88f,0);glRotatef(-swing*.20f*57.29578f,1,0,0);
- facetedBall(0,-lower*.40f,arm?-.012f:-.035f,arm?.115f:.145f,lower*.50f,arm?.125f:.16f,cr*.96f,cg*.96f,cb*.96f);
+ softBall(0,-lower*.40f,arm?-.012f:-.035f,arm?.115f:.145f,lower*.50f,arm?.125f:.16f,cr*.96f,cg*.96f,cb*.96f);
  glTranslatef(0,-lower*.78f,arm?-.015f:-.075f);
- if(arm)facetedBall(0,0,0,.115f,.105f,.12f,r,g,b);
+ if(arm)softBall(0,0,0,.115f,.105f,.12f,r,g,b);
  else{
-  facetedBall(0,-.015f,-.025f,.17f,.12f,.25f,SHOE_R,SHOE_G,SHOE_B);
-  facetedBall(0,-.075f,-.055f,.17f,.035f,.25f,.10f,.095f,.09f);
+  softBall(0,-.015f,-.025f,.17f,.12f,.25f,SHOE_R,SHOE_G,SHOE_B);
+  softBall(0,-.075f,-.055f,.17f,.035f,.25f,.10f,.095f,.09f);
  }
  glPopMatrix();
 }
 static void drawOutfitTorso(float phase,float motion){
  // Padded winter jacket, shared proportions keep it usable on all three animal rigs.
- facetedBall(0,.96f,.005f,.414f,.57f,.315f,JACKET_R,JACKET_G,JACKET_B);
+ softBall(0,.96f,.005f,.414f,.57f,.315f,JACKET_R,JACKET_G,JACKET_B);
  cube(0,.665f,.0f,.70f,.105f,.49f,.24f,.32f,.40f);
  cube(0,.99f,-.307f,.045f,.55f,.025f,.16f,.22f,.28f);
  for(int side=-1;side<=1;side+=2){
@@ -821,62 +827,62 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  const float ts=bear?1.12f:(bunny?.91f:1.0f);
  glPushMatrix();glTranslatef(x,interiorActive?.065f:terrainHeight(x,z)+.065f,z);glRotatef(yaw*180.0f/PI,0,1,0);
  glPushMatrix();glTranslatef(0,bounce+breath,0);glRotatef(-bodyPitch,1,0,0);glRotatef(bodySway,0,0,1);
- facetedBall(0,.94f,.025f,.385f*ts,.55f*ts,.29f*ts,furR,furG,furB);
- facetedBall(0,1.30f,-.015f,.245f,.245f,.235f,furR*1.04f,furG*1.04f,furB*1.04f);
- if(!bear&&!bunny)facetedBall(0,.96f,-.17f,.20f,.30f,.15f,.96f,.88f,.76f);                // cream belly
+ softBall(0,.94f,.025f,.385f*ts,.55f*ts,.29f*ts,furR,furG,furB);
+ softBall(0,1.30f,-.015f,.245f,.245f,.235f,furR*1.04f,furG*1.04f,furB*1.04f);
+ if(!bear&&!bunny)softBall(0,.96f,-.17f,.20f,.30f,.15f,.96f,.88f,.76f);                // cream belly
  // Wardrobe-selected winter outfit replaces the old delivery uniform.
  drawOutfitTorso(phase,w+run);
  glPushMatrix();glTranslatef(0,1.64f,-.045f);glRotatef(bodyPitch*.24f+idleNod,1,0,0);glRotatef(idleLook,0,1,0);
- facetedBall(0,0,0,bear?.43f:(bunny?.36f:.405f),bear?.37f:(bunny?.34f:.365f),bear?.35f:(bunny?.30f:.325f),headR,headG,headB);
+ softBall(0,0,0,bear?.43f:(bunny?.36f:.405f),bear?.37f:(bunny?.34f:.365f),bear?.35f:(bunny?.30f:.325f),headR,headG,headB);
  if(bear){
-  facetedBall(-.30f,.285f,-.005f,.145f,.15f,.12f,furR*.92f,furG*.92f,furB*.92f);facetedBall(.30f,.285f,-.005f,.145f,.15f,.12f,furR*.92f,furG*.92f,furB*.92f);
-  facetedBall(0,-.13f,-.292f,.19f,.125f,.105f,.80f,.66f,.52f);facetedBall(0,-.075f,-.384f,.052f,.04f,.028f,.19f,.13f,.12f);
+  softBall(-.30f,.285f,-.005f,.145f,.15f,.12f,furR*.92f,furG*.92f,furB*.92f);softBall(.30f,.285f,-.005f,.145f,.15f,.12f,furR*.92f,furG*.92f,furB*.92f);
+  softBall(0,-.13f,-.292f,.19f,.125f,.105f,.80f,.66f,.52f);softBall(0,-.075f,-.384f,.052f,.04f,.028f,.19f,.13f,.12f);
  }else if(bunny){
   for(int s=-1;s<=1;s+=2){glPushMatrix();glTranslatef(s*.19f,.27f,.005f);glRotatef(float(s)*(-9.0f+walkS*w*.7f+runS*run*1.8f+(idleKind==3?std::sin(idleT*8.0f)*3.0f*idle:0.0f)),0,0,1);
-   facetedBall(0,.22f,0,.105f,.31f,.09f,.82f,.72f,.62f);facetedBall(0,.23f,-.071f,.045f,.22f,.018f,.92f,.52f,.55f);glPopMatrix();}
-  facetedBall(0,-.13f,-.275f,.16f,.105f,.08f,.92f,.82f,.72f);
+   softBall(0,.22f,0,.105f,.31f,.09f,.82f,.72f,.62f);softBall(0,.23f,-.071f,.045f,.22f,.018f,.92f,.52f,.55f);glPopMatrix();}
+  softBall(0,-.13f,-.275f,.16f,.105f,.08f,.92f,.82f,.72f);
  }else if(raccoon){
-  facetedBall(-.30f,.245f,-.015f,.115f,.16f,.11f,.36f,.37f,.39f);facetedBall(.30f,.245f,-.015f,.115f,.16f,.11f,.36f,.37f,.39f);
-  facetedBall(0,-.13f,-.292f,.19f,.12f,.105f,.67f,.66f,.62f);
+  softBall(-.30f,.245f,-.015f,.115f,.16f,.11f,.36f,.37f,.39f);softBall(.30f,.245f,-.015f,.115f,.16f,.11f,.36f,.37f,.39f);
+  softBall(0,-.13f,-.292f,.19f,.12f,.105f,.67f,.66f,.62f);
  }else if(squirrel){
   spike(-.22f,.19f,-.01f,-.25f,1,0,.27f,.12f,furR,furG,furB);spike(.22f,.19f,-.01f,.25f,1,0,.27f,.12f,furR,furG,furB);
-  facetedBall(0,-.14f,-.29f,.13f,.10f,.075f,.86f,.69f,.48f);
+  softBall(0,-.14f,-.29f,.13f,.10f,.075f,.86f,.69f,.48f);
  }else if(dog){
-  facetedBall(-.30f,.15f,.015f,.14f,.23f,.12f,.38f,.25f,.19f);facetedBall(.30f,.15f,.015f,.14f,.23f,.12f,.38f,.25f,.19f);
-  facetedBall(0,-.13f,-.30f,.20f,.13f,.13f,.78f,.68f,.53f);
-  facetedBall(0,-.12f,-.425f,.065f,.045f,.035f,.12f,.09f,.08f);
+  softBall(-.30f,.15f,.015f,.14f,.23f,.12f,.38f,.25f,.19f);softBall(.30f,.15f,.015f,.14f,.23f,.12f,.38f,.25f,.19f);
+  softBall(0,-.13f,-.30f,.20f,.13f,.13f,.78f,.68f,.53f);
+  softBall(0,-.12f,-.425f,.065f,.045f,.035f,.12f,.09f,.08f);
  }else{
   spike(-.245f,.20f,-.015f,-.42f,1.0f,0,.34f,.145f,furR*.95f,furG*.95f,furB*.95f);spike(.245f,.20f,-.015f,.42f,1.0f,0,.34f,.145f,furR*.95f,furG*.95f,furB*.95f);
-  facetedBall(-.065f,-.18f,-.305f,.085f,.058f,.045f,.96f,.88f,.78f);facetedBall(.065f,-.18f,-.305f,.085f,.058f,.045f,.96f,.88f,.78f);
+  softBall(-.065f,-.18f,-.305f,.085f,.058f,.045f,.96f,.88f,.78f);softBall(.065f,-.18f,-.305f,.085f,.058f,.045f,.96f,.88f,.78f);
  }
- if(raccoon)facetedBall(0,.025f,-.292f,.30f,.105f,.055f,.19f,.19f,.20f); // dark eye mask
+ if(raccoon)softBall(0,.025f,-.292f,.30f,.105f,.055f,.19f,.19f,.20f); // dark eye mask
  const float eyeX=bear?.145f:.125f,eyeY=bear?-.015f:.025f,eyeZ=bear?-.315f:-.292f;
  for(int s=-1;s<=1;s+=2){
-  facetedBall(s*eyeX,eyeY,eyeZ,.047f,.064f,.032f,.08f,.07f,.07f);
-  facetedBall(s*eyeX-.012f,eyeY+.018f,eyeZ-.029f,.013f,.018f,.01f,1.0f,.96f,.85f);
+  softBall(s*eyeX,eyeY,eyeZ,.047f,.064f,.032f,.08f,.07f,.07f);
+  softBall(s*eyeX-.012f,eyeY+.018f,eyeZ-.029f,.013f,.018f,.01f,1.0f,.96f,.85f);
  }
- if(!bear)facetedBall(0,-.105f,-.345f,.04f,.028f,.025f,bunny?.90f:.45f,bunny?.52f:.25f,bunny?.55f:.25f);
+ if(!bear)softBall(0,-.105f,-.345f,.04f,.028f,.025f,bunny?.90f:.45f,bunny?.52f:.25f,bunny?.55f:.25f);
  glPopMatrix();
  for(int s=-1;s<=1;s+=2)rigLimb(s*.29f,1.13f,0,.27f,.20f,-(walkS*.25f*w+runS*.43f*run)*s,furR,furG,furB,true);
  for(int s=-1;s<=1;s+=2)rigLimb(s*.135f,.52f,.025f,.28f,.22f,(walkS*.38f*w+runS*.58f*run)*s,furR*.96f,furG*.96f,furB*.96f,false);
- if(bear)facetedBall(0,.82f,.31f,.13f,.13f,.13f,.58f,.42f,.32f);
- else if(bunny)facetedBall(0,.82f,.32f,.13f,.13f,.13f,.96f,.90f,.82f);
+ if(bear)softBall(0,.82f,.31f,.13f,.13f,.13f,.58f,.42f,.32f);
+ else if(bunny)softBall(0,.82f,.32f,.13f,.13f,.13f,.96f,.90f,.82f);
  else if(raccoon){
   float sw=std::sin(gTime*1.3f+idleT)*.045f;
-  facetedBall(sw,.93f,.46f,.14f,.36f,.15f,.46f,.47f,.49f);
-  facetedBall(sw,1.02f,.55f,.145f,.12f,.16f,.15f,.16f,.18f);
-  facetedBall(sw,1.12f,.61f,.145f,.10f,.16f,.78f,.77f,.72f);
+  softBall(sw,.93f,.46f,.14f,.36f,.15f,.46f,.47f,.49f);
+  softBall(sw,1.02f,.55f,.145f,.12f,.16f,.15f,.16f,.18f);
+  softBall(sw,1.12f,.61f,.145f,.10f,.16f,.78f,.77f,.72f);
  }else if(squirrel){
   float sw=std::sin(gTime*1.7f+idleT)*.055f;
-  facetedBall(sw,.98f,.48f,.23f,.43f,.20f,.68f,.34f,.17f);
-  facetedBall(sw,1.20f,.54f,.17f,.25f,.16f,.84f,.57f,.30f);
+  softBall(sw,.98f,.48f,.23f,.43f,.20f,.68f,.34f,.17f);
+  softBall(sw,1.20f,.54f,.17f,.25f,.16f,.84f,.57f,.30f);
  }else if(dog){
-  facetedBall(0,.91f,.42f,.09f,.25f,.12f,.48f,.30f,.20f);
-  facetedBall(std::sin(gTime*1.8f)*.04f,1.08f,.52f,.075f,.10f,.08f,.32f,.19f,.14f);
+  softBall(0,.91f,.42f,.09f,.25f,.12f,.48f,.30f,.20f);
+  softBall(std::sin(gTime*1.8f)*.04f,1.08f,.52f,.075f,.10f,.08f,.32f,.19f,.14f);
  }else{
   float sw=std::sin(gTime*(idleKind==3?4.8f:1.25f)+species*1.7f)*(.035f+(idleKind==3?.035f:0.0f)*idle)+walkS*.035f*w+runS*.07f*run;
-  facetedBall(0,.78f,.30f,.095f,.12f,.22f,furR,furG,furB);facetedBall(sw*.5f,.95f,.47f,.09f,.18f,.17f,furR*1.05f,furG*1.05f,furB*1.05f);
-  facetedBall(sw,1.08f,.50f,.075f,.10f,.10f,.96f,.88f,.76f);
+  softBall(0,.78f,.30f,.095f,.12f,.22f,furR,furG,furB);softBall(sw*.5f,.95f,.47f,.09f,.18f,.17f,furR*1.05f,furG*1.05f,furB*1.05f);
+  softBall(sw,1.08f,.50f,.075f,.10f,.10f,.96f,.88f,.76f);
  }
  glPopMatrix();glPopMatrix();
 }
