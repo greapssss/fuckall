@@ -1754,11 +1754,7 @@ static void drawInteractionPrompt(){
  const char* label=interactionHint();if(!label)return;
  float a=interactionPromptAlpha,pulse=.5f+.5f*std::sin(gTime*2.6f),bob=std::sin(gTime*2.0f)*2.0f;
  const float cx=width*.5f,cy=78.0f+bob,panelW=190.0f,panelH=48.0f;
- glPushAttrib(GL_ALL_ATTRIB_BITS);if(pUseProgram)pUseProgram(0);
- glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glDisable(GL_FOG);
- glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
- glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,width,0,height,-1,1);
- glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
+ beginOverlay(true);
  glColor4f(.28f,.78f,.42f,a*(.055f+.035f*pulse));promptRoundRect(cx-panelW*.5f-7,cy-panelH*.5f-7,cx+panelW*.5f+7,cy+panelH*.5f+7,18.0f);
  glColor4f(.035f,.055f,.052f,a*.88f);promptRoundRect(cx-panelW*.5f,cy-panelH*.5f,cx+panelW*.5f,cy+panelH*.5f,14.0f);
  glColor4f(.18f,.72f,.34f,a*(.22f+.16f*pulse));glBegin(GL_TRIANGLE_FAN);glVertex2f(cx-66,cy);
