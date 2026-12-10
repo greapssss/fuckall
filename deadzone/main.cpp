@@ -1145,7 +1145,7 @@ static void drawHumanShopkeeper(float x,float z,float yaw,float t){
  softBall(0,1.52f,-.005f,.255f,.105f,.24f,.68f,.69f,.67f);
  for(int side=-1;side<=1;side+=2){softBall(side*.225f,1.37f,.005f,.075f,.15f,.18f,.64f,.65f,.63f);softBall(side*.105f,1.34f,-.238f,.058f,.018f,.018f,.57f,.43f,.37f);}
  // Glasses, eyebrows and eyes.
- for(int side=-1;side<=1;side+=2){glPushMatrix();glTranslatef(side*.105f,1.345f,-.252f);glScalef(.085f,.064f,.025f);glutSolidTorus(.12,1.0,6,12);glPopMatrix();softBall(side*.105f,1.35f,-.274f,.025f,.031f,.012f,.16f,.13f,.11f);}
+ for(int side=-1;side<=1;side+=2){float gx=side*.105f;cube(gx,1.405f,-.270f,.16f,.012f,.018f,.28f,.24f,.20f);cube(gx,1.285f,-.270f,.16f,.012f,.018f,.28f,.24f,.20f);cube(gx-side*.075f,1.345f,-.270f,.012f,.12f,.018f,.28f,.24f,.20f);cube(gx+side*.075f,1.345f,-.270f,.012f,.12f,.018f,.28f,.24f,.20f);softBall(gx,1.35f,-.274f,.025f,.031f,.012f,.16f,.13f,.11f);}
  cube(0,1.35f,-.266f,.10f,.018f,.018f,.34f,.29f,.23f);
  // Coat, collar, scarf, buttons and sleeves.
  softBall(0,.99f,-.015f,.405f,.53f,.315f,.35f,.39f,.34f);
