@@ -1241,6 +1241,60 @@ static void drawTVSubtitle(){
  glColor3f(.94f,.91f,.82f);glRasterPos2f(width*.20f,51);glListBase(subtitleFont);const char* msg=lines[tvChannel][line];glCallLists((GLsizei)std::strlen(msg),GL_UNSIGNED_BYTE,msg);
  glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
 }
+static void renderShopBrowse(){
+ float aspect=float(width)/float(height);
+ if(fancy)ensureTargets();
+ if(fancy)pBindFramebuffer(K_FB,rtFbo);
+ glViewport(0,0,fancy?rtW:width,fancy?rtH:height);
+ glClearColor(.105f,.095f,.082f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+ glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
+ glDisable(GL_FOG);glDisable(GL_BLEND);if(pUseProgram)pUseProgram(0);
+ float top=.5f*std::tan(29.0f*PI/180.0f);
+ glMatrixMode(GL_PROJECTION);glLoadIdentity();glFrustum(-top*aspect,top*aspect,-top,top,.25,60);
+ glMatrixMode(GL_MODELVIEW);glLoadIdentity();
+ // Close, slightly elevated customer view, as if leaning over the counter.
+ glTranslatef(0,-2.55f,-10.8f);glRotatef(19,1,0,0);glTranslatef(0,-.15f,0);
+ glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
+ GLfloat amb[4]={.72f,.68f,.60f,1},dif[4]={.90f,.82f,.68f,1},lp[4]={-3,7,4.5f,1};
+ glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightfv(GL_LIGHT0,GL_POSITION,lp);
+ // A broad wooden counter fills the close-up frame.
+ cube(0,1.18f,0,7.9f,.28f,3.35f,.48f,.34f,.24f);
+ cube(0,.62f,0,7.65f,.92f,3.08f,.36f,.23f,.15f);
+ for(int side=-1;side<=1;side+=2)for(int z=-1;z<=1;z+=2)
+  cube(side*3.55f,.62f,z*1.35f,.16f,1.05f,.16f,.28f,.18f,.12f);
+ // Fifteen physical goods arranged in three rows of five.
+ for(int row=0;row<3;++row)for(int col=0;col<5;++col){
+  int idx=row*5+col;float x=(col-2)*1.48f,z=(row-1)*.91f;
+  glDisable(GL_LIGHTING);glLineWidth(idx==shopBrowseSelection?2.4f:1.35f);
+  if(idx==shopBrowseSelection)glColor3f(.98f,.97f,.91f);else glColor3f(.43f,.44f,.43f);
+  glBegin(GL_LINE_LOOP);
+  glVertex3f(x-.61f,1.333f,z-.36f);glVertex3f(x+.61f,1.333f,z-.36f);
+  glVertex3f(x+.61f,1.333f,z+.36f);glVertex3f(x-.61f,1.333f,z+.36f);
+  glEnd();glEnable(GL_LIGHTING);
+  float lift=idx==shopBrowseSelection?.13f+.035f*std::sin(shopBrowseTime*2.7f):0.0f;
+  float spin=idx==shopBrowseSelection?shopBrowseTime*34.0f:float(idx*17);
+  glPushMatrix();glTranslatef(x,1.39f+lift,z);glRotatef(spin,0,1,0);
+  switch(idx%5){
+   case 0:cube(0,.22f,0,.62f,.44f,.48f,.73f,.39f,.24f);cube(0,.46f,0,.48f,.08f,.38f,.88f,.76f,.58f);break;
+   case 1:softBall(0,.25f,0,.31f,.30f,.31f,.72f,.48f,.32f);cube(0,.56f,0,.20f,.10f,.20f,.84f,.72f,.48f);break;
+   case 2:cube(0,.24f,0,.48f,.48f,.48f,.30f,.48f,.55f);cube(0,.50f,0,.42f,.08f,.42f,.82f,.79f,.68f);break;
+   case 3:prism(0,.02f,0,.31f,.55f,7,.66f,.31f,.24f);cube(0,.59f,0,.38f,.08f,.38f,.86f,.77f,.60f);break;
+   default:softBall(0,.23f,0,.38f,.22f,.30f,.43f,.58f,.39f);cube(0,.43f,0,.50f,.08f,.38f,.77f,.67f,.48f);break;
+  }
+  glPopMatrix();
+ }
+ glDisable(GL_LIGHTING);
+ if(fancy){
+  pBindFramebuffer(K_FB,0);glViewport(0,0,width,height);glDisable(GL_DEPTH_TEST);
+  glMatrixMode(GL_PROJECTION);glLoadIdentity();glMatrixMode(GL_MODELVIEW);glLoadIdentity();
+  pUseProgram(progPost);glBindTexture(GL_TEXTURE_2D,rtColor);
+  pUniform1i(pGetUniformLocation(progPost,"uTex"),0);
+  pUniform2f(pGetUniformLocation(progPost,"uRes"),float(rtW),float(rtH));
+  pUniform1f(pGetUniformLocation(progPost,"uTime"),gTime);
+  glBegin(GL_QUADS);glVertex2f(-1,-1);glVertex2f(1,-1);glVertex2f(1,1);glVertex2f(-1,1);glEnd();
+  pUseProgram(0);glEnable(GL_DEPTH_TEST);
+ }
+}
 static void renderInterior(){
  float aspect=float(width)/float(height);
  if(fancy)ensureTargets();
@@ -1494,6 +1548,26 @@ static void update(float dt){
    transitionSwitched=true;
   }
   if(transitionTime>=.36f){transitionActive=false;transitionToBrowse=false;transitionTime=0;transitionSwitched=false;}
+  return;
+ }
+ if(shopBrowseActive){
+  shopBrowseTime+=dt;
+  bool bDown=false;
+  if(xinputGetState){DZ_XINPUT_STATE st{};if(xinputGetState(0,&st)==0)bDown=(st.gamepad.buttons&0x2000)!=0;}
+  if((bDown&&!controllerBWasDown)||keys['B']){
+   transitionActive=true;transitionToBrowse=true;transitionBrowseTarget=false;transitionSwitched=false;transitionTime=0;keys['B']=false;
+  }
+  controllerBWasDown=bDown;
+  bool left=(keys[VK_LEFT]||keys['A']),right=(keys[VK_RIGHT]||keys['D']);
+  bool up=(keys[VK_UP]||keys['W']),down=(keys[VK_DOWN]||keys['S']);
+  WORD dpad=0;if(xinputGetState){DZ_XINPUT_STATE st{};if(xinputGetState(0,&st)==0)dpad=st.gamepad.buttons;}
+  left=left||((dpad&0x0002)!=0);right=right||((dpad&0x0008)!=0);
+  up=up||((dpad&0x0001)!=0);down=down||((dpad&0x0004)!=0);
+  if(left&&!browseLeftWasDown)shopBrowseSelection=(shopBrowseSelection/5)*5+(shopBrowseSelection%5+4)%5;
+  if(right&&!browseRightWasDown)shopBrowseSelection=(shopBrowseSelection/5)*5+(shopBrowseSelection%5+1)%5;
+  if(up&&!browseUpWasDown)shopBrowseSelection=(shopBrowseSelection+10)%15;
+  if(down&&!browseDownWasDown)shopBrowseSelection=(shopBrowseSelection+5)%15;
+  browseLeftWasDown=left;browseRightWasDown=right;browseUpWasDown=up;browseDownWasDown=down;
   return;
  }
  if(interiorActive){
