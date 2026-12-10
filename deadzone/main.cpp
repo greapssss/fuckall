@@ -10,9 +10,13 @@
 #include <windowsx.h>
 #include <gl/GL.h>
 #include <cmath>
-#include <cstdio>
 #include <cstring>
 #include <algorithm>
+
+// Tiny integer formatting avoids pulling the general-purpose printf formatter
+// into this small executable. Buffers are sized at each call site.
+static char* appendUnsigned(char* out,unsigned value){char digits[10];int n=0;do{digits[n++]=char('0'+value%10);value/=10;}while(value);while(n)*out++=digits[--n];return out;}
+static char* appendTwoDigits(char* out,int value){value=value<0?0:value;*out++=char('0'+(value/10)%10);*out++=char('0'+value%10);return out;}
 
 static HWND g_hwnd=nullptr; static HDC g_dc=nullptr; static HGLRC g_gl=nullptr;
 static bool running=true, keys[256]{};
@@ -1724,7 +1728,7 @@ static void renderInterior(){
   glColor4f(.025f,.03f,.035f,.92f);glBegin(GL_QUADS);glVertex2f(width*.28f,height*.25f);glVertex2f(width*.72f,height*.25f);glVertex2f(width*.72f,height*.75f);glVertex2f(width*.28f,height*.75f);glEnd();
   if(subtitleFont){glListBase(subtitleFont);glColor3f(.92f,.89f,.80f);
    const char* title="WARDROBE - CHOOSE YOUR CLOTHES";glRasterPos2f(width*.32f,height*.68f);glCallLists((GLsizei)std::strlen(title),GL_UNSIGNED_BYTE,title);
-   for(int i=0;i<4;++i){char line[96];std::sprintf(line,"%d  %s%s",i+1,outfitNames[i],i==outfitStyle?"   < SELECTED >":"");glRasterPos2f(width*.34f,height*(.59f-i*.075f));glCallLists((GLsizei)std::strlen(line),GL_UNSIGNED_BYTE,line);}
+   for(int i=0;i<4;++i){char line[96];char* p=line;p=appendUnsigned(p,unsigned(i+1));*p++=' ';*p++=' ';const char* name=outfitNames[i];while(*name)*p++=*name++;if(i==outfitStyle){const char* selected="   < SELECTED >";while(*selected)*p++=*selected++;}*p=0;glRasterPos2f(width*.34f,height*(.59f-i*.075f));glCallLists((GLsizei)(p-line),GL_UNSIGNED_BYTE,line);}
    const char* hint="PRESS 1-4 TO CHANGE | E TO CLOSE";glRasterPos2f(width*.32f,height*.31f);glCallLists((GLsizei)std::strlen(hint),GL_UNSIGNED_BYTE,hint);
   }
   glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
@@ -1772,7 +1776,7 @@ static void drawInteractionPrompt(){
 }
 static void drawClockOverlay(){
  if(!subtitleFont||inventoryAnim>.01f)return;
- int hh=int(worldHour),mm=int((worldHour-hh)*60.0f);char clock[64];std::sprintf(clock,"DAY %02d   %02d:%02d",dayNumber,hh,mm);
+ int hh=int(worldHour),mm=int((worldHour-hh)*60.0f);char clock[64];char* cp=clock;const char* dayLabel="DAY ";while(*dayLabel)*cp++=*dayLabel++;cp=appendTwoDigits(cp,dayNumber);*cp++=' ';*cp++=' ';*cp++=' ';cp=appendTwoDigits(cp,hh);*cp++=':';cp=appendTwoDigits(cp,mm);*cp=0;
  glPushAttrib(GL_ALL_ATTRIB_BITS);if(pUseProgram)pUseProgram(0);
  glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
  glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,width,0,height,-1,1);
