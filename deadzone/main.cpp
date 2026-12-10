@@ -1542,7 +1542,7 @@ static void update(float dt){
  if(transitionActive){
   transitionTime+=dt;
   if(!transitionSwitched&&transitionTime>=.18f){
-   if(transitionToBrowse){shopBrowseActive=transitionBrowseTarget;shopBrowseTime=0;shopBrowseSelection=0;}
+   if(transitionToBrowse){shopBrowseActive=transitionBrowseTarget;shopBrowseTime=0;shopBrowseSelection=0;controllerBWasDown=false;browseLeftWasDown=browseRightWasDown=browseUpWasDown=browseDownWasDown=false;}
    else if(transitionToInterior)enterNearbyInterior();else leaveInterior();
    transitionTime=.18f; // hold a fully black frame while the scene changes
    transitionSwitched=true;
