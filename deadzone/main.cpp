@@ -141,7 +141,8 @@ static const CityBlock shops[]={
  { 14.0f,21.5f,6.4f,5.0f,3.7f,.46f,.57f,.59f},
  { 17.0f,-27.5f,7.2f,5.8f,3.9f,.43f,.55f,.59f},
  {-17.0f,-27.5f,7.0f,5.6f,3.8f,.42f,.52f,.37f},
- {  0.0f, 20.5f,6.8f,5.4f,3.8f,.56f,.38f,.27f}
+ {  0.0f, 20.5f,6.8f,5.4f,3.8f,.56f,.38f,.27f},
+ { 31.0f, -7.0f,7.4f,6.0f,4.0f,.34f,.27f,.23f}
 };
 static const int NSHOP=int(sizeof(shops)/sizeof(shops[0]));
 struct Road{float ax,az,bx,bz;};
@@ -519,7 +520,13 @@ static void drawShop(const CityBlock&B,int index){
  cube(B.x+B.w*.38f,y+3.0f,B.z+B.d*.5f+.55f,.85f,.62f,.12f,.77f,.58f,.31f);
  cube(B.x+B.w*.38f,y+3.0f,B.z+B.d*.5f+.64f,.62f,.38f,.04f,.94f,.85f,.67f);
  cube(B.x-B.w*.48f,y+2.55f,B.z+B.d*.5f+.30f,.18f,.38f,.18f,.96f,.70f,.34f,.08f);
- if(index==4){cube(B.x,y+B.h+.48f,B.z+B.d*.5f+.34f,B.w*.92f,.16f,.92f,.40f,.25f,.17f);cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.82f,1.45f,.86f,.18f,.31f,.20f,.14f);cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.94f,1.05f,.48f,.04f,.91f,.80f,.63f);facetedBall(B.x-.18f,y+B.h+1.08f,B.z+B.d*.5f+.98f,.22f,.28f,.07f,.93f,.83f,.65f);cube(B.x+.35f,y+B.h+1.10f,B.z+B.d*.5f+.98f,.34f,.22f,.08f,.30f,.19f,.13f);for(int i=0;i<3;++i){float x=B.x-2.65f+i*2.65f;cube(x,y+.42f,B.z+B.d*.5f+.72f,.90f,.72f,.88f,.40f,.25f,.16f);cube(x,y+.82f,B.z+B.d*.5f+.72f,.94f,.10f,.92f,.68f,.47f,.29f);cube(x,y+1.28f,B.z+B.d*.5f+.72f,.08f,.82f,.08f,.25f,.16f,.11f);facetedBall(x,y+1.72f,B.z+B.d*.5f+.72f,.48f,.42f,.45f,.36f,.23f,.16f);}}else if(index==2){cube(B.x,y+B.h+.48f,B.z+B.d*.5f+.34f,B.w*.92f,.16f,.92f,.28f,.43f,.48f);for(int k=-3;k<=3;++k)cube(B.x+k*.46f,y+B.h+.37f,B.z+B.d*.5f+.78f,.22f,.28f,.08f,(k&1)?.88f:.96f,(k&1)?.86f:.93f,(k&1)?.72f:.78f);cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.82f,1.35f,.86f,.18f,.25f,.31f,.29f);facetedBall(B.x-.12f,y+B.h+1.08f,B.z+B.d*.5f+.94f,.42f,.20f,.08f,.72f,.80f,.76f);spike(B.x+.27f,y+B.h+1.08f,B.z+B.d*.5f+.94f,1,0,0,.38f,.16f,.72f,.80f,.76f);for(int i=0;i<3;++i){float x=B.x-2.8f+i*2.8f;cube(x,y+.34f,B.z+B.d*.5f+.65f,.82f,.68f,.78f,.48f,.32f,.20f);cube(x,y+.70f,B.z+B.d*.5f+.65f,.86f,.08f,.82f,.72f,.54f,.34f);}}else if(index==3){cube(B.x,y+B.h+.48f,B.z+B.d*.5f+.34f,B.w*.92f,.16f,.92f,.31f,.48f,.30f);for(int k=-3;k<=3;++k)cube(B.x+k*.46f,y+B.h+.37f,B.z+B.d*.5f+.78f,.22f,.28f,.08f,(k&1)?.74f:.91f,(k&1)?.83f:.72f,.38f);cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.82f,1.35f,.86f,.18f,.31f,.40f,.25f);cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.94f,.95f,.48f,.04f,.78f,.83f,.62f);for(int i=0;i<3;++i){float x=B.x-2.8f+i*2.8f;cube(x,y+.34f,B.z+B.d*.5f+.65f,.82f,.68f,.78f,.48f,.32f,.20f);cube(x,y+.70f,B.z+B.d*.5f+.65f,.86f,.08f,.82f,.72f,.54f,.34f);}}
+ if(index==4){cube(B.x,y+B.h+.48f,B.z+B.d*.5f+.34f,B.w*.92f,.16f,.92f,.40f,.25f,.17f);cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.82f,1.45f,.86f,.18f,.31f,.20f,.14f);cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.94f,1.05f,.48f,.04f,.91f,.80f,.63f);facetedBall(B.x-.18f,y+B.h+1.08f,B.z+B.d*.5f+.98f,.22f,.28f,.07f,.93f,.83f,.65f);cube(B.x+.35f,y+B.h+1.10f,B.z+B.d*.5f+.98f,.34f,.22f,.08f,.30f,.19f,.13f);for(int i=0;i<3;++i){float x=B.x-2.65f+i*2.65f;cube(x,y+.42f,B.z+B.d*.5f+.72f,.90f,.72f,.88f,.40f,.25f,.16f);cube(x,y+.82f,B.z+B.d*.5f+.72f,.94f,.10f,.92f,.68f,.47f,.29f);cube(x,y+1.28f,B.z+B.d*.5f+.72f,.08f,.82f,.08f,.25f,.16f,.11f);facetedBall(x,y+1.72f,B.z+B.d*.5f+.72f,.48f,.42f,.45f,.36f,.23f,.16f);}}else if(index==2){cube(B.x,y+B.h+.48f,B.z+B.d*.5f+.34f,B.w*.92f,.16f,.92f,.28f,.43f,.48f);for(int k=-3;k<=3;++k)cube(B.x+k*.46f,y+B.h+.37f,B.z+B.d*.5f+.78f,.22f,.28f,.08f,(k&1)?.88f:.96f,(k&1)?.86f:.93f,(k&1)?.72f:.78f);cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.82f,1.35f,.86f,.18f,.25f,.31f,.29f);facetedBall(B.x-.12f,y+B.h+1.08f,B.z+B.d*.5f+.94f,.42f,.20f,.08f,.72f,.80f,.76f);spike(B.x+.27f,y+B.h+1.08f,B.z+B.d*.5f+.94f,1,0,0,.38f,.16f,.72f,.80f,.76f);for(int i=0;i<3;++i){float x=B.x-2.8f+i*2.8f;cube(x,y+.34f,B.z+B.d*.5f+.65f,.82f,.68f,.78f,.48f,.32f,.20f);cube(x,y+.70f,B.z+B.d*.5f+.65f,.86f,.08f,.82f,.72f,.54f,.34f);}}else if(index==3){cube(B.x,y+B.h+.48f,B.z+B.d*.5f+.34f,B.w*.92f,.16f,.92f,.31f,.48f,.30f);for(int k=-3;k<=3;++k)cube(B.x+k*.46f,y+B.h+.37f,B.z+B.d*.5f+.78f,.22f,.28f,.08f,(k&1)?.74f:.91f,(k&1)?.83f:.72f,.38f);cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.82f,1.35f,.86f,.18f,.31f,.40f,.25f);cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.94f,.95f,.48f,.04f,.78f,.83f,.62f);for(int i=0;i<3;++i){float x=B.x-2.8f+i*2.8f;cube(x,y+.34f,B.z+B.d*.5f+.65f,.82f,.68f,.78f,.48f,.32f,.20f);cube(x,y+.70f,B.z+B.d*.5f+.65f,.86f,.08f,.82f,.72f,.54f,.34f);}}else if(index==5){
+  cube(B.x,y+B.h+.48f,B.z+B.d*.5f+.34f,B.w*.94f,.18f,.96f,.27f,.20f,.16f);
+  cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.84f,1.75f,.88f,.18f,.23f,.16f,.12f);
+  cube(B.x,y+B.h+1.08f,B.z+B.d*.5f+.96f,1.35f,.52f,.035f,.88f,.73f,.48f);
+  for(int i=-3;i<=3;++i){float x=B.x+i*.46f;cube(x,y+B.h+.39f,B.z+B.d*.5f+.82f,.24f,.28f,.09f,(i&1)?.68f:.82f,.36f,.20f);}
+  for(int side=-1;side<=1;side+=2){cube(B.x+side*2.45f,y+1.12f,B.z+B.d*.5f+.48f,.16f,1.65f,.16f,.30f,.19f,.13f);facetedBall(B.x+side*2.45f,y+2.10f,B.z+B.d*.5f+.48f,.34f,.28f,.34f,1.0f,.68f,.36f);}
+ }
 }
 static void drawInteriorShelf(float x,float z,float w){
  glPushMatrix();glTranslatef(x,0,z);
@@ -619,6 +626,14 @@ static void drawInteriorRoom(){
   for(int side=-1;side<=1;side+=2){float x=side*3.65f;cube(x,.42f,1.1f,1.65f,.78f,1.65f,.37f,.23f,.15f);cube(x,.84f,1.1f,1.72f,.10f,1.72f,.65f,.45f,.28f);cube(x,1.25f,1.1f,.08f,.78f,.08f,.27f,.18f,.12f);facetedBall(x,1.70f,1.1f,.46f,.40f,.44f,.42f,.27f,.18f);}
   for(int i=0;i<3;++i){float x=-3.5f+i*3.5f;cube(x,.44f,2.95f,1.10f,.12f,1.10f,.53f,.34f,.22f);cube(x,.85f,2.95f,.10f,.78f,.10f,.30f,.20f,.13f);facetedBall(x,1.55f,2.95f,.34f,.32f,.34f,.48f,.30f,.20f);}
   for(int i=-1;i<=1;++i){cube(i*3.2f,3.05f,-.6f,.24f,.12f,.24f,.24f,.18f,.12f);facetedBall(i*3.2f,2.88f,-.6f,.22f,.18f,.22f,1,.70f,.40f);}
+ }else if(interiorKind==7){
+  // A separate neighbourhood pub: dark timber, warm lamps, a long bar and snug seating.
+  cube(0,wallH*.5f,-5,12,wallH,.22f,.30f,.22f,.18f);cube(-6,wallH*.5f,0,.22f,wallH,10,.27f,.19f,.16f);cube(6,wallH*.5f,0,.22f,wallH,10,.27f,.19f,.16f);cube(-3.65f,wallH*.5f,5,4.7f,wallH,.22f,.30f,.22f,.18f);cube(3.65f,wallH*.5f,5,4.7f,wallH,.22f,.30f,.22f,.18f);cube(0,3.4f,5,2.55f,.30f,.24f,.30f,.22f,.18f);
+  cube(0,.66f,-2.85f,9.0f,1.28f,1.35f,.28f,.16f,.11f);cube(0,1.34f,-2.85f,9.2f,.16f,1.52f,.48f,.31f,.18f);
+  cube(0,2.55f,-4.76f,8.7f,1.20f,.12f,.20f,.13f,.10f);for(int i=0;i<8;++i){float x=-3.55f+i*1.02f;cube(x,2.55f,-4.62f,.34f,.62f,.16f,.43f,.27f,.15f);facetedBall(x,2.98f,-4.60f,.18f,.16f,.16f,(i%2)?.60f:.78f,.35f,.19f);}
+  for(int i=-2;i<=2;++i){float x=i*1.55f;cube(x,.48f,.25f,.76f,.12f,.76f,.42f,.27f,.16f);cube(x,.90f,.25f,.10f,.78f,.10f,.27f,.18f,.12f);facetedBall(x,1.42f,.25f,.32f,.32f,.32f,.38f,.24f,.15f);}
+  cube(-4.85f,1.75f,-.65f,.10f,2.8f,7.5f,.22f,.15f,.12f);for(int i=0;i<5;++i){float z=-3.0f+i*1.2f;cube(-4.65f,1.65f,z,.28f,.48f,.25f,.58f,.35f,.18f);}
+  for(int side=-1;side<=1;side+=2){cube(side*4.9f,3.05f,-.5f,.24f,.12f,.24f,.25f,.17f,.11f);facetedBall(side*4.9f,2.86f,-.5f,.23f,.18f,.23f,1.0f,.60f,.30f);}
  }else if(interiorKind==3){
   // Roofless garage workshop with a clear central aisle.
   cube(0,wallH*.5f,-5.0f,12.0f,wallH,.22f,.39f,.40f,.40f);
@@ -736,7 +751,7 @@ static bool enterNearbyInterior(){
  float best=3.0f;int kind=0;
  for(int i=0;i<NSHOP;++i){
   float dx=px-shops[i].x,dz=pz-(shops[i].z+shops[i].d*.5f+1.35f);
-  float d=std::sqrt(dx*dx+dz*dz);if(d<best){best=d;kind=(i==2?4:(i==3?5:(i==4?6:1)));}
+  float d=std::sqrt(dx*dx+dz*dz);if(d<best){best=d;kind=(i==2?4:(i==3?5:(i==4?6:(i==5?7:1))));}
  }
  for(int i=0;i<NH;++i){
   float x,z;doorPos(i,1.8f,x,z);float dx=px-x,dz=pz-z,d=std::sqrt(dx*dx+dz*dz);
@@ -986,6 +1001,7 @@ static void buildWorld(){
 // ---------------------------------------------------------------- characters (shared articulated rig)
 enum CharacterSpecies{SPECIES_CAT=0,SPECIES_BEAR=1,SPECIES_BUNNY=2,SPECIES_RACCOON=3,SPECIES_SQUIRREL=4,SPECIES_DOG=5};
 struct TownNPC{int species;float x,z,homeX,homeZ,yaw,targetX,targetZ,wait,phase,idle;};
+struct TownNPC{int species;float x,z,homeX,homeZ,yaw,targetX,targetZ,wait,phase,idle;int schedulePeriod,routeStage;bool focused;};
 static TownNPC townNPCs[]={
  {SPECIES_RACCOON,-29.0f,18.0f,-29.0f,18.0f,0,0,0,1.2f,0,0},
  {SPECIES_SQUIRREL,-20.0f,18.0f,-20.0f,18.0f,1,0,0,2.4f,1,0},
@@ -998,28 +1014,54 @@ static TownNPC townNPCs[]={
  {SPECIES_SQUIRREL,-12.0f,24.0f,-12.0f,24.0f,1.2f,0,0,3.0f,8,0},
  {SPECIES_CAT,2.0f,24.0f,2.0f,24.0f,-1.0f,0,0,2.0f,9,0},
  {SPECIES_BEAR,22.0f,17.0f,22.0f,17.0f,2.2f,0,0,3.4f,10,0},
- {SPECIES_BUNNY,32.0f,17.0f,32.0f,17.0f,-.7f,0,0,1.6f,11,0}
+ {SPECIES_BUNNY,32.0f,17.0f,32.0f,17.0f,-.7f,0,0,1.6f,11,0,-1,0,false}
 };
 static constexpr int TOWN_NPC_COUNT=int(sizeof(townNPCs)/sizeof(townNPCs[0]));
 static int nearbyNPCIndex(){if(interiorActive)return -1;int best=-1;float bd=2.35f;for(int i=0;i<TOWN_NPC_COUNT;++i){const TownNPC&n=townNPCs[i];float dx=n.x-px,dz=n.z-pz,d=std::sqrt(dx*dx+dz*dz);if(d<bd){bd=d;best=i;}}return best;}
 static bool beginTalkWithNearbyNPC(){int i=nearbyNPCIndex();if(i<0)return false;conversationNPC=i;conversationActive=true;conversationChoice=0;conversationReply=-1;conversationTime=0;conversationAnim=0;moveVX=moveVZ=0;walkWeight=runWeight=0;return true;}
 static void chooseConversationReply(){if(!conversationActive||conversationNPC<0)return;conversationReply=conversationChoice;if(conversationChoice==2){townNPCs[conversationNPC].wait=0.0f;conversationActive=false;return;}conversationChoice=(conversationChoice+1)%3;}
+static void npcScheduleDestination(int index,TownNPC&n,int period){
+ float tx=n.homeX,tz=n.homeZ;
+ if(period==1){int shop=(index*3+1)%std::max(1,NSHOP-1);tx=shops[shop].x;tz=shops[shop].z+shops[shop].d*.5f+2.0f;}
+ else if(period==2){int choice=index%4;if(choice==0){tx=shops[4].x;tz=shops[4].z+shops[4].d*.5f+2.0f;}else if(choice==1){tx=0;tz=-13.0f;}else if(choice==2){tx=shops[1].x;tz=shops[1].z+shops[1].d*.5f+2.0f;}else{tx=20.0f;tz=-27.0f;}}
+ else if(period==3){if(index%3==0){tx=shops[0].x;tz=shops[0].z+shops[0].d*.5f+2.0f;}else if(index%3==1){tx=shops[3].x;tz=shops[3].z+shops[3].d*.5f+2.0f;}else{tx=0;tz=-13.0f;}}
+ else if(period==4){if(index%3==0){tx=shops[5].x;tz=shops[5].z+shops[5].d*.5f+2.0f;}else if(index%3==1){tx=shops[4].x;tz=shops[4].z+shops[4].d*.5f+2.0f;}else{tx=20.0f;tz=-27.0f;}}
+ float rx,rz;nearestRoadPoint(n.x,n.z,rx,rz);n.targetX=rx;n.targetZ=rz;n.routeStage=0;
+ n.schedulePeriod=period;n.wait=-1.0f;
+ // Keep the intended stop as a compact second waypoint after reaching the street.
+ n.homeX=n.homeX; n.homeZ=n.homeZ;
+ n.idle+=0.0f;
+ // Store final destination in the extra route fields encoded by target when routeStage changes.
+ n.routeStage=0;
+ static float destinations[TOWN_NPC_COUNT][2];
+ destinations[index][0]=tx;destinations[index][1]=tz;
+}
+static float npcDestinations[TOWN_NPC_COUNT][2]{};
+static void setNPCSchedule(int index,TownNPC&n,int period){
+ float tx=n.homeX,tz=n.homeZ;
+ if(period==1){int shop=(index*3+1)%5;tx=shops[shop].x;tz=shops[shop].z+shops[shop].d*.5f+2.0f;}
+ else if(period==2){int choice=index%4;if(choice==0){tx=shops[4].x;tz=shops[4].z+shops[4].d*.5f+2.0f;}else if(choice==1){tx=0;tz=-13.0f;}else if(choice==2){tx=shops[1].x;tz=shops[1].z+shops[1].d*.5f+2.0f;}else{tx=20.0f;tz=-27.0f;}}
+ else if(period==3){if(index%3==0){tx=shops[0].x;tz=shops[0].z+shops[0].d*.5f+2.0f;}else if(index%3==1){tx=shops[3].x;tz=shops[3].z+shops[3].d*.5f+2.0f;}else{tx=0;tz=-13.0f;}}
+ else if(period==4){if(index%3==0){tx=shops[5].x;tz=shops[5].z+shops[5].d*.5f+2.0f;}else if(index%3==1){tx=shops[4].x;tz=shops[4].z+shops[4].d*.5f+2.0f;}else{tx=20.0f;tz=-27.0f;}}
+ npcDestinations[index][0]=tx;npcDestinations[index][1]=tz;
+ float rx,rz;nearestRoadPoint(n.x,n.z,rx,rz);n.targetX=rx;n.targetZ=rz;n.routeStage=0;n.schedulePeriod=period;n.wait=-1.0f;
+}
 static void updateTownNPCs(float dt){
+ int period=worldHour<6.0f?0:(worldHour<9.0f?1:(worldHour<13.0f?2:(worldHour<17.0f?3:(worldHour<22.0f?4:5))));
  for(int i=0;i<TOWN_NPC_COUNT;++i){TownNPC&n=townNPCs[i];n.idle+=dt;
+  float pdx=n.x-px,pdz=n.z-pz;n.focused=!interiorActive&&(pdx*pdx+pdz*pdz<24.0f*24.0f);
   if(conversationActive&&i==conversationNPC){float dx=px-n.x,dz=pz-n.z;n.yaw=std::atan2(-dx,-dz);n.wait=1.0f;n.phase+=dt*.35f;continue;}
-  if(n.wait>=0.0f){
-   n.wait-=dt;n.phase+=dt*.35f;
-   if(n.wait<=0.0f){
-    float a=rr(0.0f,2.0f*PI),r=rr(1.0f,4.0f);
-    float tx=n.homeX+std::cos(a)*r,tz=n.homeZ+std::sin(a)*r;
-    if(npcClear(tx,tz)){n.targetX=tx;n.targetZ=tz;n.wait=-1.0f;}
-    else n.wait=rr(1.5f,4.5f);
-   }
-  }else{
-   float dx=n.targetX-n.x,dz=n.targetZ-n.z,d=std::sqrt(dx*dx+dz*dz);
-   if(d<.16f||!npcClear(n.x+dx*.05f,n.z+dz*.05f)){n.wait=rr(2.0f,6.0f);continue;}
-   float step=std::min(d,.72f*dt);n.x+=dx/d*step;n.z+=dz/d*step;n.yaw=std::atan2(-dx,-dz);n.phase+=dt*5.2f;
+  if(n.schedulePeriod!=period)setNPCSchedule(i,n,period);
+  if(n.wait>=0.0f){n.wait-=dt;n.phase+=dt*.35f;if(n.wait<=0.0f){float a=rr(0.0f,2.0f*PI),r=n.focused?2.0f:3.5f;float tx=n.x+std::cos(a)*r,tz=n.z+std::sin(a)*r;if(npcClear(tx,tz)){n.targetX=tx;n.targetZ=tz;n.routeStage=2;n.wait=-1.0f;}else n.wait=rr(1.5f,4.0f);}continue;}
+  float dx=n.targetX-n.x,dz=n.targetZ-n.z,d=std::sqrt(dx*dx+dz*dz);
+  if(d<.28f){
+   if(n.routeStage==0){n.targetX=npcDestinations[i][0];n.targetZ=npcDestinations[i][1];n.routeStage=1;continue;}
+   n.wait=rr(n.focused?5.0f:8.0f,n.focused?10.0f:18.0f);n.phase+=dt*.35f;continue;
   }
+  if(!npcClear(n.x+dx*std::min(1.0f,.12f/std::max(d,.001f)),n.z+dz*std::min(1.0f,.12f/std::max(d,.001f)))){
+   float rx,rz;nearestRoadPoint(n.x,n.z,rx,rz);if(std::fabs(rx-n.x)+std::fabs(rz-n.z)>.5f){n.targetX=rx;n.targetZ=rz;n.routeStage=0;}else n.wait=rr(2.0f,4.0f);continue;
+  }
+  float speed=n.focused?.82f:.48f;float step=std::min(d,speed*dt);n.x+=dx/d*step;n.z+=dz/d*step;n.yaw=std::atan2(-dx,-dz);n.phase+=dt*5.2f;
  }
 }
 static int playerSpecies=SPECIES_CAT;
@@ -1663,7 +1705,7 @@ static void renderInterior(){
  GLfloat amb[4]={.68f,.62f,.54f,1},dif[4]={.82f,.72f,.58f,1},lp[4]={-2.8f,6.5f,3.5f,1};
  glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightfv(GL_LIGHT0,GL_POSITION,lp);
  drawInteriorRoom();
- if(interiorKind==4)drawRigCharacter(SPECIES_CAT,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==5)drawRigCharacter(SPECIES_RACCOON,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==6)drawRigCharacter(SPECIES_BUNNY,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==1)drawHumanShopkeeper(0.0f,-1.62f,PI,shopBrowseTime);
+ if(interiorKind==4)drawRigCharacter(SPECIES_CAT,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==5)drawRigCharacter(SPECIES_RACCOON,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==6)drawRigCharacter(SPECIES_BUNNY,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==7)drawRigCharacter(SPECIES_BEAR,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==1)drawHumanShopkeeper(0.0f,-1.62f,PI,shopBrowseTime);
  drawRigCharacter(playerSpecies,px,pz,facing,walkPhase,runPhase,walkWeight,runWeight,idleVariant[playerSpecies],idleClock[playerSpecies],inventoryAnim,inventoryTime);
  glDisable(GL_LIGHTING);
  if(fancy){
