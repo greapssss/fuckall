@@ -16,7 +16,7 @@
 // Tiny integer formatting avoids pulling the general-purpose printf formatter
 // into this small executable. Buffers are sized at each call site.
 static char* appendUnsigned(char* out,unsigned value){char digits[10];int n=0;do{digits[n++]=char('0'+value%10);value/=10;}while(value);while(n)*out++=digits[--n];return out;}
-static char* appendTwoDigits(char* out,int value){value=value<0?0:value;*out++=char('0'+(value/10)%10);*out++=char('0'+value%10);return out;}
+static char* appendTwoDigits(char* out,int value){if(value<0){*out++='-';return appendUnsigned(out,unsigned(-value));}if(value<10)*out++='0';return appendUnsigned(out,unsigned(value));}
 
 static HWND g_hwnd=nullptr; static HDC g_dc=nullptr; static HGLRC g_gl=nullptr;
 static bool running=true, keys[256]{};
