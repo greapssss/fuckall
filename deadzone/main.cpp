@@ -1500,6 +1500,73 @@ static void drawClockOverlay(){
  glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
 }
 
+static void renderInventoryPanel(){
+ if(inventoryAnim<.002f)return;
+ const int panelW=std::max(1,int(width*.44f)),panelX=width-int(panelW*inventoryAnim);
+ glPushAttrib(GL_ALL_ATTRIB_BITS);
+ glEnable(GL_SCISSOR_TEST);glScissor(panelX,0,panelW,height);
+ glViewport(panelX,0,panelW,height);glClearColor(.055f,.067f,.066f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+ glDisable(GL_FOG);glDisable(GL_BLEND);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
+ if(pUseProgram)pUseProgram(0);
+ float aspect=float(panelW)/float(height),top=.5f*std::tan(29.0f*PI/180.0f);
+ glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glFrustum(-top*aspect,top*aspect,-top,top,.25,40);
+ glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
+ glTranslatef(0,-1.25f,-8.1f);glRotatef(17,1,0,0);
+ glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
+ GLfloat amb[4]={.70f,.65f,.57f,1},dif[4]={.92f,.84f,.72f,1},lp[4]={-2,6,4,1};
+ glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightfv(GL_LIGHT0,GL_POSITION,lp);
+ // Open canvas backpack: padded shell, dark lining, folded rim and front pocket.
+ cube(0,.05f,0,4.05f,.82f,2.35f,.34f,.22f,.15f);
+ cube(0,.48f,0,3.48f,.10f,1.78f,.105f,.09f,.075f);
+ cube(0,.53f,-.91f,3.65f,.22f,.20f,.52f,.34f,.22f);
+ cube(0,.53f,.91f,3.65f,.22f,.20f,.52f,.34f,.22f);
+ cube(-1.72f,.53f,0,.20f,.22f,1.72f,.47f,.30f,.20f);
+ cube(1.72f,.53f,0,.20f,.22f,1.72f,.47f,.30f,.20f);
+ cube(0,-.28f,1.13f,1.65f,.42f,.16f,.42f,.27f,.18f);
+ cube(0,-.24f,1.225f,1.42f,.30f,.035f,.25f,.16f,.11f);
+ static const float itemX[8]={-1.28f,-.43f,.43f,1.28f,-1.28f,-.43f,.43f,1.28f};
+ static const float itemZ[8]={-.43f,-.43f,-.43f,-.43f,.48f,.48f,.48f,.48f};
+ static const char* itemNames[8]={"THERMOS","NOTEBOOK","APPLE","FLASHLIGHT","KEYS","SCARF","FOLDED MAP","TIN"};
+ for(int i=0;i<8;++i){
+  float x=itemX[i],z=itemZ[i],selected=i==inventorySelection?1.0f:0.0f;
+  glDisable(GL_LIGHTING);glLineWidth(selected?2.5f:1.0f);glColor3f(selected?.96f:.38f,selected?.91f:.40f,selected?.72f:.39f);
+  glBegin(GL_LINE_LOOP);glVertex3f(x-.34f,.67f,z-.31f);glVertex3f(x+.34f,.67f,z-.31f);glVertex3f(x+.34f,.67f,z+.31f);glVertex3f(x-.34f,.67f,z+.31f);glEnd();glEnable(GL_LIGHTING);
+  float lift=selected?.13f+.025f*std::sin(inventoryTime*2.8f):0.0f;
+  glPushMatrix();glTranslatef(x,.72f+lift,z);glRotatef(selected?std::sin(inventoryTime*1.3f)*5.0f:float(i*9),0,1,0);
+  switch(i){
+   case 0:cube(0,.27f,0,.27f,.54f,.25f,.67f,.70f,.67f);cube(0,.57f,0,.20f,.09f,.20f,.30f,.32f,.31f);break;
+   case 1:cube(0,.18f,0,.48f,.34f,.10f,.30f,.38f,.35f);cube(0,.19f,-.065f,.43f,.28f,.018f,.78f,.72f,.57f);break;
+   case 2:softBall(0,.25f,0,.25f,.25f,.23f,.72f,.25f,.19f);cube(0,.50f,0,.045f,.12f,.045f,.30f,.22f,.12f);break;
+   case 3:cube(0,.16f,0,.48f,.16f,.16f,.23f,.26f,.26f);softBall(.24f,.16f,0,.09f,.12f,.12f,.77f,.72f,.55f);break;
+   case 4:glDisable(GL_LIGHTING);glColor3f(.78f,.68f,.42f);glBegin(GL_LINE_LOOP);for(int k=0;k<20;++k){float a=2*PI*k/20;glVertex3f(std::cos(a)*.18f,.18f,std::sin(a)*.18f);}glEnd();glEnable(GL_LIGHTING);cube(.22f,.18f,0,.17f,.07f,.12f,.68f,.58f,.37f);break;
+   case 5:cube(0,.10f,0,.48f,.17f,.34f,.48f,.24f,.18f);cube(.04f,.25f,.02f,.38f,.12f,.28f,.62f,.37f,.27f);break;
+   case 6:cube(0,.10f,0,.48f,.10f,.35f,.76f,.69f,.50f);cube(0,.17f,0,.42f,.035f,.29f,.42f,.52f,.39f);break;
+   default:cube(0,.22f,0,.32f,.42f,.30f,.58f,.62f,.56f);cube(0,.44f,0,.28f,.06f,.26f,.36f,.38f,.34f);break;
+  }
+  glPopMatrix();
+ }
+ glDisable(GL_LIGHTING);
+ glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopMatrix();
+ glViewport(0,0,width,height);glDisable(GL_DEPTH_TEST);glDisable(GL_SCISSOR_TEST);
+ glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,width,0,height,-1,1);
+ glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
+ glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+ // Header and footer bands frame the second camera without obscuring the backpack.
+ glColor4f(.018f,.026f,.027f,.82f);glBegin(GL_QUADS);
+ glVertex2f(panelX, height-88);glVertex2f(width,height-88);glVertex2f(width,height);glVertex2f(panelX,height);
+ glVertex2f(panelX,0);glVertex2f(width,0);glVertex2f(width,92);glVertex2f(panelX,92);glEnd();
+ glColor4f(.62f,.49f,.34f,.95f);glBegin(GL_QUADS);glVertex2f(panelX+5,0);glVertex2f(panelX+8,0);glVertex2f(panelX+8,height);glVertex2f(panelX+5,height);glEnd();
+ if(subtitleFont){
+  glListBase(subtitleFont);glColor3f(.94f,.88f,.76f);
+  const char* title="BACKPACK";glRasterPos2f(panelX+28,height-46);glCallLists((GLsizei)std::strlen(title),GL_UNSIGNED_BYTE,title);
+  glColor3f(.60f,.65f,.61f);const char* sub="PERSONAL BELONGINGS";glRasterPos2f(panelX+29,height-68);glCallLists((GLsizei)std::strlen(sub),GL_UNSIGNED_BYTE,sub);
+  static const char* names[8]={"THERMOS","NOTEBOOK","APPLE","FLASHLIGHT","KEYS","SCARF","FOLDED MAP","TIN"};
+  const char* selected=names[inventorySelection];glColor3f(.95f,.89f,.75f);glRasterPos2f(panelX+28,70);glCallLists((GLsizei)std::strlen(selected),GL_UNSIGNED_BYTE,selected);
+  glColor3f(.60f,.65f,.61f);const char* hint="D-PAD / ARROWS  SELECT     Y / B  CLOSE";glRasterPos2f(panelX+28,42);glCallLists((GLsizei)std::strlen(hint),GL_UNSIGNED_BYTE,hint);
+ }
+ glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);
+ glPopAttrib();
+}
 static void render(){
  if(shopBrowseActive){renderShopBrowse();return;}
  if(interiorActive){renderInterior();return;}
