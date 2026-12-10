@@ -29,8 +29,8 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted)
 </style></head><body>
 <header><div class="brand">LITTLE TOWN <span>／ TEXTURE STUDIO</span></div>
 <button id="newDoc">Новый</button><button id="openProject">Открыть проект</button><button id="saveProject">Сохранить проект</button><button id="exportTexture">Экспорт DZT1</button><button id="importImage">Импорт исходника</button>
-<input id="projectFile" type="file" accept=".json,.lttex" hidden><input id="imageFile" type="file" accept="image/*" hidden>
-<div style="flex:1"></div><span class="hint">v0.1 · локальный редактор</span></header>
+<input id="projectFile" type="file" accept=".ltproj" hidden><input id="imageFile" type="file" accept="image/*" hidden>
+<div style="flex:1"></div><span class="hint">v0.2 · локальный редактор</span></header>
 <div class="workspace">
 <nav class="tools">
 <button class="tool active" data-tool="brush" title="Кисть (B)"><b>✎</b>Кисть</button>
@@ -122,7 +122,7 @@ let out=new Uint8Array(10+palette.length*4+runs.length);out.set([68,90,84,49,W&2
 $('exportTexture').onclick=exportDZT;
 $('saveProject').onclick=async()=>{let data={format:'LTPR',version:2,width:W,height:H,layers:saveProjectData()};let raw=new TextEncoder().encode(JSON.stringify(data));if(!('CompressionStream'in window)){alert('Нужен современный браузер с поддержкой gzip');return}let stream=new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'));downloadBlob(await new Response(stream).blob(),'texture-project.ltproj')};
 $('openProject').onclick=()=>$('projectFile').click();$('projectFile').onchange=e=>{let f=e.target.files[0];if(!f)return;(async()=>{try{let stream=f.stream().pipeThrough(new DecompressionStream('gzip'));let d=JSON.parse(await new Response(stream).text());if(d.format!=='LTPR'||d.version!==2||!Array.isArray(d.layers))throw Error('wrong');W=d.width;H=d.height;restoreProjectData(d.layers);$('docW').value=W;$('docH').value=H}catch(_){alert('Не удалось открыть проект LTPR')}})();e.target.value=''};
-window.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;if(e.ctrlKey&&e.key.toLowerCase()==='z'){e.preventDefault();if(undo.length){redo.push(layers.map(l=>({name:l.name,visible:l.visible,opacity:l.opacity,data:l.canvas.toDataURL()})));restore(undo.pop())}return}let k=e.key.toLowerCase(),map={b:'brush',e:'eraser',g:'fill',i:'eyedrop'};if(map[k]){tool=map[k];document.querySelectorAll('.tool').forEach(x=>x.classList.toggle('active',x.dataset.tool===tool))}});
+window.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;if(e.ctrlKey&&e.key.toLowerCase()==='z'){e.preventDefault();if(undo.length){redo.push(layers.map(l=>({name:l.name,visible:l.visible,opacity:l.opacity,rgba:b64(canvasBytes(l.canvas))})));restore(undo.pop())}return}let k=e.key.toLowerCase(),map={b:'brush',e:'eraser',g:'fill',i:'eyedrop'};if(map[k]){tool=map[k];document.querySelectorAll('.tool').forEach(x=>x.classList.toggle('active',x.dataset.tool===tool))}});
 init();
 })();
 </script></body></html>
