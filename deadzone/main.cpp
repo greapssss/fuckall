@@ -21,7 +21,7 @@ struct DZ_XINPUT_STATE{DWORD packet;DZ_XINPUT_GAMEPAD gamepad;};
 typedef DWORD (WINAPI* DZ_XINPUT_GET_STATE)(DWORD,DZ_XINPUT_STATE*);
 static HMODULE xinputModule=nullptr;static DZ_XINPUT_GET_STATE xinputGetState=nullptr;static bool controllerAWasDown=false;
 static bool inventoryOpenTarget=false,inventoryYWasDown=false,inventoryBWasDown=false,inventoryKeyYWasDown=false,inventoryKeyBWasDown=false;
-static bool boardOpen=false,cafeMenuOpen=false;static int boardSelection=0,cafeMenuSelection=0;static bool boardAccepted[3]={};
+static bool boardOpen=false,cafeMenuOpen=false,boardJustOpened=false;static int boardSelection=0,cafeMenuSelection=0;static bool boardAccepted[3]={};
 static float inventoryAnim=0.0f,inventoryTime=0.0f;static int inventorySelection=0;
 static bool inventoryLeftWasDown=false,inventoryRightWasDown=false,inventoryUpWasDown=false,inventoryDownWasDown=false;
 static bool conversationActive=false,conversationKeyEWasDown=false,conversationUpWasDown=false,conversationDownWasDown=false;static float conversationAnim=0.0f,conversationTime=0.0f;static int conversationNPC=-1,conversationChoice=0,conversationReply=-1;
@@ -760,7 +760,7 @@ static void leaveInterior(){
 }
 static void performInteraction(){
  if(transitionActive||sleepActive||shopBrowseActive||conversationActive||boardOpen||cafeMenuOpen)return;
-  if(!interiorActive&&std::sqrt((px+6.2f)*(px+6.2f)+(pz+2.2f)*(pz+2.2f))<2.1f){boardOpen=true;boardSelection=0;return;}
+  if(!interiorActive&&std::sqrt((px+6.2f)*(px+6.2f)+(pz+2.2f)*(pz+2.2f))<2.1f){boardOpen=true;boardJustOpened=true;boardSelection=0;return;}
   if(interiorActive&&interiorKind==6&&std::fabs(px)<3.9f&&pz>1.55f&&pz<3.95f){cafeMenuOpen=true;cafeMenuSelection=0;return;}
  if(!interiorActive&&beginTalkWithNearbyNPC())return;
  if(interiorActive&&(interiorKind==1||interiorKind==4||interiorKind==5)&&std::fabs(px)<3.9f&&pz>1.75f&&pz<3.95f){transitionActive=true;transitionToBrowse=true;transitionBrowseTarget=true;transitionSwitched=false;transitionTime=0;return;}
@@ -1854,7 +1854,7 @@ static void render(){
   GLfloat amb[]={.045f+.38f*daylight,.055f+.43f*daylight,.095f+.50f*daylight,1};
   GLfloat dif[]={.20f+.80f*daylight,.22f+.58f*daylight,.30f+.42f*daylight,1};glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);
   glEnable(GL_FOG);glFogi(GL_FOG_MODE,GL_EXP2);glFogf(GL_FOG_DENSITY,.02f);glFogfv(GL_FOG_COLOR,FOG_COL);
-  glEnable(GL_LIGHTING);glCallList(listTerrain);drawSnowTrail();drawWorld();glDisable(GL_LIGHTING);glDisable(GL_FOG);renderInventoryPanel();renderConversationPanel();return;
+  glEnable(GL_LIGHTING);glCallList(listTerrain);drawSnowTrail();drawWorld();glDisable(GL_LIGHTING);glDisable(GL_FOG);renderInventoryPanel();renderConversationPanel();renderTownPanels();return;
  }
  ensureTargets();
  const float sl=std::sqrt(sunX*sunX+sunY*sunY+sunZ*sunZ),sx=sunX/sl,sy=sunY/sl,sz=sunZ/sl;
@@ -1947,7 +1947,7 @@ static void renderTownPanels(){
  if((!boardOpen&&!cafeMenuOpen)||!subtitleFont)return;glPushAttrib(GL_ALL_ATTRIB_BITS);if(pUseProgram)pUseProgram(0);glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glDisable(GL_FOG);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,width,0,height,-1,1);glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();float x0=width*.20f,x1=width*.80f,y0=height*.19f,y1=height*.81f;glColor4f(.035f,.045f,.043f,.94f);glBegin(GL_QUADS);glVertex2f(x0,y0);glVertex2f(x1,y0);glVertex2f(x1,y1);glVertex2f(x0,y1);glEnd();glColor3f(.78f,.58f,.34f);glLineWidth(3);glBegin(GL_LINE_LOOP);glVertex2f(x0,y0);glVertex2f(x1,y0);glVertex2f(x1,y1);glVertex2f(x0,y1);glEnd();glListBase(subtitleFont);
  if(boardOpen){const char* title="TOWN NOTICEBOARD";glColor3f(.96f,.86f,.68f);glRasterPos2f(x0+28,y1-42);glCallLists((GLsizei)std::strlen(title),GL_UNSIGNED_BYTE,title);const char* items[3]={"LOST MITTEN - RETURN TO THE CAFE","HELP SET UP THE NEW CAFE","CLEAR SNOW AROUND THE PLAZA BENCHES"};for(int i=0;i<3;++i){float y=y1-112-i*62;glColor4f(.78f,.67f,.51f,.20f);glBegin(GL_QUADS);glVertex2f(x0+22,y-14);glVertex2f(x1-22,y-14);glVertex2f(x1-22,y+26);glVertex2f(x0+22,y+26);glEnd();glColor3f(i==boardSelection?1.0f:.72f,i==boardSelection?.88f:.76f,i==boardSelection?.66f:.68f);glRasterPos2f(x0+36,y);char mark[2]={i==boardSelection?'>':' ',0};glCallLists(1,GL_UNSIGNED_BYTE,mark);glRasterPos2f(x0+58,y);glCallLists((GLsizei)std::strlen(items[i]),GL_UNSIGNED_BYTE,items[i]);if(boardAccepted[i]){const char* tag="PINNED";glColor3f(.55f,.82f,.58f);glRasterPos2f(x1-92,y);glCallLists(6,GL_UNSIGNED_BYTE,tag);}}}
  else{const char* title="THE LITTLE TOWN CAFE";glColor3f(.96f,.86f,.68f);glRasterPos2f(x0+28,y1-42);glCallLists((GLsizei)std::strlen(title),GL_UNSIGNED_BYTE,title);const char* items[4]={"FILTER COFFEE       3 COINS","HOT CHOCOLATE       4 COINS","CINNAMON BUN        3 COINS","TEA                 2 COINS"};for(int i=0;i<4;++i){float y=y1-112-i*54;glColor3f(i==cafeMenuSelection?1.0f:.75f,i==cafeMenuSelection?.88f:.76f,i==cafeMenuSelection?.66f:.68f);glRasterPos2f(x0+42,y);char mark[2]={i==cafeMenuSelection?'>':' ',0};glCallLists(1,GL_UNSIGNED_BYTE,mark);glRasterPos2f(x0+68,y);glCallLists((GLsizei)std::strlen(items[i]),GL_UNSIGNED_BYTE,items[i]);}const char* note="MENU PREVIEW - ORDERING COMES LATER";glColor3f(.62f,.70f,.63f);glRasterPos2f(x0+30,y0+28);glCallLists((GLsizei)std::strlen(note),GL_UNSIGNED_BYTE,note);}
- const char* hint="DPAD / ARROWS SELECT    A / ENTER PIN    B CLOSE";glColor3f(.62f,.70f,.63f);glRasterPos2f(x0+28,y0+12);glCallLists((GLsizei)std::strlen(hint),GL_UNSIGNED_BYTE,hint);glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
+ const char* hint=boardOpen?"DPAD / ARROWS SELECT    A / ENTER PIN    B CLOSE":"DPAD / ARROWS SELECT    B CLOSE";glColor3f(.62f,.70f,.63f);glRasterPos2f(x0+28,y0+12);glCallLists((GLsizei)std::strlen(hint),GL_UNSIGNED_BYTE,hint);glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
 }
 static void drawTransitionFade(){
  if(!transitionActive&&!sleepActive)return;
@@ -1992,10 +1992,10 @@ static void update(float dt){
  worldHour+=dt*(24.0f/900.0f);if(worldHour>=24.0f)worldHour-=24.0f;
  updateDayLighting();
  bool keyY=keys['Y'],keyB=keys['B'];bool keyE=keys['E'],ePressed=keyE&&!conversationKeyEWasDown;conversationKeyEWasDown=keyE;
- if(boardOpen||cafeMenuOpen){moveVX=moveVZ=0;walkWeight=runWeight=0;bool up=(keys[VK_UP]||keys['W']||(controllerButtons&0x0001)),down=(keys[VK_DOWN]||keys['S']||(controllerButtons&0x0004));if(boardOpen){if(up)boardSelection=(boardSelection+2)%3;if(down)boardSelection=(boardSelection+1)%3;if((aPressed||ePressed)&&!boardAccepted[boardSelection])boardAccepted[boardSelection]=true;}else{if(up)cafeMenuSelection=(cafeMenuSelection+3)%4;if(down)cafeMenuSelection=(cafeMenuSelection+1)%4;}if(bPressed||keys[VK_ESCAPE]){boardOpen=false;cafeMenuOpen=false;}return;}
  bool yPressed=(yDown&&!inventoryYWasDown)||(keyY&&!inventoryKeyYWasDown);
  bool bPressed=(bDown&&!inventoryBWasDown)||(keyB&&!inventoryKeyBWasDown);
  inventoryYWasDown=yDown;inventoryBWasDown=bDown;inventoryKeyYWasDown=keyY;inventoryKeyBWasDown=keyB;
+ if(boardOpen||cafeMenuOpen){moveVX=moveVZ=0;walkWeight=runWeight=0;bool up=(keys[VK_UP]||keys['W']||(controllerButtons&0x0001)),down=(keys[VK_DOWN]||keys['S']||(controllerButtons&0x0004));if(boardJustOpened)boardJustOpened=false;else if(boardOpen){if(up)boardSelection=(boardSelection+2)%3;if(down)boardSelection=(boardSelection+1)%3;if((aPressed||ePressed)&&!boardAccepted[boardSelection])boardAccepted[boardSelection]=true;}else{if(up)cafeMenuSelection=(cafeMenuSelection+3)%4;if(down)cafeMenuSelection=(cafeMenuSelection+1)%4;}if(bPressed){boardOpen=false;cafeMenuOpen=false;}return;}
  if(transitionActive){
   transitionTime+=dt;
   if(!transitionSwitched&&transitionTime>=.18f){
