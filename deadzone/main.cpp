@@ -15,6 +15,11 @@
 
 static HWND g_hwnd=nullptr; static HDC g_dc=nullptr; static HGLRC g_gl=nullptr;
 static bool running=true, keys[256]{};
+struct DZ_XINPUT_GAMEPAD{WORD buttons;BYTE lt,rt;SHORT lx,ly,rx,ry;};
+struct DZ_XINPUT_STATE{DWORD packet;DZ_XINPUT_GAMEPAD gamepad;};
+typedef DWORD (WINAPI* DZ_XINPUT_GET_STATE)(DWORD,DZ_XINPUT_STATE*);
+static HMODULE xinputModule=nullptr;static DZ_XINPUT_GET_STATE xinputGetState=nullptr;static bool controllerAWasDown=false;
+static float interactionPromptAlpha=0.0f;
 static int width=1280,height=720;
 static float px=0,pz=2,camX=0,camZ=2,camVX=0,camVZ=0,camYaw=0,camYawT=0,facing=0,gTime=0;
 static float worldHour=17.0f,daylight=0.0f;static int dayNumber=1;
@@ -600,6 +605,25 @@ static void leaveInterior(){
  px=savedOutsideX;pz=savedOutsideZ;facing=savedOutsideFacing;
  camX=savedCamX;camZ=savedCamZ;camYaw=savedCamYaw;camYawT=savedCamYawT;
  camVX=camVZ=moveVX=moveVZ=0;walkWeight=runWeight=0;camRunBob=0;
+}
+static void performInteraction(){
+ if(transitionActive||sleepActive)return;
+ if(interiorActive&&interiorKind==2&&wardrobeOpen){wardrobeOpen=false;return;}
+ if(interiorActive&&interiorKind==2&&std::fabs(px-5.12f)<1.65f&&std::fabs(pz-.45f)<1.65f){wardrobeOpen=true;return;}
+ if(interiorActive&&interiorKind==2&&std::fabs(px-3.35f)<1.65f&&std::fabs(pz+2.25f)<1.75f){sleepActive=true;sleepTime=0.0f;sleepSwitched=false;wardrobeOpen=false;return;}
+ bool canExit=interiorActive&&!wardrobeOpen&&std::fabs(px)<1.65f&&pz>3.0f;
+ bool canEnter=!interiorActive&&nearInteriorDoor();
+ if(canExit||canEnter){transitionActive=true;transitionToInterior=canEnter;transitionSwitched=false;transitionTime=0;}
+}
+static const char* interactionHint(){
+ if(transitionActive||sleepActive||wardrobeOpen)return nullptr;
+ if(interiorActive){
+  if(interiorKind==2&&std::fabs(px-5.12f)<1.9f&&std::fabs(pz-.45f)<1.9f)return "WARDROBE";
+  if(interiorKind==2&&std::fabs(px-3.35f)<1.9f&&std::fabs(pz+2.25f)<2.0f)return "SLEEP";
+  if(std::fabs(px)<1.65f&&pz>3.0f)return "LEAVE";
+  return nullptr;
+ }
+ return nearInteriorDoor()?"ENTER":nullptr;
 }
 static void updateInteriorMovement(float dt){
  float mx=0,mz=0;
@@ -1268,6 +1292,28 @@ static void renderInterior(){
  }
 }
 static void drawWorld(){glCallList(listWorld);drawCharacters();}
+static void drawInteractionPrompt(){
+ if(!subtitleFont||interactionPromptAlpha<.015f)return;
+ const char* label=interactionHint();if(!label)return;
+ float a=interactionPromptAlpha,pulse=.5f+.5f*std::sin(gTime*2.6f),bob=std::sin(gTime*2.0f)*2.0f;
+ const float cx=width*.5f,cy=78.0f+bob,panelW=190.0f,panelH=48.0f;
+ glPushAttrib(GL_ALL_ATTRIB_BITS);if(pUseProgram)pUseProgram(0);
+ glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glDisable(GL_FOG);
+ glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+ glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,width,0,height,-1,1);
+ glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
+ glColor4f(.28f,.78f,.42f,a*(.055f+.035f*pulse));glBegin(GL_QUADS);
+ glVertex2f(cx-panelW*.5f-7,cy-panelH*.5f-7);glVertex2f(cx+panelW*.5f+7,cy-panelH*.5f-7);glVertex2f(cx+panelW*.5f+7,cy+panelH*.5f+7);glVertex2f(cx-panelW*.5f-7,cy+panelH*.5f+7);glEnd();
+ glColor4f(.035f,.055f,.052f,a*.88f);glBegin(GL_QUADS);
+ glVertex2f(cx-panelW*.5f,cy-panelH*.5f);glVertex2f(cx+panelW*.5f,cy-panelH*.5f);glVertex2f(cx+panelW*.5f,cy+panelH*.5f);glVertex2f(cx-panelW*.5f,cy+panelH*.5f);glEnd();
+ glColor4f(.18f,.72f,.34f,a*(.22f+.16f*pulse));glBegin(GL_TRIANGLE_FAN);glVertex2f(cx-66,cy);
+ for(int i=0;i<=24;++i){float t=2.0f*PI*i/24.0f;glVertex2f(cx-66+19.0f*std::cos(t),cy+19.0f*std::sin(t));}glEnd();
+ glColor4f(.18f,.62f,.31f,a);glBegin(GL_TRIANGLE_FAN);glVertex2f(cx-66,cy);
+ for(int i=0;i<=24;++i){float t=2.0f*PI*i/24.0f;glVertex2f(cx-66+15.0f*std::cos(t),cy+15.0f*std::sin(t));}glEnd();
+ glColor4f(1.0f,.98f,.91f,a);glListBase(subtitleFont);glRasterPos2f(cx-70,cy-5);glCallLists(1,GL_UNSIGNED_BYTE,"A");
+ glColor4f(.94f,.93f,.86f,a);glRasterPos2f(cx-40,cy-5);glCallLists((GLsizei)std::strlen(label),GL_UNSIGNED_BYTE,label);
+ glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
+}
 static void drawClockOverlay(){
  if(!subtitleFont)return;
  int hh=int(worldHour),mm=int((worldHour-hh)*60.0f);char clock[64];std::sprintf(clock,"DAY %02d   %02d:%02d",dayNumber,hh,mm);
@@ -1406,6 +1452,10 @@ static void updateDayLighting(){
 }
 static void update(float dt){
  dt=std::clamp(dt,0.0f,.05f);gTime+=dt;
+ bool aDown=false;if(xinputGetState){DZ_XINPUT_STATE state{};aDown=xinputGetState(0,&state)==0&&(state.gamepad.buttons&0x1000)!=0;}
+ if(aDown&&!controllerAWasDown)performInteraction();controllerAWasDown=aDown;
+ const float promptTarget=interactionHint()?1.0f:0.0f;
+ interactionPromptAlpha+=(promptTarget-interactionPromptAlpha)*(1.0f-std::exp(-dt*8.0f));
  if(sleepActive){
   sleepTime+=dt;
   if(!sleepSwitched&&sleepTime>=.45f){worldHour=7.0f;dayNumber++;sleepSwitched=true;updateDayLighting();}
@@ -1512,16 +1562,7 @@ static LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l){
  case WM_MOUSEWHEEL:cameraViewH*=(GET_WHEEL_DELTA_WPARAM(w)>0)?0.88f:1.13636f;cameraViewH=std::clamp(cameraViewH,7.0f,30.0f);return 0;
  case WM_SIZE:width=std::max(1,int(LOWORD(l)));height=std::max(1,int(HIWORD(l)));return 0;
  case WM_KEYDOWN:
-  if(w=='E'&&!keys['E']&&!transitionActive&&!sleepActive){
-   if(interiorActive&&interiorKind==2&&wardrobeOpen)wardrobeOpen=false;
-   else if(interiorActive&&interiorKind==2&&std::fabs(px-5.12f)<1.65f&&std::fabs(pz-.45f)<1.65f)wardrobeOpen=true;
-   else if(interiorActive&&interiorKind==2&&std::fabs(px-3.35f)<1.65f&&std::fabs(pz+2.25f)<1.75f){sleepActive=true;sleepTime=0.0f;sleepSwitched=false;wardrobeOpen=false;}
-   else{
-    bool canExit=interiorActive&&!wardrobeOpen&&std::fabs(px)<1.65f&&pz>3.0f;
-    bool canEnter=!interiorActive&&nearInteriorDoor();
-    if(canExit||canEnter){transitionActive=true;transitionToInterior=canEnter;transitionSwitched=false;transitionTime=0;}
-   }
-  }
+  if(w=='E'&&!keys['E'])performInteraction();
   if(w<256)keys[w]=true;
   if(!interiorActive){if(w=='1')playerSpecies=SPECIES_CAT;if(w=='2')playerSpecies=SPECIES_BEAR;if(w=='3')playerSpecies=SPECIES_BUNNY;}
   if(w=='P')pixMode=(pixMode+1)%4;              // cycle internal resolution: 270 / 360 / 540 / native
@@ -1544,6 +1585,8 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
  int pf=ChoosePixelFormat(g_dc,&pfd);if(!pf||!SetPixelFormat(g_dc,pf,&pfd))return 2;
  g_gl=wglCreateContext(g_dc);if(!g_gl||!wglMakeCurrent(g_dc,g_gl))return 3;
  initRenderer();
+ xinputModule=LoadLibraryA("xinput1_4.dll");if(!xinputModule)xinputModule=LoadLibraryA("xinput9_1_0.dll");if(!xinputModule)xinputModule=LoadLibraryA("xinput1_3.dll");
+ if(xinputModule)xinputGetState=(DZ_XINPUT_GET_STATE)GetProcAddress(xinputModule,"XInputGetState");
  {HFONT font=CreateFontA(18,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,ANSI_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,FF_DONTCARE,"Arial");
   HGDIOBJ old=SelectObject(g_dc,font);subtitleFont=glGenLists(256);if(subtitleFont)wglUseFontBitmapsA(g_dc,0,256,subtitleFont);SelectObject(g_dc,old);DeleteObject(font);}
  updateDayLighting();
@@ -1556,7 +1599,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
   while(PeekMessage(&msg,nullptr,0,0,PM_REMOVE)){TranslateMessage(&msg);DispatchMessage(&msg);}
   LARGE_INTEGER now;QueryPerformanceCounter(&now);
   float dt=float(double(now.QuadPart-lastTick.QuadPart)/double(freq.QuadPart));lastTick=now;dt=std::clamp(dt,0.0f,.05f);
-  update(dt);render();drawClockOverlay();drawTransitionFade();SwapBuffers(g_dc);
+  update(dt);render();drawClockOverlay();drawInteractionPrompt();drawTransitionFade();SwapBuffers(g_dc);
  }
  wglMakeCurrent(nullptr,nullptr);wglDeleteContext(g_gl);ReleaseDC(g_hwnd,g_dc);
  return 0;
