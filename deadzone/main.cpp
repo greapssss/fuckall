@@ -1134,6 +1134,29 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  }
  glPopMatrix();glPopMatrix();
 }
+static void drawHumanShopkeeper(float x,float z,float yaw,float t){
+ glPushMatrix();glTranslatef(x,interiorActive?.065f:terrainHeight(x,z)+.065f,z);glRotatef(yaw*180.0f/PI,0,1,0);
+ // Elderly human shopkeeper: natural skin, grey hair, glasses and a warm cardigan.
+ softBall(0,.94f,.02f,.39f,.53f,.30f,.39f,.43f,.48f);
+ softBall(0,1.30f,-.015f,.245f,.255f,.235f,.76f,.57f,.43f);
+ softBall(0,1.22f,-.224f,.145f,.105f,.045f,.79f,.61f,.48f);
+ softBall(0,1.37f,-.245f,.035f,.055f,.025f,.38f,.25f,.20f);
+ // Grey swept-back hair and side tufts.
+ softBall(0,1.52f,-.005f,.255f,.105f,.24f,.68f,.69f,.67f);
+ for(int side=-1;side<=1;side+=2){softBall(side*.225f,1.37f,.005f,.075f,.15f,.18f,.64f,.65f,.63f);softBall(side*.105f,1.34f,-.238f,.058f,.018f,.018f,.57f,.43f,.37f);}
+ // Glasses, eyebrows and eyes.
+ for(int side=-1;side<=1;side+=2){glPushMatrix();glTranslatef(side*.105f,1.345f,-.252f);glScalef(.085f,.064f,.025f);glutSolidTorus(.12,1.0,6,12);glPopMatrix();softBall(side*.105f,1.35f,-.274f,.025f,.031f,.012f,.16f,.13f,.11f);}
+ cube(0,1.35f,-.266f,.10f,.018f,.018f,.34f,.29f,.23f);
+ // Coat, collar, scarf, buttons and sleeves.
+ softBall(0,.99f,-.015f,.405f,.53f,.315f,.35f,.39f,.34f);
+ softBall(0,1.40f,-.025f,.22f,.095f,.22f,.72f,.68f,.58f);
+ cube(0,1.10f,-.326f,.075f,.48f,.025f,.77f,.70f,.57f);
+ for(int k=0;k<3;++k)softBall(0,.91f+k*.16f,-.353f,.025f,.025f,.015f,.78f,.69f,.50f);
+ for(int side=-1;side<=1;side+=2){softBall(side*.31f,.99f,-.01f,.13f,.40f,.14f,.35f,.39f,.34f);softBall(side*.31f,.64f,-.035f,.105f,.11f,.11f,.73f,.55f,.42f);}
+ softBall(0,.42f,.005f,.30f,.13f,.25f,.24f,.26f,.27f);
+ for(int side=-1;side<=1;side+=2){softBall(side*.18f,.22f,.015f,.13f,.27f,.14f,.27f,.29f,.30f);softBall(side*.18f,.075f,-.06f,.17f,.09f,.25f,.19f,.17f,.15f);}
+ glPopMatrix();
+}
 static void drawCharacters(){
  drawRigCharacter(playerSpecies,px,pz,facing,walkPhase,runPhase,walkWeight,runWeight,idleVariant[playerSpecies],idleClock[playerSpecies],inventoryAnim,inventoryTime);
  for(int i=0;i<TOWN_NPC_COUNT;++i){const TownNPC&n=townNPCs[i];
@@ -1571,7 +1594,7 @@ static void renderInterior(){
  GLfloat amb[4]={.68f,.62f,.54f,1},dif[4]={.82f,.72f,.58f,1},lp[4]={-2.8f,6.5f,3.5f,1};
  glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightfv(GL_LIGHT0,GL_POSITION,lp);
  drawInteriorRoom();
- if(interiorKind==1||interiorKind==4)drawRigCharacter(SPECIES_BEAR,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);
+ if(interiorKind==4)drawRigCharacter(SPECIES_CAT,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==1)drawHumanShopkeeper(0.0f,-1.62f,PI,shopBrowseTime);
  drawRigCharacter(playerSpecies,px,pz,facing,walkPhase,runPhase,walkWeight,runWeight,idleVariant[playerSpecies],idleClock[playerSpecies],inventoryAnim,inventoryTime);
  glDisable(GL_LIGHTING);
  if(fancy){
