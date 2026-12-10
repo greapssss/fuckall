@@ -1011,7 +1011,7 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  // Wardrobe-selected winter outfit replaces the old delivery uniform.
  drawOutfitTorso(phase,w+run);
  if(bagPose>=0.0f){
-  glPushMatrix();glTranslatef(-.12f*bagPose,1.02f,.36f-.58f*bagPose);glRotatef(112.0f*bagPose,0,1,0);glRotatef(18.0f*bagPose,1,0,0);
+  glPushMatrix();glTranslatef(-.50f*bagPose,1.02f,.36f-.21f*bagPose);glRotatef(72.0f*bagPose,0,1,0);glRotatef(18.0f*bagPose,1,0,0);
   cube(0,0,0,.62f,.72f,.28f,.34f,.20f,.13f);cube(0,-.08f,-.155f,.48f,.38f,.055f,.43f,.27f,.17f);
   cube(0,.31f,-.015f,.58f,.12f,.31f,.28f,.16f,.11f);
   for(int strap=-1;strap<=1;strap+=2)cube(strap*.245f,.12f,.17f,.075f,.62f,.065f,.24f,.15f,.11f);
@@ -1064,7 +1064,7 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
   const float armSwing=-(walkS*.25f*w+runS*.43f*run)*side;
   const float armX=side*(bear?.315f:.29f);
   if(bagPose>.08f&&side==-1){
-   glPushMatrix();glTranslatef(armX,1.13f,0);glRotatef(48.0f*bagPose,0,0,1);
+   glPushMatrix();glTranslatef(armX,1.13f,0);glRotatef(-42.0f*bagPose,0,0,1);
    float rummage=bagPose>.58f?std::sin(rummageT*7.0f)*.24f:0.0f;
    rigLimb(0,0,0,bear?.29f:.27f,.20f,-.72f*bagPose+rummage,furR,furG,furB,true);
    glPopMatrix();
@@ -1469,7 +1469,7 @@ static void promptRoundRect(float x0,float y0,float x1,float y1,float r){
  glEnd();
 }
 static void drawInteractionPrompt(){
- if(!subtitleFont||interactionPromptAlpha<.015f)return;
+ if(!subtitleFont||inventoryAnim>.01f||interactionPromptAlpha<.015f)return;
  const char* label=interactionHint();if(!label)return;
  float a=interactionPromptAlpha,pulse=.5f+.5f*std::sin(gTime*2.6f),bob=std::sin(gTime*2.0f)*2.0f;
  const float cx=width*.5f,cy=78.0f+bob,panelW=190.0f,panelH=48.0f;
@@ -1489,7 +1489,7 @@ static void drawInteractionPrompt(){
  glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
 }
 static void drawClockOverlay(){
- if(!subtitleFont)return;
+ if(!subtitleFont||inventoryAnim>.01f)return;
  int hh=int(worldHour),mm=int((worldHour-hh)*60.0f);char clock[64];std::sprintf(clock,"DAY %02d   %02d:%02d",dayNumber,hh,mm);
  glPushAttrib(GL_ALL_ATTRIB_BITS);if(pUseProgram)pUseProgram(0);
  glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
@@ -1511,7 +1511,7 @@ static void renderInventoryPanel(){
  float aspect=float(panelW)/float(height),top=.5f*std::tan(27.0f*PI/180.0f);
  glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glFrustum(-top*aspect,top*aspect,-top,top,.25,40);
  glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
- glTranslatef(0,-1.25f,-8.1f);glRotatef(17,1,0,0);
+ glTranslatef(0,-.32f,-8.1f);glRotatef(17,1,0,0);
  glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
  GLfloat amb[4]={.70f,.65f,.57f,1},dif[4]={.92f,.84f,.72f,1},lp[4]={-2,6,4,1};
  glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightfv(GL_LIGHT0,GL_POSITION,lp);
