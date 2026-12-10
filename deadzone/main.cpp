@@ -1786,7 +1786,7 @@ static void renderConversationPanel(){
 }
 struct PanelView{float clearR,clearG,clearB,fov,cameraY,cameraZ,pitch,ambientR,ambientG,ambientB,diffuseR,diffuseG,diffuseB,lightX,lightY,lightZ;};
 static DZ_NOINLINE void beginPanelScene(int panelX,int panelW,int viewH,const PanelView&v){
- glPushAttrib(GL_ALL_ATTRIB_BITS);glEnable(GL_SCISSOR_TEST);glScissor(panelX,0,panelW,viewH);glViewport(panelX,0,panelW,viewH);
+ glPushAttrib(GL_ALL_ATTRIB_BITS);glEnable(GL_SCISSOR_TEST);glScissor(panelX,0,panelW,height);glViewport(panelX,0,panelW,viewH);
  glClearColor(v.clearR,v.clearG,v.clearB,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  glDisable(GL_FOG);glDisable(GL_BLEND);glDisable(GL_TEXTURE_2D);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);if(pUseProgram)pUseProgram(0);
  float aspect=float(panelW)/float(viewH),top=.5f*std::tan(v.fov*PI/180.0f);
