@@ -649,6 +649,30 @@ static bool blocked(float x,float z,float m){
  for(int i=0;i<NSHOP;++i){float dx=x-shops[i].x,dz=z-shops[i].z;if(std::fabs(dx)<shops[i].w*.62f+m&&std::fabs(dz)<shops[i].d*.62f+m)return true;}
  return false;
 }
+static bool npcClear(float x,float z){
+ if(x<-43||x>43||z<-43||z>43)return false;
+ for(int i=0;i<NH;++i){float dx=x-houses[i].x,dz=z-houses[i].z;if(std::fabs(dx)<houses[i].w*.58f+1.0f&&std::fabs(dz)<houses[i].d*.58f+1.0f)return false;}
+ for(int i=0;i<NAPART;++i){float dx=x-apartments[i].x,dz=z-apartments[i].z;if(std::fabs(dx)<apartments[i].w*.57f+1.0f&&std::fabs(dz)<apartments[i].d*.57f+1.0f)return false;}
+ for(int i=0;i<NSHOP;++i){float dx=x-shops[i].x,dz=z-shops[i].z;if(std::fabs(dx)<shops[i].w*.58f+1.0f&&std::fabs(dz)<shops[i].d*.58f+1.0f)return false;}
+ return true;
+}
+static void updateTownNPCs(float dt){
+ for(int i=0;i<TOWN_NPC_COUNT;++i){TownNPC&n=townNPCs[i];n.idle+=dt;
+  if(n.wait>=0.0f){
+   n.wait-=dt;n.phase+=dt*.35f;
+   if(n.wait<=0.0f){
+    float a=rr(0.0f,2.0f*PI),r=rr(1.0f,4.0f);
+    float tx=n.homeX+std::cos(a)*r,tz=n.homeZ+std::sin(a)*r;
+    if(npcClear(tx,tz)){n.targetX=tx;n.targetZ=tz;n.wait=-1.0f;}
+    else n.wait=rr(1.5f,4.5f);
+   }
+  }else{
+   float dx=n.targetX-n.x,dz=n.targetZ-n.z,d=std::sqrt(dx*dx+dz*dz);
+   if(d<.16f||!npcClear(n.x+dx*.05f,n.z+dz*.05f)){n.wait=rr(2.0f,6.0f);continue;}
+   float step=std::min(d,.72f*dt);n.x+=dx/d*step;n.z+=dz/d*step;n.yaw=std::atan2(-dx,-dz);n.phase+=dt*5.2f;
+  }
+ }
+}
 
 static GLuint listTerrain=0,listWorld=0;
 static void buildWorld(){
@@ -711,7 +735,23 @@ static void buildWorld(){
 }
 
 // ---------------------------------------------------------------- characters (shared articulated rig)
-enum CharacterSpecies{SPECIES_CAT=0,SPECIES_BEAR=1,SPECIES_BUNNY=2};
+enum CharacterSpecies{SPECIES_CAT=0,SPECIES_BEAR=1,SPECIES_BUNNY=2,SPECIES_RACCOON=3,SPECIES_SQUIRREL=4,SPECIES_DOG=5};
+struct TownNPC{int species;float x,z,homeX,homeZ,yaw,targetX,targetZ,wait,phase,idle;};
+static TownNPC townNPCs[]={
+ {SPECIES_RACCOON,-19.0f,16.0f,-19.0f,16.0f,0,0,0,1.2f,0,0},
+ {SPECIES_SQUIRREL,-8.0f,16.5f,-8.0f,16.5f,1,0,0,2.4f,1,0},
+ {SPECIES_DOG,2.0f,16.0f,2.0f,16.0f,2,0,0,3.1f,2,0},
+ {SPECIES_CAT,12.0f,16.0f,12.0f,16.0f,3,0,0,1.8f,3,0},
+ {SPECIES_BEAR,-29.0f,25.0f,-29.0f,25.0f,.5f,0,0,2.7f,4,0},
+ {SPECIES_BUNNY,-14.0f,28.0f,-14.0f,28.0f,1.5f,0,0,3.6f,5,0},
+ {SPECIES_RACCOON,5.0f,28.0f,5.0f,28.0f,2.5f,0,0,1.4f,6,0},
+ {SPECIES_DOG,25.0f,17.0f,25.0f,17.0f,-.5f,0,0,2.1f,7,0},
+ {SPECIES_SQUIRREL,30.0f,32.0f,30.0f,32.0f,1.2f,0,0,3.0f,8,0},
+ {SPECIES_CAT,-31.0f,5.0f,-31.0f,5.0f,-1.0f,0,0,2.0f,9,0},
+ {SPECIES_BEAR,18.0f,35.0f,18.0f,35.0f,2.2f,0,0,3.4f,10,0},
+ {SPECIES_BUNNY,-3.0f,34.0f,-3.0f,34.0f,-.7f,0,0,1.6f,11,0}
+};
+static constexpr int TOWN_NPC_COUNT=int(sizeof(townNPCs)/sizeof(townNPCs[0]));
 static int playerSpecies=SPECIES_CAT;
 // One shared outfit palette and silhouette for every species.
 static float JACKET_R=.30f,JACKET_G=.39f,JACKET_B=.48f;
@@ -772,7 +812,10 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  const float idleNod=idleKind==3?std::sin(idleT*2.2f)*2.0f*idle:0.0f;
  const float breath=std::sin(gTime*1.8f+species*.9f)*.012f*idle;
  const bool bear=species==SPECIES_BEAR,bunny=species==SPECIES_BUNNY;
- const float furR=bear?.52f:(bunny?.82f:.80f),furG=bear?.34f:(bunny?.72f:.55f),furB=bear?.24f:(bunny?.62f:.34f);
+ const bool raccoon=species==SPECIES_RACCOON,squirrel=species==SPECIES_SQUIRREL,dog=species==SPECIES_DOG;
+ const float furR=bear?.52f:(bunny?.82f:(raccoon?.48f:(squirrel?.68f:(dog?.66f:.80f))));
+ const float furG=bear?.34f:(bunny?.72f:(raccoon?.49f:(squirrel?.36f:(dog?.43f:.55f))));
+ const float furB=bear?.24f:(bunny?.62f:(raccoon?.52f:(squirrel?.20f:(dog?.28f:.34f))));
  const float headR=furR*1.05f,headG=furG*1.05f,headB=furB*1.05f;
  const float ts=bear?1.12f:(bunny?.91f:1.0f);
  glPushMatrix();glTranslatef(x,interiorActive?.065f:terrainHeight(x,z)+.065f,z);glRotatef(yaw*180.0f/PI,0,1,0);
@@ -791,6 +834,16 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
   for(int s=-1;s<=1;s+=2){glPushMatrix();glTranslatef(s*.19f,.27f,.005f);glRotatef(float(s)*(-9.0f+walkS*w*.7f+runS*run*1.8f+(idleKind==3?std::sin(idleT*8.0f)*3.0f*idle:0.0f)),0,0,1);
    facetedBall(0,.22f,0,.105f,.31f,.09f,.82f,.72f,.62f);facetedBall(0,.23f,-.071f,.045f,.22f,.018f,.92f,.52f,.55f);glPopMatrix();}
   facetedBall(0,-.13f,-.275f,.16f,.105f,.08f,.92f,.82f,.72f);
+ }else if(raccoon){
+  facetedBall(-.30f,.245f,-.015f,.115f,.16f,.11f,.36f,.37f,.39f);facetedBall(.30f,.245f,-.015f,.115f,.16f,.11f,.36f,.37f,.39f);
+  facetedBall(0,-.13f,-.292f,.19f,.12f,.105f,.67f,.66f,.62f);
+ }else if(squirrel){
+  spike(-.22f,.19f,-.01f,-.25f,1,0,.27f,.12f,furR,furG,furB);spike(.22f,.19f,-.01f,.25f,1,0,.27f,.12f,furR,furG,furB);
+  facetedBall(0,-.14f,-.29f,.13f,.10f,.075f,.86f,.69f,.48f);
+ }else if(dog){
+  facetedBall(-.30f,.15f,.015f,.14f,.23f,.12f,.38f,.25f,.19f);facetedBall(.30f,.15f,.015f,.14f,.23f,.12f,.38f,.25f,.19f);
+  facetedBall(0,-.13f,-.30f,.20f,.13f,.13f,.78f,.68f,.53f);
+  facetedBall(0,-.12f,-.425f,.065f,.045f,.035f,.12f,.09f,.08f);
  }else{
   spike(-.245f,.20f,-.015f,-.42f,1.0f,0,.34f,.145f,furR*.95f,furG*.95f,furB*.95f);spike(.245f,.20f,-.015f,.42f,1.0f,0,.34f,.145f,furR*.95f,furG*.95f,furB*.95f);
   facetedBall(-.065f,-.18f,-.305f,.085f,.058f,.045f,.96f,.88f,.78f);facetedBall(.065f,-.18f,-.305f,.085f,.058f,.045f,.96f,.88f,.78f);
@@ -806,7 +859,19 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  for(int s=-1;s<=1;s+=2)rigLimb(s*.135f,.52f,.025f,.28f,.22f,(walkS*.38f*w+runS*.58f*run)*s,furR*.96f,furG*.96f,furB*.96f,false);
  if(bear)facetedBall(0,.82f,.31f,.13f,.13f,.13f,.58f,.42f,.32f);
  else if(bunny)facetedBall(0,.82f,.32f,.13f,.13f,.13f,.96f,.90f,.82f);
- else{
+ else if(raccoon){
+  float sw=std::sin(gTime*1.3f+idleT)*.045f;
+  facetedBall(sw,.93f,.46f,.14f,.36f,.15f,.46f,.47f,.49f);
+  facetedBall(sw,1.02f,.55f,.145f,.12f,.16f,.15f,.16f,.18f);
+  facetedBall(sw,1.12f,.61f,.145f,.10f,.16f,.78f,.77f,.72f);
+ }else if(squirrel){
+  float sw=std::sin(gTime*1.7f+idleT)*.055f;
+  facetedBall(sw,.98f,.48f,.23f,.43f,.20f,.68f,.34f,.17f);
+  facetedBall(sw,1.20f,.54f,.17f,.25f,.16f,.84f,.57f,.30f);
+ }else if(dog){
+  facetedBall(0,.91f,.42f,.09f,.25f,.12f,.48f,.30f,.20f);
+  facetedBall(std::sin(gTime*1.8f)*.04f,1.08f,.52f,.075f,.10f,.08f,.32f,.19f,.14f);
+ }else{
   float sw=std::sin(gTime*(idleKind==3?4.8f:1.25f)+species*1.7f)*(.035f+(idleKind==3?.035f:0.0f)*idle)+walkS*.035f*w+runS*.07f*run;
   facetedBall(0,.78f,.30f,.095f,.12f,.22f,furR,furG,furB);facetedBall(sw*.5f,.95f,.47f,.09f,.18f,.17f,furR*1.05f,furG*1.05f,furB*1.05f);
   facetedBall(sw,1.08f,.50f,.075f,.10f,.10f,.96f,.88f,.76f);
@@ -815,9 +880,11 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
 }
 static void drawCharacters(){
  drawRigCharacter(playerSpecies,px,pz,facing,walkPhase,runPhase,walkWeight,runWeight,idleVariant[playerSpecies],idleClock[playerSpecies]);
- if(playerSpecies!=SPECIES_CAT)drawRigCharacter(SPECIES_CAT,-3.6f,-1.6f,.55f,0,0,0,0,idleVariant[SPECIES_CAT],idleClock[SPECIES_CAT]);
- if(playerSpecies!=SPECIES_BEAR)drawRigCharacter(SPECIES_BEAR,-2.5f,-.4f,.85f,0,0,0,0,idleVariant[SPECIES_BEAR],idleClock[SPECIES_BEAR]);
- if(playerSpecies!=SPECIES_BUNNY)drawRigCharacter(SPECIES_BUNNY,3.7f,-1.4f,-.45f,0,0,0,0,idleVariant[SPECIES_BUNNY],idleClock[SPECIES_BUNNY]);
+ for(int i=0;i<TOWN_NPC_COUNT;++i){const TownNPC&n=townNPCs[i];
+  if(interiorActive)continue;
+  float moving=n.wait<0.0f?1.0f:0.0f;
+  drawRigCharacter(n.species,n.x,n.z,n.yaw,n.phase,0.0f,moving,0.0f,int(i%4),n.idle);
+ }
 }
 
 // ---------------------------------------------------------------- footprints + snowfall
@@ -1314,6 +1381,7 @@ static void update(float dt){
   camX+=camVX*dt;camZ+=camVZ*dt;
  }
  updateFlakes(dt);
+ updateTownNPCs(dt);
 }
 
 static void initRenderer(){
