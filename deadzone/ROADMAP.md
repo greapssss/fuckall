@@ -13,6 +13,7 @@ This file is the canonical backlog. Update it whenever a feature is discussed, a
 | Feature | Status | What exists | What remains |
 |---|---|---|---|
 | Cafe | FOUNDATION | Cafe building and interior, bunny barista, counter, pastry display, tables, selectable menu preview | Real ordering, payment/currency, stock, receiving items, sit/drink/eat interactions, resident visits |
+| Pub | FOUNDATION | Separate pub building in the eastern/southern district, warm timber interior, bar counter, stools, bottle shelves and bear bartender | Drink menu, ordering/payment, regular patrons, resident conversations and evening social scenes |
 | Town noticeboard | FOUNDATION | Physical board in town, three sample notices, selection and local pinned/accepted flags | Persistent task data, task objectives, completion conditions, rewards, resident-linked requests, refresh/schedule |
 | Home decoration | FOUNDATION | Compact decoration records (type, position, yaw, scale), a few sample props, home decoration renderer | Furniture inventory/catalogue, placement mode, rotate/move/remove, collision/placement validation, save/load layout, item ownership |
 | Player inventory | FOUNDATION | Backpack prop/animation, side-panel camera, selection of placeholder items | Real item data, stack sizes, pickup/drop/use/equip, save/load, links to shops/fishing/cooking |
