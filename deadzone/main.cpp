@@ -502,7 +502,7 @@ static void drawShop(const CityBlock&B,int index){
  cube(B.x+B.w*.38f,y+3.0f,B.z+B.d*.5f+.55f,.85f,.62f,.12f,.77f,.58f,.31f);
  cube(B.x+B.w*.38f,y+3.0f,B.z+B.d*.5f+.64f,.62f,.38f,.04f,.94f,.85f,.67f);
  cube(B.x-B.w*.48f,y+2.55f,B.z+B.d*.5f+.30f,.18f,.38f,.18f,.96f,.70f,.34f,.08f);
- if(index==2){cube(B.x,y+B.h+.48f,B.z+B.d*.5f+.34f,B.w*.92f,.16f,.92f,.28f,.43f,.48f);for(int k=-3;k<=3;++k)cube(B.x+k*.46f,y+B.h+.37f,B.z+B.d*.5f+.78f,.22f,.28f,.08f,(k&1)?.88f:.96f,(k&1)?.86f:.93f,(k&1)?.72f:.78f);cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.82f,1.35f,.86f,.18f,.25f,.31f,.29f);facetedBall(B.x-.12f,y+B.h+1.08f,B.z+B.d*.5f+.94f,.42f,.20f,.08f,.72f,.80f,.76f);spike(B.x+.27f,y+B.h+1.08f,B.z+B.d*.5f+.94f,1,0,0,.38f,.16f,.72f,.80f,.76f);for(int i=0;i<3;++i){float x=B.x-2.8f+i*2.8f;cube(x,y+.34f,B.z+B.d*.5f+.65f,.82f,.68f,.78f,.48f,.32f,.20f);cube(x,y+.70f,B.z+B.d*.5f+.65f,.86f,.08f,.82f,.72f,.54f,.34f);}}
+ if(index==2){cube(B.x,y+B.h+.48f,B.z+B.d*.5f+.34f,B.w*.92f,.16f,.92f,.28f,.43f,.48f);for(int k=-3;k<=3;++k)cube(B.x+k*.46f,y+B.h+.37f,B.z+B.d*.5f+.78f,.22f,.28f,.08f,(k&1)?.88f:.96f,(k&1)?.86f:.93f,(k&1)?.72f:.78f);cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.82f,1.35f,.86f,.18f,.25f,.31f,.29f);facetedBall(B.x-.12f,y+B.h+1.08f,B.z+B.d*.5f+.94f,.42f,.20f,.08f,.72f,.80f,.76f);spike(B.x+.27f,y+B.h+1.08f,B.z+B.d*.5f+.94f,1,0,0,.38f,.16f,.72f,.80f,.76f);for(int i=0;i<3;++i){float x=B.x-2.8f+i*2.8f;cube(x,y+.34f,B.z+B.d*.5f+.65f,.82f,.68f,.78f,.48f,.32f,.20f);cube(x,y+.70f,B.z+B.d*.5f+.65f,.86f,.08f,.82f,.72f,.54f,.34f);}else if(index==3){cube(B.x,y+B.h+.48f,B.z+B.d*.5f+.34f,B.w*.92f,.16f,.92f,.31f,.48f,.30f);for(int k=-3;k<=3;++k)cube(B.x+k*.46f,y+B.h+.37f,B.z+B.d*.5f+.78f,.22f,.28f,.08f,(k&1)?.74f:.91f,(k&1)?.83f:.72f,.38f);cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.82f,1.35f,.86f,.18f,.31f,.40f,.25f);cube(B.x,y+B.h+1.05f,B.z+B.d*.5f+.94f,.95f,.48f,.04f,.78f,.83f,.62f);for(int i=0;i<3;++i){float x=B.x-2.8f+i*2.8f;cube(x,y+.34f,B.z+B.d*.5f+.65f,.82f,.68f,.78f,.48f,.32f,.20f);cube(x,y+.70f,B.z+B.d*.5f+.65f,.86f,.08f,.82f,.72f,.54f,.34f);}}
 }
 static void drawInteriorShelf(float x,float z,float w){
  glPushMatrix();glTranslatef(x,0,z);
@@ -577,6 +577,16 @@ static void drawInteriorRoom(){
   for(int i=0;i<5;++i){float z=-3.25f+i*1.18f;glPushMatrix();glTranslatef(5.52f,1.75f,z);glRotatef(-13,0,0,1);cube(0,0,0,.055f,2.45f,.055f,.38f,.27f,.17f);cube(-.04f,-.72f,.08f,.22f,.18f,.12f,.72f,.57f,.34f);glPopMatrix();}
   cube(-4.35f,.35f,2.55f,1,.68f,1,.48f,.35f,.22f);cube(-4.35f,.72f,2.55f,1.04f,.08f,1.04f,.72f,.55f,.34f);for(int i=0;i<3;++i)cube(2.8f+i*.85f,2.55f,-4.72f,.46f,.55f,.10f,.72f,.76f,.68f);
   for(int side=-1;side<=1;side+=2){cube(side*4.8f,3.05f,-.5f,.28f,.16f,.42f,.22f,.23f,.24f);facetedBall(side*4.8f,2.91f,-.5f,.18f,.12f,.18f,1,.72f,.42f);}
+ }else if(interiorKind==5){
+   // Garden, seed and hand-tool shop: green-painted timber and practical displays.
+   cube(0,wallH*.5f,-5,12,wallH,.22f,.39f,.48f,.34f);cube(-6,wallH*.5f,0,.22f,wallH,10,.34f,.43f,.32f);cube(6,wallH*.5f,0,.22f,wallH,10,.34f,.43f,.32f);cube(-3.65f,wallH*.5f,5,4.7f,wallH,.22f,.38f,.46f,.33f);cube(3.65f,wallH*.5f,5,4.7f,wallH,.22f,.38f,.46f,.33f);cube(0,3.4f,5,2.55f,.3f,.24f,.38f,.46f,.33f);
+   for(int row=0;row<3;++row){float y=.72f+row*.88f;cube(0,y,-4.62f,9.0f,.12f,.62f,.42f,.29f,.18f);for(int j=0;j<10;++j){float x=-4.05f+j*.90f;float cr=(j%3==0)?.78f:((j%3==1)?.48f:.72f);cube(x,y+.27f,-4.48f,.48f,.48f,.12f,cr,.57f,.32f);cube(x,y+.27f,-4.40f,.28f,.22f,.025f,.88f,.78f,.56f);}}
+   cube(5.48f,2.0f,-.5f,.12f,2.45f,8.4f,.30f,.35f,.25f);
+   for(int i=0;i<7;++i){float z=-3.45f+i*1.12f;glPushMatrix();glTranslatef(5.20f,1.65f,z);glRotatef(-12,0,0,1);cube(0,0,0,.075f,2.15f,.075f,.57f,.37f,.20f);if(i%3==0){cube(-.12f,-.78f,0,.42f,.24f,.12f,.65f,.68f,.65f);cube(-.27f,-.78f,0,.13f,.24f,.13f,.65f,.68f,.65f);}else if(i%3==1)cube(-.02f,.88f,0,.40f,.22f,.13f,.62f,.65f,.62f);else cube(-.18f,-.78f,0,.44f,.14f,.12f,.68f,.70f,.66f);glPopMatrix();}
+   for(int i=0;i<4;++i){float x=-4.3f+i*1.05f;cube(x,.42f,2.65f,.78f,.78f,.72f,.32f,.42f,.30f);cube(x,.83f,2.65f,.82f,.08f,.76f,.58f,.65f,.44f);for(int k=0;k<3;++k)cube(x-.20f+k*.20f,1.02f,2.65f,.12f,.28f,.12f,.23f,.47f,.23f);}
+   cube(-4.65f,1.10f,-.3f,1.5f,2.1f,6.6f,.32f,.40f,.29f);for(int i=0;i<5;++i){float z=-2.7f+i*1.15f;cube(-4.6f,1.35f,z,.72f,.60f,.70f,.47f,.32f,.20f);cube(-4.6f,1.68f,z,.76f,.08f,.74f,.64f,.48f,.29f);}
+   cube(0,.62f,.45f,7.4f,1.18f,2.5f,.43f,.30f,.19f);cube(0,1.24f,.45f,7.55f,.14f,2.65f,.66f,.50f,.32f);for(int i=0;i<6;++i)cube(-2.2f+i*.88f,1.40f,.62f,.48f,.30f,.10f,.72f,.63f,.38f);
+   cube(-3.8f,.38f,1.8f,.82f,.76f,.82f,.47f,.31f,.18f);cube(3.8f,.38f,1.8f,.82f,.76f,.82f,.47f,.31f,.18f);
  }else if(interiorKind==3){
   // Roofless garage workshop with a clear central aisle.
   cube(0,wallH*.5f,-5.0f,12.0f,wallH,.22f,.39f,.40f,.40f);
@@ -692,7 +702,7 @@ static bool enterNearbyInterior(){
  float best=3.0f;int kind=0;
  for(int i=0;i<NSHOP;++i){
   float dx=px-shops[i].x,dz=pz-(shops[i].z+shops[i].d*.5f+1.35f);
-  float d=std::sqrt(dx*dx+dz*dz);if(d<best){best=d;kind=(i==2?4:1);}
+  float d=std::sqrt(dx*dx+dz*dz);if(d<best){best=d;kind=(i==2?4:(i==3?5:1));}
  }
  for(int i=0;i<NH;++i){
   float x,z;doorPos(i,1.8f,x,z);float dx=px-x,dz=pz-z,d=std::sqrt(dx*dx+dz*dz);
@@ -716,7 +726,7 @@ static void leaveInterior(){
 }
 static void performInteraction(){
  if(transitionActive||sleepActive||shopBrowseActive)return;
- if(interiorActive&&(interiorKind==1||interiorKind==4)&&std::fabs(px)<3.9f&&pz>1.75f&&pz<3.95f){transitionActive=true;transitionToBrowse=true;transitionBrowseTarget=true;transitionSwitched=false;transitionTime=0;return;}
+ if(interiorActive&&(interiorKind==1||interiorKind==4||interiorKind==5)&&std::fabs(px)<3.9f&&pz>1.75f&&pz<3.95f){transitionActive=true;transitionToBrowse=true;transitionBrowseTarget=true;transitionSwitched=false;transitionTime=0;return;}
  if(interiorActive&&interiorKind==2&&wardrobeOpen){wardrobeOpen=false;return;}
  if(interiorActive&&interiorKind==2&&std::fabs(px-5.12f)<1.65f&&std::fabs(pz-.45f)<1.65f){wardrobeOpen=true;return;}
  if(interiorActive&&interiorKind==2&&std::fabs(px-3.35f)<1.65f&&std::fabs(pz+2.25f)<1.75f){sleepActive=true;sleepTime=0.0f;sleepSwitched=false;wardrobeOpen=false;return;}
@@ -727,7 +737,7 @@ static void performInteraction(){
 static const char* interactionHint(){
  if(transitionActive||sleepActive||wardrobeOpen||shopBrowseActive)return nullptr;
  if(interiorActive){
-  if(interiorKind==1&&std::fabs(px)<3.9f&&pz>1.75f&&pz<3.95f)return interiorKind==4?"BROWSE FISH & GEAR":"BROWSE GOODS";
+  if((interiorKind==1||interiorKind==4||interiorKind==5)&&std::fabs(px)<3.9f&&pz>1.75f&&pz<3.95f)return interiorKind==4?"BROWSE FISH & GEAR":(interiorKind==5?"BROWSE GARDEN TOOLS":"BROWSE GOODS");
   if(interiorKind==2&&std::fabs(px-5.12f)<1.9f&&std::fabs(pz-.45f)<1.9f)return "WARDROBE";
   if(interiorKind==2&&std::fabs(px-3.35f)<1.9f&&std::fabs(pz+2.25f)<2.0f)return "SLEEP";
   if(std::fabs(px)<1.65f&&pz>3.0f)return "LEAVE";
@@ -1594,7 +1604,7 @@ static void renderInterior(){
  GLfloat amb[4]={.68f,.62f,.54f,1},dif[4]={.82f,.72f,.58f,1},lp[4]={-2.8f,6.5f,3.5f,1};
  glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightfv(GL_LIGHT0,GL_POSITION,lp);
  drawInteriorRoom();
- if(interiorKind==4)drawRigCharacter(SPECIES_CAT,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==1)drawHumanShopkeeper(0.0f,-1.62f,PI,shopBrowseTime);
+ if(interiorKind==4)drawRigCharacter(SPECIES_CAT,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==5)drawRigCharacter(SPECIES_RACCOON,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==1)drawHumanShopkeeper(0.0f,-1.62f,PI,shopBrowseTime);
  drawRigCharacter(playerSpecies,px,pz,facing,walkPhase,runPhase,walkWeight,runWeight,idleVariant[playerSpecies],idleClock[playerSpecies],inventoryAnim,inventoryTime);
  glDisable(GL_LIGHTING);
  if(fancy){
