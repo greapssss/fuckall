@@ -12,6 +12,14 @@
 #include <cmath>
 #include <cstring>
 #include <algorithm>
+
+#if defined(_MSC_VER)
+#define DZ_NOINLINE __declspec(noinline)
+#elif defined(__GNUC__)
+#define DZ_NOINLINE __attribute__((noinline))
+#else
+#define DZ_NOINLINE
+#endif
 #include <cstdio>
 
 static HWND g_hwnd=nullptr; static HDC g_dc=nullptr; static HGLRC g_gl=nullptr;
@@ -1089,6 +1097,12 @@ static void drawOutfitTorso(float phase,float motion){
  softBall(0,1.00f,.492f,.255f,.245f,.045f,.48f,.32f,.21f);
  softBall(0,1.27f,.385f,.205f,.065f,.11f,.54f,.38f,.24f);
 }
+static DZ_NOINLINE void drawBackpackMesh(){
+ cube(0,0,0,.62f,.72f,.28f,.34f,.20f,.13f);
+ cube(0,-.08f,-.155f,.48f,.38f,.055f,.43f,.27f,.17f);
+ cube(0,.31f,-.015f,.58f,.12f,.31f,.28f,.16f,.11f);
+ for(int strap=-1;strap<=1;strap+=2)cube(strap*.245f,.12f,.17f,.075f,.62f,.065f,.24f,.15f,.11f);
+}
 static void drawRigCharacter(int species,float x,float z,float yaw,float wp,float rp,float walkW,float runW,int idleKind,float idleT,float bagPose=0.0f,float rummageT=0.0f){
  const float w=std::clamp(walkW,0.0f,1.0f),run=std::clamp(runW,0.0f,1.0f),idle=std::clamp(1.0f-w-run,0.0f,1.0f);
  const float walkS=std::sin(wp),runS=std::sin(rp),phase=wp*w+rp*run;
@@ -1115,15 +1129,11 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  drawOutfitTorso(phase,w+run);
  if(bagPose>=0.0f){
   glPushMatrix();glTranslatef(-.50f*bagPose,1.02f,.36f-.21f*bagPose);glRotatef(72.0f*bagPose,0,1,0);glRotatef(18.0f*bagPose,1,0,0);
-  cube(0,0,0,.62f,.72f,.28f,.34f,.20f,.13f);cube(0,-.08f,-.155f,.48f,.38f,.055f,.43f,.27f,.17f);
-  cube(0,.31f,-.015f,.58f,.12f,.31f,.28f,.16f,.11f);
-  for(int strap=-1;strap<=1;strap+=2)cube(strap*.245f,.12f,.17f,.075f,.62f,.065f,.24f,.15f,.11f);
+  drawBackpackMesh();
   glPopMatrix();
  }else{
   glPushMatrix();glTranslatef(0,1.02f,.385f);
-  cube(0,0,0,.62f,.72f,.28f,.34f,.20f,.13f);cube(0,-.08f,-.155f,.48f,.38f,.055f,.43f,.27f,.17f);
-  cube(0,.31f,-.015f,.58f,.12f,.31f,.28f,.16f,.11f);
-  for(int strap=-1;strap<=1;strap+=2)cube(strap*.245f,.12f,.17f,.075f,.62f,.065f,.24f,.15f,.11f);
+  drawBackpackMesh();
   glPopMatrix();
  }
  glPushMatrix();glTranslatef(0,1.64f,-.045f);glRotatef(bodyPitch*.24f+idleNod,1,0,0);glRotatef(idleLook,0,1,0);
@@ -1598,17 +1608,25 @@ static const unsigned short TV_TEXT_RAW=871;
 static const unsigned short TV_TEXT_OFFSETS[16]={0,43,97,137,183,231,268,307,344,381,417,464,506,547,594,631};
 static const unsigned short DIALOG_TEXT_OFFSETS[7]={662,677,702,729,738,781,822};
 static char tvText[872];static bool tvTextReady=false;
+static DZ_NOINLINE void beginOverlay(bool disableFog){
+ glPushAttrib(GL_ALL_ATTRIB_BITS);if(pUseProgram)pUseProgram(0);
+ glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);
+ if(disableFog)glDisable(GL_FOG);
+ glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+ glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,width,0,height,-1,1);
+ glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
+}
+static DZ_NOINLINE void endOverlay(){
+ glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
+}
 static void drawTVSubtitle(){
  if(!subtitleFont||interiorKind!=2)return;
  if(!tvTextReady){if(!unpackData(TV_TEXT,sizeof(TV_TEXT),TV_TEXT_RAW,tvText))return;tvTextReady=true;}
  int line=int(gTime/7.0f)%4;
- glPushAttrib(GL_ALL_ATTRIB_BITS);if(pUseProgram)pUseProgram(0);
- glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
- glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,width,0,height,-1,1);
- glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
+ beginOverlay(false);
  glColor4f(.015f,.018f,.02f,.88f);glBegin(GL_QUADS);glVertex2f(width*.18f,36);glVertex2f(width*.82f,36);glVertex2f(width*.82f,78);glVertex2f(width*.18f,78);glEnd();
  glColor3f(.94f,.91f,.82f);glRasterPos2f(width*.20f,51);glListBase(subtitleFont);const char* msg=tvText+TV_TEXT_OFFSETS[tvChannel*4+line];glCallLists((GLsizei)std::strlen(msg),GL_UNSIGNED_BYTE,msg);
- glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
+ endOverlay();
 }
 static void renderShopBrowse(){
  float aspect=float(width)/float(height);
@@ -1701,27 +1719,21 @@ static void renderInterior(){
   if(std::fabs(px-5.12f)<1.9f&&std::fabs(pz-.45f)<1.9f)prompt="E - OPEN WARDROBE";
   else if(std::fabs(px-3.35f)<1.9f&&std::fabs(pz+2.25f)<2.0f)prompt="E - SLEEP UNTIL MORNING";
   if(prompt){
-   glPushAttrib(GL_ALL_ATTRIB_BITS);if(pUseProgram)pUseProgram(0);
-   glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
-   glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,width,0,height,-1,1);
-   glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
+   beginOverlay(false);
    glColor4f(.015f,.02f,.025f,.78f);glBegin(GL_QUADS);glVertex2f(width*.36f,105);glVertex2f(width*.64f,105);glVertex2f(width*.64f,139);glVertex2f(width*.36f,139);glEnd();
    glColor3f(.94f,.91f,.82f);glListBase(subtitleFont);glRasterPos2f(width*.38f,117);glCallLists((GLsizei)std::strlen(prompt),GL_UNSIGNED_BYTE,prompt);
-   glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
+   endOverlay();
   }
  }
  if(wardrobeOpen){
-  glPushAttrib(GL_ALL_ATTRIB_BITS);if(pUseProgram)pUseProgram(0);
-  glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
-  glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,width,0,height,-1,1);
-  glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
+  beginOverlay(false);
   glColor4f(.025f,.03f,.035f,.92f);glBegin(GL_QUADS);glVertex2f(width*.28f,height*.25f);glVertex2f(width*.72f,height*.25f);glVertex2f(width*.72f,height*.75f);glVertex2f(width*.28f,height*.75f);glEnd();
   if(subtitleFont){glListBase(subtitleFont);glColor3f(.92f,.89f,.80f);
    const char* title="WARDROBE - CHOOSE YOUR CLOTHES";glRasterPos2f(width*.32f,height*.68f);glCallLists((GLsizei)std::strlen(title),GL_UNSIGNED_BYTE,title);
    for(int i=0;i<4;++i){char line[96];std::sprintf(line,"%d  %s%s",i+1,outfitNames[i],i==outfitStyle?"   < SELECTED >":"");glRasterPos2f(width*.34f,height*(.59f-i*.075f));glCallLists((GLsizei)std::strlen(line),GL_UNSIGNED_BYTE,line);}
    const char* hint="PRESS 1-4 TO CHANGE | E TO CLOSE";glRasterPos2f(width*.32f,height*.31f);glCallLists((GLsizei)std::strlen(hint),GL_UNSIGNED_BYTE,hint);
   }
-  glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
+  endOverlay();
  }
 }
 static void drawWorld(){
@@ -1762,18 +1774,15 @@ static void drawInteractionPrompt(){
  for(int i=0;i<=24;++i){float t=2.0f*PI*i/24.0f;glVertex2f(cx-66+15.0f*std::cos(t),cy+15.0f*std::sin(t));}glEnd();
  glColor4f(1.0f,.98f,.91f,a);glListBase(subtitleFont);glRasterPos2f(cx-70,cy-5);glCallLists(1,GL_UNSIGNED_BYTE,"A");
  glColor4f(.94f,.93f,.86f,a);glRasterPos2f(cx-40,cy-5);glCallLists((GLsizei)std::strlen(label),GL_UNSIGNED_BYTE,label);
- glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
+ endOverlay();
 }
 static void drawClockOverlay(){
  if(!subtitleFont||inventoryAnim>.01f)return;
  int hh=int(worldHour),mm=int((worldHour-hh)*60.0f);char clock[64];std::sprintf(clock,"DAY %02d   %02d:%02d",dayNumber,hh,mm);
- glPushAttrib(GL_ALL_ATTRIB_BITS);if(pUseProgram)pUseProgram(0);
- glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
- glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,width,0,height,-1,1);
- glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
+ beginOverlay(false);
  glColor4f(.015f,.02f,.025f,.62f);glBegin(GL_QUADS);glVertex2f(width-190,height-42);glVertex2f(width-18,height-42);glVertex2f(width-18,height-12);glVertex2f(width-190,height-12);glEnd();
  glColor3f(.88f,.88f,.82f);glListBase(subtitleFont);glRasterPos2f(width-178,height-32);glCallLists((GLsizei)std::strlen(clock),GL_UNSIGNED_BYTE,clock);
- glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
+ endOverlay();
 }
 
 static void renderConversationPanel(){
@@ -1791,7 +1800,7 @@ static void renderConversationPanel(){
   for(int i=0;i<3;++i){float y=height*(.125f-i*.042f);bool sel=i==conversationChoice;glColor3f(sel?.98f:.58f,sel?.84f:.62f,sel?.63f:.42f);char mark[2]={sel?'>':' ',0};glRasterPos2f(38,y);glCallLists(1,GL_UNSIGNED_BYTE,mark);glRasterPos2f(58,y);glCallLists((GLsizei)std::strlen(lines[i]),GL_UNSIGNED_BYTE,lines[i]);}
   glColor3f(.58f,.64f,.60f);const char* hint=tvText+DIALOG_TEXT_OFFSETS[6];glRasterPos2f(34,20);glCallLists((GLsizei)std::strlen(hint),GL_UNSIGNED_BYTE,hint);
  }
- glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
+ endOverlay();
 }
 static void renderInventoryPanel(){
  if(inventoryAnim<.002f)return;
@@ -1964,11 +1973,12 @@ static void render(){
 }
 
 static void renderTownPanels(){
- if((!boardOpen&&!cafeMenuOpen)||!subtitleFont)return;glPushAttrib(GL_ALL_ATTRIB_BITS);if(pUseProgram)pUseProgram(0);glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glDisable(GL_FOG);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,width,0,height,-1,1);glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();float x0=width*.20f,x1=width*.80f,y0=height*.19f,y1=height*.81f;glColor4f(.035f,.045f,.043f,.94f);glBegin(GL_QUADS);glVertex2f(x0,y0);glVertex2f(x1,y0);glVertex2f(x1,y1);glVertex2f(x0,y1);glEnd();glColor3f(.78f,.58f,.34f);glLineWidth(3);glBegin(GL_LINE_LOOP);glVertex2f(x0,y0);glVertex2f(x1,y0);glVertex2f(x1,y1);glVertex2f(x0,y1);glEnd();glListBase(subtitleFont);
+ if((!boardOpen&&!cafeMenuOpen)||!subtitleFont)return;beginOverlay(true);float x0=width*.20f,x1=width*.80f,y0=height*.19f,y1=height*.81f;glColor4f(.035f,.045f,.043f,.94f);glBegin(GL_QUADS);glVertex2f(x0,y0);glVertex2f(x1,y0);glVertex2f(x1,y1);glVertex2f(x0,y1);glEnd();glColor3f(.78f,.58f,.34f);glLineWidth(3);glBegin(GL_LINE_LOOP);glVertex2f(x0,y0);glVertex2f(x1,y0);glVertex2f(x1,y1);glVertex2f(x0,y1);glEnd();glListBase(subtitleFont);
  if(boardOpen){const char* title="TOWN NOTICEBOARD";glColor3f(.96f,.86f,.68f);glRasterPos2f(x0+28,y1-42);glCallLists((GLsizei)std::strlen(title),GL_UNSIGNED_BYTE,title);const char* items[3]={"LOST MITTEN - RETURN TO THE CAFE","HELP SET UP THE NEW CAFE","CLEAR SNOW AROUND THE PLAZA BENCHES"};for(int i=0;i<3;++i){float y=y1-112-i*62;glColor4f(.78f,.67f,.51f,.20f);glBegin(GL_QUADS);glVertex2f(x0+22,y-14);glVertex2f(x1-22,y-14);glVertex2f(x1-22,y+26);glVertex2f(x0+22,y+26);glEnd();glColor3f(i==boardSelection?1.0f:.72f,i==boardSelection?.88f:.76f,i==boardSelection?.66f:.68f);glRasterPos2f(x0+36,y);char mark[2]={i==boardSelection?'>':' ',0};glCallLists(1,GL_UNSIGNED_BYTE,mark);glRasterPos2f(x0+58,y);glCallLists((GLsizei)std::strlen(items[i]),GL_UNSIGNED_BYTE,items[i]);if(boardAccepted[i]){const char* tag="PINNED";glColor3f(.55f,.82f,.58f);glRasterPos2f(x1-92,y);glCallLists(6,GL_UNSIGNED_BYTE,tag);}}}
  else{const char* title="THE LITTLE TOWN CAFE";glColor3f(.96f,.86f,.68f);glRasterPos2f(x0+28,y1-42);glCallLists((GLsizei)std::strlen(title),GL_UNSIGNED_BYTE,title);const char* items[4]={"FILTER COFFEE       3 COINS","HOT CHOCOLATE       4 COINS","CINNAMON BUN        3 COINS","TEA                 2 COINS"};for(int i=0;i<4;++i){float y=y1-112-i*54;glColor3f(i==cafeMenuSelection?1.0f:.75f,i==cafeMenuSelection?.88f:.76f,i==cafeMenuSelection?.66f:.68f);glRasterPos2f(x0+42,y);char mark[2]={i==cafeMenuSelection?'>':' ',0};glCallLists(1,GL_UNSIGNED_BYTE,mark);glRasterPos2f(x0+68,y);glCallLists((GLsizei)std::strlen(items[i]),GL_UNSIGNED_BYTE,items[i]);}const char* note="MENU PREVIEW - ORDERING COMES LATER";glColor3f(.62f,.70f,.63f);glRasterPos2f(x0+30,y0+28);glCallLists((GLsizei)std::strlen(note),GL_UNSIGNED_BYTE,note);}
- const char* hint=boardOpen?"DPAD / ARROWS SELECT    A / ENTER PIN    B CLOSE":"DPAD / ARROWS SELECT    B CLOSE";glColor3f(.62f,.70f,.63f);glRasterPos2f(x0+28,y0+12);glCallLists((GLsizei)std::strlen(hint),GL_UNSIGNED_BYTE,hint);glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
+ const char* hint=boardOpen?"DPAD / ARROWS SELECT    A / ENTER PIN    B CLOSE":"DPAD / ARROWS SELECT    B CLOSE";glColor3f(.62f,.70f,.63f);glRasterPos2f(x0+28,y0+12);glCallLists((GLsizei)std::strlen(hint),GL_UNSIGNED_BYTE,hint);endOverlay();
 }
+#undef DZ_NOINLINE
 static void drawTransitionFade(){
  if(!transitionActive&&!sleepActive)return;
  float alpha=0.0f;
