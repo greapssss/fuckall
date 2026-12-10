@@ -631,7 +631,7 @@ static void updateInteriorMovement(float dt){
  if(keys['W']||keys[VK_UP])mz-=1;if(keys['S']||keys[VK_DOWN])mz+=1;
  if(keys['A']||keys[VK_LEFT])mx-=1;if(keys['D']||keys[VK_RIGHT])mx+=1;
  mx+=controllerMoveX;mz-=controllerMoveY;
- float len=std::sqrt(mx*mx+mz*mz);if(len>1.0f){mx/=len;mz/=len;len=1.0f;}
+ float rawLen=std::sqrt(mx*mx+mz*mz),len=std::min(1.0f,rawLen);if(rawLen>.0001f){mx/=rawLen;mz/=rawLen;}else{mx=0;mz=0;}
  float speed=(keys[VK_SHIFT]?3.8f:2.25f)*len;
  moveVX+=(mx*speed-moveVX)*(1.0f-std::exp(-dt*12.0f));
  moveVZ+=(mz*speed-moveVZ)*(1.0f-std::exp(-dt*12.0f));
@@ -1500,7 +1500,7 @@ static void update(float dt){
  mx+=controllerMoveX;mz-=controllerMoveY;
  if(keys['Q'])camYawT-=dt*1.6f;if(keys['E'])camYawT+=dt*1.6f;
  camYaw+=(camYawT-camYaw)*(1.0f-std::exp(-dt*10.0f));
- float len=std::sqrt(mx*mx+mz*mz);if(len>1.0f){mx/=len;mz/=len;len=1.0f;}
+ float rawLen=std::sqrt(mx*mx+mz*mz),len=std::min(1.0f,rawLen);if(rawLen>.0001f){mx/=rawLen;mz/=rawLen;}else{mx=0;mz=0;}
  float wx=std::cos(camYaw)*mx-std::sin(camYaw)*mz,wz=std::sin(camYaw)*mx+std::cos(camYaw)*mz;
  const bool hasInput=len>.01f;
  const float speed=(keys[VK_SHIFT]?4.65f:2.65f)*len;
