@@ -1768,6 +1768,9 @@ static void drawClockOverlay(){
  endOverlay();
 }
 
+struct PanelView;
+static DZ_NOINLINE void beginPanelScene(int panelX,int panelW,int viewH,const PanelView&v);
+static DZ_NOINLINE void endPanelScene();
 static void renderConversationPanel(){
  if(conversationAnim<.002f||conversationNPC<0)return;
  const int panelW=std::max(1,int(width*.44f)),panelX=width-int(panelW*conversationAnim),viewH=std::max(1,int(height*.72f));
