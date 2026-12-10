@@ -221,7 +221,7 @@ static void spike(float bx,float by,float bz,float dx,float dy,float dz,float le
  // Smooth procedural ellipsoid for characters. Geometry is generated at runtime:
  // 6 latitude bands x 12 segments, with analytic normals and no stored mesh/assets.
 static void softBall(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float a=1){
- const int rings=6,sides=12;
+ const int rings=9,sides=18;
  auto vertex=[&](float u,float v){
   const float nx=std::cos(v)*std::sin(u),ny=std::cos(u),nz=std::sin(v)*std::sin(u);
   const float nl=std::sqrt((nx/sx)*(nx/sx)+(ny/sy)*(ny/sy)+(nz/sz)*(nz/sz));
@@ -826,44 +826,60 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  const float ts=bear?1.12f:(bunny?.91f:1.0f);
  glPushMatrix();glTranslatef(x,interiorActive?.065f:terrainHeight(x,z)+.065f,z);glRotatef(yaw*180.0f/PI,0,1,0);
  glPushMatrix();glTranslatef(0,bounce+breath,0);glRotatef(-bodyPitch,1,0,0);glRotatef(bodySway,0,0,1);
- softBall(0,.94f,.025f,.385f*ts,.55f*ts,.29f*ts,furR,furG,furB);
- softBall(0,1.30f,-.015f,.245f,.245f,.235f,furR*1.04f,furG*1.04f,furB*1.04f);
+ softBall(0,.94f,.025f,(bear?.43f:(bunny?.34f:.385f))*ts,(bear?.57f:.55f)*ts,(bear?.33f:.29f)*ts,furR,furG,furB);
+ softBall(0,1.30f,-.015f,bear?.265f:(bunny?.225f:.245f),bear?.255f:.245f,bear?.25f:.235f,furR*1.04f,furG*1.04f,furB*1.04f);
  if(!bear&&!bunny)softBall(0,.96f,-.17f,.20f,.30f,.15f,.96f,.88f,.76f);                // cream belly
  // Wardrobe-selected winter outfit replaces the old delivery uniform.
  drawOutfitTorso(phase,w+run);
  glPushMatrix();glTranslatef(0,1.64f,-.045f);glRotatef(bodyPitch*.24f+idleNod,1,0,0);glRotatef(idleLook,0,1,0);
- softBall(0,0,0,bear?.43f:(bunny?.36f:.405f),bear?.37f:(bunny?.34f:.365f),bear?.35f:(bunny?.30f:.325f),headR,headG,headB);
+ softBall(0,0,0,bear?.43f:(bunny?.355f:(dog?.39f:.405f)),bear?.37f:(bunny?.365f:.365f),bear?.35f:(dog?.34f:.30f),headR,headG,headB);
  if(bear){
   softBall(-.30f,.285f,-.005f,.145f,.15f,.12f,furR*.92f,furG*.92f,furB*.92f);softBall(.30f,.285f,-.005f,.145f,.15f,.12f,furR*.92f,furG*.92f,furB*.92f);
-  softBall(0,-.13f,-.292f,.19f,.125f,.105f,.80f,.66f,.52f);softBall(0,-.075f,-.384f,.052f,.04f,.028f,.19f,.13f,.12f);
+  softBall(0,-.135f,-.285f,.205f,.145f,.12f,.80f,.66f,.52f);softBall(0,-.075f,-.394f,.060f,.045f,.032f,.19f,.13f,.12f);
  }else if(bunny){
   for(int s=-1;s<=1;s+=2){glPushMatrix();glTranslatef(s*.19f,.27f,.005f);glRotatef(float(s)*(-9.0f+walkS*w*.7f+runS*run*1.8f+(idleKind==3?std::sin(idleT*8.0f)*3.0f*idle:0.0f)),0,0,1);
    softBall(0,.22f,0,.105f,.31f,.09f,.82f,.72f,.62f);softBall(0,.23f,-.071f,.045f,.22f,.018f,.92f,.52f,.55f);glPopMatrix();}
-  softBall(0,-.13f,-.275f,.16f,.105f,.08f,.92f,.82f,.72f);
+  softBall(0,-.13f,-.275f,.17f,.12f,.10f,.92f,.82f,.72f);
  }else if(raccoon){
   softBall(-.30f,.245f,-.015f,.115f,.16f,.11f,.36f,.37f,.39f);softBall(.30f,.245f,-.015f,.115f,.16f,.11f,.36f,.37f,.39f);
-  softBall(0,-.13f,-.292f,.19f,.12f,.105f,.67f,.66f,.62f);
+  softBall(0,-.13f,-.292f,.20f,.13f,.115f,.67f,.66f,.62f);
  }else if(squirrel){
   spike(-.22f,.19f,-.01f,-.25f,1,0,.27f,.12f,furR,furG,furB);spike(.22f,.19f,-.01f,.25f,1,0,.27f,.12f,furR,furG,furB);
   softBall(0,-.14f,-.29f,.13f,.10f,.075f,.86f,.69f,.48f);
  }else if(dog){
   softBall(-.30f,.15f,.015f,.14f,.23f,.12f,.38f,.25f,.19f);softBall(.30f,.15f,.015f,.14f,.23f,.12f,.38f,.25f,.19f);
-  softBall(0,-.13f,-.30f,.20f,.13f,.13f,.78f,.68f,.53f);
+  softBall(0,-.13f,-.30f,.22f,.145f,.145f,.78f,.68f,.53f);
   softBall(0,-.12f,-.425f,.065f,.045f,.035f,.12f,.09f,.08f);
  }else{
   spike(-.245f,.20f,-.015f,-.42f,1.0f,0,.34f,.145f,furR*.95f,furG*.95f,furB*.95f);spike(.245f,.20f,-.015f,.42f,1.0f,0,.34f,.145f,furR*.95f,furG*.95f,furB*.95f);
   softBall(-.065f,-.18f,-.305f,.085f,.058f,.045f,.96f,.88f,.78f);softBall(.065f,-.18f,-.305f,.085f,.058f,.045f,.96f,.88f,.78f);
  }
+ // Plush cheek pads create a softer transition from skull to muzzle.
+ if(!bear&&!bunny){
+  for(int side=-1;side<=1;side+=2)
+   softBall(side*(dog?.155f:.205f),-.105f,raccoon?-.255f:-.265f,dog?.105f:.115f,.095f,.075f,
+            dog?.82f:(raccoon?.72f:.96f),dog?.72f:(raccoon?.70f:.88f),dog?.57f:(raccoon?.66f:.76f));
+ }
  if(raccoon)softBall(0,.025f,-.292f,.30f,.105f,.055f,.19f,.19f,.20f); // dark eye mask
- const float eyeX=bear?.145f:.125f,eyeY=bear?-.015f:.025f,eyeZ=bear?-.315f:-.292f;
+ const float eyeX=bear?.155f:(bunny?.125f:.145f),eyeY=bear?-.005f:.025f,eyeZ=bear?-.315f:-.292f;
  for(int s=-1;s<=1;s+=2){
   softBall(s*eyeX,eyeY,eyeZ,.047f,.064f,.032f,.08f,.07f,.07f);
   softBall(s*eyeX-.012f,eyeY+.018f,eyeZ-.029f,.013f,.018f,.01f,1.0f,.96f,.85f);
  }
  if(!bear)softBall(0,-.105f,-.345f,.04f,.028f,.025f,bunny?.90f:.45f,bunny?.52f:.25f,bunny?.55f:.25f);
  glPopMatrix();
- for(int s=-1;s<=1;s+=2)rigLimb(s*.29f,1.13f,0,.27f,.20f,-(walkS*.25f*w+runS*.43f*run)*s,furR,furG,furB,true);
- for(int s=-1;s<=1;s+=2)rigLimb(s*.135f,.52f,.025f,.28f,.22f,(walkS*.38f*w+runS*.58f*run)*s,furR*.96f,furG*.96f,furB*.96f,false);
+ for(int side=-1;side<=1;side+=2){
+  const float armSwing=-(walkS*.25f*w+runS*.43f*run)*side;
+  const float armX=side*(bear?.315f:.29f);
+  rigLimb(armX,1.13f,0,bear?.29f:.27f,.20f,armSwing,furR,furG,furB,true);
+  glPushMatrix();glTranslatef(armX,.88f,0);glRotatef(armSwing*1.8f,0,0,1);
+  softBall(0,-.055f,-.012f,.135f,.105f,.125f,furR*.94f,furG*.94f,furB*.94f);
+  for(int toe=-1;toe<=1;++toe)softBall(toe*.065f,-.105f,-.075f,.043f,.052f,.052f,furR*.90f,furG*.90f,furB*.90f);
+  glPopMatrix();
+  const float legSwing=(walkS*.38f*w+runS*.58f*run)*side;
+  rigLimb(side*.135f,.52f,.025f,bunny?.31f:.28f,.22f,legSwing,furR*.96f,furG*.96f,furB*.96f,false);
+  if(bunny)softBall(side*.135f,.16f,-.12f,.16f,.10f,.22f,.91f,.86f,.79f);
+ }
  if(bear)softBall(0,.82f,.31f,.13f,.13f,.13f,.58f,.42f,.32f);
  else if(bunny)softBall(0,.82f,.32f,.13f,.13f,.13f,.96f,.90f,.82f);
  else if(raccoon){
