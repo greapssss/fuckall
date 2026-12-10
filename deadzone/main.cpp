@@ -497,7 +497,8 @@ static void drawInteriorRoom(){
   for(int i=0;i<2;++i){float x=-1.65f+i*3.35f;cube(x,.30f,1.35f,2.65f,.56f,2.45f,.40f,.25f,.15f);cube(x,.59f,1.35f,2.42f,.08f,2.22f,.20f,.16f,.11f);cube(x,.65f,1.35f,2.28f,.06f,2.08f,.28f,.22f,.15f);}
   // Exposed wall lamps; no ceiling geometry.
   for(int i=-1;i<=1;i+=2){cube(float(i)*4.8f,3.05f,-.5f,.28f,.16f,.42f,.22f,.23f,.24f);facetedBall(float(i)*4.8f,2.91f,-.5f,.18f,.12f,.18f,.95f,.72f,.42f);}
- }else{;
+ }else{
+  cube(0,wallH*.5f,-5.0f,12.0f,wallH,.22f,.57f,.49f,.39f);
   cube(-6,wallH*.5f,0,.22f,wallH,10.0f,.54f,.46f,.38f);
   cube(6,wallH*.5f,0,.22f,wallH,10.0f,.54f,.46f,.38f);
   cube(-3.65f,wallH*.5f,5.0f,4.7f,wallH,.22f,.57f,.49f,.39f);
