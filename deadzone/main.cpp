@@ -12,6 +12,9 @@
 #include <cstdio>
 #include <cstring>
 #include <algorithm>
+#include <cstdint>
+#include <vector>
+#include <fstream>
 
 static HWND g_hwnd=nullptr; static HDC g_dc=nullptr; static HGLRC g_gl=nullptr;
 static bool running=true, keys[256]{};
@@ -393,6 +396,51 @@ static void drawApartment(const CityBlock&B){
  cube(B.x-1.0f,y+2.05f,B.z+D*.5f+.22f,.16f,.34f,.10f,.96f,.72f,.35f,.08f);
  cube(B.x+1.0f,y+2.05f,B.z+D*.5f+.22f,.16f,.34f,.10f,.96f,.72f,.35f,.08f);
 }
+
+// ---------------------------------------------------------------- compact DZT1 game textures
+static GLuint shopSignTexture=0;
+static std::uint16_t dztU16(const std::vector<std::uint8_t>&b,std::size_t p){
+ return std::uint16_t(b[p])|std::uint16_t(b[p+1])<<8;
+}
+static bool decodeDZT1(const std::vector<std::uint8_t>&b,int&w,int&h,std::vector<std::uint8_t>&rgba){
+ rgba.clear();if(b.size()<10||b[0]!='D'||b[1]!='Z'||b[2]!='T'||b[3]!='1')return false;
+ w=dztU16(b,4);h=dztU16(b,6);unsigned colors=dztU16(b,8);
+ if(w<1||h<1||w>4096||h>4096||colors<1)return false;
+ const std::size_t pixels=std::size_t(w)*std::size_t(h),paletteEnd=10+std::size_t(colors)*4;
+ if(paletteEnd>b.size())return false;
+ rgba.reserve(pixels*4);std::size_t p=paletteEnd;
+ while(p+3<=b.size()&&rgba.size()/4<pixels){
+  unsigned count=b[p++],index=unsigned(b[p])|(unsigned(b[p+1])<<8);p+=2;
+  if(!count||index>=colors||count>pixels-rgba.size()/4){rgba.clear();return false;}
+  const std::uint8_t*c=&b[10+std::size_t(index)*4];
+  for(unsigned i=0;i<count;++i)rgba.insert(rgba.end(),c,c+4);
+ }
+ if(rgba.size()!=pixels*4||p!=b.size()){rgba.clear();return false;}
+ return true;
+}
+static void loadShopSignTexture(){
+ char path[MAX_PATH]{};DWORD n=GetModuleFileNameA(nullptr,path,MAX_PATH);if(!n||n>=MAX_PATH)return;
+ char*slash=std::strrchr(path,'\\');if(!slash)return;slash[1]=0;
+ std::strcat(path,"textures\\shop_sign.dztx");
+ std::ifstream f(path,std::ios::binary);if(!f)return;
+ std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(f)),std::istreambuf_iterator<char>());
+ int w=0,h=0;std::vector<std::uint8_t> pixels;if(!decodeDZT1(bytes,w,h,pixels))return;
+ glGenTextures(1,&shopSignTexture);glBindTexture(GL_TEXTURE_2D,shopSignTexture);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,0x2901);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,0x2901);
+ glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+ glBindTexture(GL_TEXTURE_2D,0);
+}
+static void texturedFrontQuad(float x0,float y0,float x1,float y1,float z){
+ if(!shopSignTexture)return;
+ glPushAttrib(GL_ENABLE_BIT|GL_TEXTURE_BIT|GL_CURRENT_BIT);
+ glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,shopSignTexture);glColor4f(1,1,1,1);
+ glBegin(GL_QUADS);glNormal3f(0,0,1);
+ glTexCoord2f(0,1);glVertex3f(x0,y0,z);glTexCoord2f(1,1);glVertex3f(x1,y0,z);
+ glTexCoord2f(1,0);glVertex3f(x1,y1,z);glTexCoord2f(0,0);glVertex3f(x0,y1,z);
+ glEnd();glPopAttrib();
+}
+
 static void drawShop(const CityBlock&B,int index){
  float y=snowSurface(B.x,B.z);
  cube(B.x,y+B.h*.5f,B.z,B.w,B.h,B.d,B.r,B.g,B.b);
@@ -404,6 +452,7 @@ static void drawShop(const CityBlock&B,int index){
  cube(B.x,y+1.35f,B.z+B.d*.5f+.16f,.12f,1.62f,.08f,.24f,.19f,.15f);
  cube(B.x,y+B.h-.48f,B.z+B.d*.5f+.18f,B.w*.96f,.54f,.24f,.34f,.20f,.15f);
  cube(B.x,y+B.h-.48f,B.z+B.d*.5f+.32f,B.w*.72f,.10f,.04f,.96f,.83f,.63f);
+ texturedFrontQuad(B.x-B.w*.36f,y+B.h-.53f,B.x+B.w*.36f,y+B.h-.43f,B.z+B.d*.5f+.343f);
  cube(B.x,y+2.42f,B.z+B.d*.5f+.36f,B.w*.94f,.20f,.82f,.82f,.43f,.27f);
  for(int i=-3;i<=3;++i)cube(B.x+i*.82f,y+2.31f,B.z+B.d*.5f+.43f,.32f,.10f,.86f,(i&1)?.94f:.72f,(i&1)?.84f:.42f,(i&1)?.68f:.30f);
  cube(B.x-B.w*.36f,y+.72f,B.z+B.d*.5f+.16f,.72f,1.44f,.16f,.29f,.22f,.18f);
@@ -1636,6 +1685,7 @@ static void initRenderer(){
  glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
  GLfloat amb[]={.42f,.40f,.52f,1},dif[]={1.0f,.80f,.60f,1};
  glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);
+ loadShopSignTexture();
  buildWorld();
  if(ok){
   progLit=makeProgram(LIT_VS,LIT_FS);progDepth=makeProgram(DEPTH_VS,DEPTH_FS);progSky=makeProgram(SKY_VS,SKY_FS);progPost=makeProgram(POST_VS,POST_FS);
