@@ -44,6 +44,10 @@ This file is the canonical backlog. Update it whenever a feature is discussed, a
 - **Seasonal town events:** winter market, lantern evening, snow sculpture day; low-pressure activities, not timed grind.
 - **Visitors and bus stop:** occasional travellers, new shop stock, stories and small surprises.
 - **Photo / keepsake journal:** let the player record favourite places, residents and moments.
+- **Quiet activities:** sit with a warm drink, read, watch snowfall, listen to the radio, feed birds; small optional interactions that make resting feel like gameplay.
+- **Resident hangout scenes:** neighbours occasionally meet at the cafe, lake or plaza; the player can join without triggering a formal quest.
+- **Town radio / local bulletin:** short weather, visitor and event announcements that make the town feel alive and reuse the noticeboard's world-event data.
+- **Personal comfort spaces:** let the player gradually make a favourite corner at home or in town, with small visual reactions rather than a score or grind.
 
 ## Design constraints
 
