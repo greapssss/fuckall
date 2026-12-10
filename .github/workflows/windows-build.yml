@@ -17,6 +17,11 @@ jobs:
         run: cmake -S deadzone -B build -A Win32 -DCMAKE_BUILD_TYPE=Release
       - name: Build
         run: cmake --build build --config Release --parallel
+      - name: Report executable size
+        shell: pwsh
+        run: |
+          $exe = Get-Item build/Release/DEADZONE.exe
+          Write-Host ("DEADZONE.exe: {0:N0} bytes ({1:N2} KiB)" -f $exe.Length, ($exe.Length / 1KB))
       - name: Upload executable
         uses: actions/upload-artifact@v4
         with:
