@@ -1104,6 +1104,10 @@ static DZ_NOINLINE void drawBackpackMesh(){
  cube(0,.31f,-.015f,.58f,.12f,.31f,.28f,.16f,.11f);
  for(int strap=-1;strap<=1;strap+=2)cube(strap*.245f,.12f,.17f,.075f,.62f,.065f,.24f,.15f,.11f);
 }
+static DZ_NOINLINE void drawCharacterPaw(float r,float g,float b){
+ softBall(0,-.055f,-.012f,.135f,.105f,.125f,r*.94f,g*.94f,b*.94f);
+ for(int toe=-1;toe<=1;++toe)softBall(toe*.065f,-.105f,-.075f,.043f,.052f,.052f,r*.90f,g*.90f,b*.90f);
+}
 static void drawRigCharacter(int species,float x,float z,float yaw,float wp,float rp,float walkW,float runW,int idleKind,float idleT,float bagPose=0.0f,float rummageT=0.0f){
  const float w=std::clamp(walkW,0.0f,1.0f),run=std::clamp(runW,0.0f,1.0f),idle=std::clamp(1.0f-w-run,0.0f,1.0f);
  const float walkS=std::sin(wp),runS=std::sin(rp),phase=wp*w+rp*run;
@@ -1182,13 +1186,11 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
   if(bagPose>.08f&&side==-1){
    float handSwing=-.72f*bagPose+(bagPose>.58f?std::sin(rummageT*7.0f)*.24f:0.0f);
    glPushMatrix();glTranslatef(armX,1.13f,0);glRotatef(-42.0f*bagPose,0,0,1);glRotatef(handSwing*57.29578f,1,0,0);glTranslatef(0,-.50f,0);
-   softBall(0,-.055f,-.012f,.135f,.105f,.125f,furR*.94f,furG*.94f,furB*.94f);
-   for(int toe=-1;toe<=1;++toe)softBall(toe*.065f,-.105f,-.075f,.043f,.052f,.052f,furR*.90f,furG*.90f,furB*.90f);
+   drawCharacterPaw(furR,furG,furB);
    glPopMatrix();
   }else{
    glPushMatrix();glTranslatef(armX,.88f,0);glRotatef(armSwing*1.8f,0,0,1);
-   softBall(0,-.055f,-.012f,.135f,.105f,.125f,furR*.94f,furG*.94f,furB*.94f);
-   for(int toe=-1;toe<=1;++toe)softBall(toe*.065f,-.105f,-.075f,.043f,.052f,.052f,furR*.90f,furG*.90f,furB*.90f);
+   drawCharacterPaw(furR,furG,furB);
    glPopMatrix();
   }
   const float legSwing=(walkS*.38f*w+runS*.58f*run)*side;
