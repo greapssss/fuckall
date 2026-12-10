@@ -1292,6 +1292,14 @@ static void renderInterior(){
  }
 }
 static void drawWorld(){glCallList(listWorld);drawCharacters();}
+static void promptRoundRect(float x0,float y0,float x1,float y1,float r){
+ const float cx=(x0+x1)*.5f,cy=(y0+y1)*.5f;
+ glBegin(GL_TRIANGLE_FAN);glVertex2f(cx,cy);
+ const float centers[4][2]={{x1-r,y0+r},{x1-r,y1-r},{x0+r,y1-r},{x0+r,y0+r}};
+ const float starts[4]={-90.0f,0.0f,90.0f,180.0f};
+ for(int c=0;c<4;++c)for(int j=0;j<=6;++j){float a=(starts[c]+15.0f*j)*PI/180.0f;glVertex2f(centers[c][0]+std::cos(a)*r,centers[c][1]+std::sin(a)*r);}
+ glEnd();
+}
 static void drawInteractionPrompt(){
  if(!subtitleFont||interactionPromptAlpha<.015f)return;
  const char* label=interactionHint();if(!label)return;
@@ -1302,10 +1310,8 @@ static void drawInteractionPrompt(){
  glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
  glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,width,0,height,-1,1);
  glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
- glColor4f(.28f,.78f,.42f,a*(.055f+.035f*pulse));glBegin(GL_QUADS);
- glVertex2f(cx-panelW*.5f-7,cy-panelH*.5f-7);glVertex2f(cx+panelW*.5f+7,cy-panelH*.5f-7);glVertex2f(cx+panelW*.5f+7,cy+panelH*.5f+7);glVertex2f(cx-panelW*.5f-7,cy+panelH*.5f+7);glEnd();
- glColor4f(.035f,.055f,.052f,a*.88f);glBegin(GL_QUADS);
- glVertex2f(cx-panelW*.5f,cy-panelH*.5f);glVertex2f(cx+panelW*.5f,cy-panelH*.5f);glVertex2f(cx+panelW*.5f,cy+panelH*.5f);glVertex2f(cx-panelW*.5f,cy+panelH*.5f);glEnd();
+ glColor4f(.28f,.78f,.42f,a*(.055f+.035f*pulse));promptRoundRect(cx-panelW*.5f-7,cy-panelH*.5f-7,cx+panelW*.5f+7,cy+panelH*.5f+7,18.0f);
+ glColor4f(.035f,.055f,.052f,a*.88f);promptRoundRect(cx-panelW*.5f,cy-panelH*.5f,cx+panelW*.5f,cy+panelH*.5f,14.0f);
  glColor4f(.18f,.72f,.34f,a*(.22f+.16f*pulse));glBegin(GL_TRIANGLE_FAN);glVertex2f(cx-66,cy);
  for(int i=0;i<=24;++i){float t=2.0f*PI*i/24.0f;glVertex2f(cx-66+19.0f*std::cos(t),cy+19.0f*std::sin(t));}glEnd();
  glColor4f(.18f,.62f,.31f,a);glBegin(GL_TRIANGLE_FAN);glVertex2f(cx-66,cy);
