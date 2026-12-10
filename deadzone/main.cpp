@@ -1404,7 +1404,7 @@ static void renderInterior(){
   glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
  }
 }
-static void drawWorld(){glCallList(listWorld);drawCharacters();}
+static void drawWorld(){if(shopSignTexture)glBindTexture(GL_TEXTURE_2D,shopSignTexture);glCallList(listWorld);glBindTexture(GL_TEXTURE_2D,0);drawCharacters();}
 static void promptRoundRect(float x0,float y0,float x1,float y1,float r){
  const float cx=(x0+x1)*.5f,cy=(y0+y1)*.5f;
  glBegin(GL_TRIANGLE_FAN);glVertex2f(cx,cy);
