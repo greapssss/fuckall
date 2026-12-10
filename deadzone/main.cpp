@@ -1506,9 +1506,9 @@ static void renderInventoryPanel(){
  glPushAttrib(GL_ALL_ATTRIB_BITS);
  glEnable(GL_SCISSOR_TEST);glScissor(panelX,0,panelW,height);
  glViewport(panelX,0,panelW,height);glClearColor(.055f,.067f,.066f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
- glDisable(GL_FOG);glDisable(GL_BLEND);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
+ glDisable(GL_FOG);glDisable(GL_BLEND);glDisable(GL_TEXTURE_2D);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
  if(pUseProgram)pUseProgram(0);
- float aspect=float(panelW)/float(height),top=.5f*std::tan(29.0f*PI/180.0f);
+ float aspect=float(panelW)/float(height),top=.5f*std::tan(27.0f*PI/180.0f);
  glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glFrustum(-top*aspect,top*aspect,-top,top,.25,40);
  glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
  glTranslatef(0,-1.25f,-8.1f);glRotatef(17,1,0,0);
@@ -1516,16 +1516,16 @@ static void renderInventoryPanel(){
  GLfloat amb[4]={.70f,.65f,.57f,1},dif[4]={.92f,.84f,.72f,1},lp[4]={-2,6,4,1};
  glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightfv(GL_LIGHT0,GL_POSITION,lp);
  // Open canvas backpack: padded shell, dark lining, folded rim and front pocket.
- cube(0,.05f,0,4.05f,.82f,2.35f,.34f,.22f,.15f);
- cube(0,.48f,0,3.48f,.10f,1.78f,.105f,.09f,.075f);
- cube(0,.53f,-.91f,3.65f,.22f,.20f,.52f,.34f,.22f);
- cube(0,.53f,.91f,3.65f,.22f,.20f,.52f,.34f,.22f);
- cube(-1.72f,.53f,0,.20f,.22f,1.72f,.47f,.30f,.20f);
- cube(1.72f,.53f,0,.20f,.22f,1.72f,.47f,.30f,.20f);
+ cube(0,.05f,0,3.10f,.82f,2.10f,.34f,.22f,.15f);
+ cube(0,.48f,0,2.62f,.10f,1.56f,.105f,.09f,.075f);
+ cube(0,.53f,-.79f,2.82f,.22f,.20f,.52f,.34f,.22f);
+ cube(0,.53f,.79f,2.82f,.22f,.20f,.52f,.34f,.22f);
+ cube(-1.31f,.53f,0,.20f,.22f,1.50f,.47f,.30f,.20f);
+ cube(1.31f,.53f,0,.20f,.22f,1.50f,.47f,.30f,.20f);
  cube(0,-.28f,1.13f,1.65f,.42f,.16f,.42f,.27f,.18f);
  cube(0,-.24f,1.225f,1.42f,.30f,.035f,.25f,.16f,.11f);
- static const float itemX[8]={-1.28f,-.43f,.43f,1.28f,-1.28f,-.43f,.43f,1.28f};
- static const float itemZ[8]={-.43f,-.43f,-.43f,-.43f,.48f,.48f,.48f,.48f};
+ static const float itemX[8]={-.96f,-.32f,.32f,.96f,-.96f,-.32f,.32f,.96f};
+ static const float itemZ[8]={-.34f,-.34f,-.34f,-.34f,.36f,.36f,.36f,.36f};
  static const char* itemNames[8]={"THERMOS","NOTEBOOK","APPLE","FLASHLIGHT","KEYS","SCARF","FOLDED MAP","TIN"};
  for(int i=0;i<8;++i){
   float x=itemX[i],z=itemZ[i],selected=i==inventorySelection?1.0f:0.0f;
@@ -1853,7 +1853,7 @@ static LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l){
  case WM_MOUSEWHEEL:cameraViewH*=(GET_WHEEL_DELTA_WPARAM(w)>0)?0.88f:1.13636f;cameraViewH=std::clamp(cameraViewH,7.0f,30.0f);return 0;
  case WM_SIZE:width=std::max(1,int(LOWORD(l)));height=std::max(1,int(HIWORD(l)));return 0;
  case WM_KEYDOWN:
-  if(w=='E'&&!keys['E'])performInteraction();
+  if(w=='E'&&!keys['E']&&!inventoryOpenTarget&&inventoryAnim<.01f)performInteraction();
   if(w=='B')keys['B']=true;
   if(w<256)keys[w]=true;
   if(!interiorActive){if(w=='1')playerSpecies=SPECIES_CAT;if(w=='2')playerSpecies=SPECIES_BEAR;if(w=='3')playerSpecies=SPECIES_BUNNY;}
