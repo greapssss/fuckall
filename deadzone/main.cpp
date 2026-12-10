@@ -1637,22 +1637,32 @@ static DZ_NOINLINE void renderPostProcess(){
  glBegin(GL_QUADS);glVertex2f(-1,-1);glVertex2f(1,-1);glVertex2f(1,1);glVertex2f(-1,1);glEnd();
  pUseProgram(0);glEnable(GL_DEPTH_TEST);
 }
-static void renderShopBrowse(){
- float aspect=float(width)/float(height);
+struct SceneView{
+ float clearR,clearG,clearB,fov,farClip,cameraY,cameraZ,pitch,offsetY;
+ float ambientR,ambientG,ambientB,diffuseR,diffuseG,diffuseB,lightX,lightY,lightZ;
+};
+static DZ_NOINLINE void beginSceneView(const SceneView&v){
  if(fancy)ensureTargets();
  if(fancy)pBindFramebuffer(K_FB,rtFbo);
  glViewport(0,0,fancy?rtW:width,fancy?rtH:height);
- glClearColor(.105f,.095f,.082f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+ glClearColor(v.clearR,v.clearG,v.clearB,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
  glDisable(GL_FOG);glDisable(GL_BLEND);if(pUseProgram)pUseProgram(0);
- float top=.5f*std::tan(29.0f*PI/180.0f);
- glMatrixMode(GL_PROJECTION);glLoadIdentity();glFrustum(-top*aspect,top*aspect,-top,top,.25,60);
+ float aspect=float(width)/float(height),top=.5f*std::tan(v.fov*PI/180.0f);
+ glMatrixMode(GL_PROJECTION);glLoadIdentity();glFrustum(-top*aspect,top*aspect,-top,top,.25,v.farClip);
  glMatrixMode(GL_MODELVIEW);glLoadIdentity();
- // Close, slightly elevated customer view, as if leaning over the counter.
- glTranslatef(0,-2.55f,-10.8f);glRotatef(19,1,0,0);glTranslatef(0,-.15f,0);
- glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
- GLfloat amb[4]={.72f,.68f,.60f,1},dif[4]={.90f,.82f,.68f,1},lp[4]={-3,7,4.5f,1};
+ glTranslatef(0,v.cameraY,v.cameraZ);glRotatef(v.pitch,1,0,0);glTranslatef(0,v.offsetY,0);
+ glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);
+ glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
+ GLfloat amb[4]={v.ambientR,v.ambientG,v.ambientB,1},dif[4]={v.diffuseR,v.diffuseG,v.diffuseB,1},lp[4]={v.lightX,v.lightY,v.lightZ,1};
  glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightfv(GL_LIGHT0,GL_POSITION,lp);
+}
+static DZ_NOINLINE void endSceneView(){
+ endSceneView();
+}
+static void renderShopBrowse(){
+ static const SceneView view={.105f,.095f,.082f,29.0f,60.0f,-2.55f,-10.8f,19.0f,-.15f,.72f,.68f,.60f,.90f,.82f,.68f,-3.0f,7.0f,4.5f};
+ beginSceneView(view);
  // A broad wooden counter fills the close-up frame.
  cube(0,1.18f,0,7.9f,.28f,3.35f,.48f,.34f,.24f);
  cube(0,.62f,0,7.65f,.92f,3.08f,.36f,.23f,.15f);
@@ -1683,27 +1693,13 @@ static void renderShopBrowse(){
  if(fancy)renderPostProcess();
 }
 static void renderInterior(){
- float aspect=float(width)/float(height);
- if(fancy)ensureTargets();
- if(fancy)pBindFramebuffer(K_FB,rtFbo);
- glViewport(0,0,fancy?rtW:width,fancy?rtH:height);
- glClearColor(.075f,.070f,.068f,1.0f);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
- glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
- glDisable(GL_FOG);glDisable(GL_BLEND);if(pUseProgram)pUseProgram(0);
- float top=.5f*std::tan(32.0f*PI/180.0f);
- glMatrixMode(GL_PROJECTION);glLoadIdentity();glFrustum(-top*aspect,top*aspect,-top,top,.25,80.0);
- glMatrixMode(GL_MODELVIEW);glLoadIdentity();
  // Fixed room framing: camera stays anchored to the interior, not the player.
-  glTranslatef(0,0,-11.5f);glRotatef(34.0f,1,0,0);glTranslatef(0,-1.05f,0);
- glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);
- glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
- GLfloat amb[4]={.68f,.62f,.54f,1},dif[4]={.82f,.72f,.58f,1},lp[4]={-2.8f,6.5f,3.5f,1};
- glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightfv(GL_LIGHT0,GL_POSITION,lp);
+ static const SceneView view={.075f,.070f,.068f,32.0f,80.0f,0.0f,-11.5f,34.0f,-1.05f,.68f,.62f,.54f,.82f,.72f,.58f,-2.8f,6.5f,3.5f};
+ beginSceneView(view);
  drawInteriorRoom();
  if(interiorKind==4)drawRigCharacter(SPECIES_CAT,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==5)drawRigCharacter(SPECIES_RACCOON,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==6)drawRigCharacter(SPECIES_BUNNY,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==7)drawRigCharacter(SPECIES_BEAR,0.0f,-1.62f,PI,0,0,0,0,1,shopBrowseTime,-1.0f,0.0f);else if(interiorKind==1)drawHumanShopkeeper(0.0f,-1.62f,PI,shopBrowseTime);
  drawRigCharacter(playerSpecies,px,pz,facing,walkPhase,runPhase,walkWeight,runWeight,idleVariant[playerSpecies],idleClock[playerSpecies],inventoryAnim,inventoryTime);
- glDisable(GL_LIGHTING);
- if(fancy)renderPostProcess();
+ endSceneView();
  drawTVSubtitle();
  if(!wardrobeOpen&&interiorKind==2&&subtitleFont){
   const char* prompt=nullptr;
