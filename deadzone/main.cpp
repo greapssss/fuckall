@@ -1695,7 +1695,7 @@ static void initRenderer(){
  bool ok=true;
 #define DZ_LOAD(r,n,a) ok&=loadGLProc((void**)&p##n,"gl" #n);
  GLFN(DZ_LOAD)
- loadGLProc((void**)&pActiveTexture,"glActiveTexture");
+ loadGLProc((void**)&pActiveTexture,"glActiveTexture");if(!pActiveTexture)ok=false;
  glEnable(GL_DEPTH_TEST);glDisable(GL_CULL_FACE);glShadeModel(GL_SMOOTH);glEnable(GL_NORMALIZE);glDisable(GL_DITHER);
  // fixed-function fallback lighting
  glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
