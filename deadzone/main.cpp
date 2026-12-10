@@ -20,6 +20,7 @@ struct DZ_XINPUT_STATE{DWORD packet;DZ_XINPUT_GAMEPAD gamepad;};
 typedef DWORD (WINAPI* DZ_XINPUT_GET_STATE)(DWORD,DZ_XINPUT_STATE*);
 static HMODULE xinputModule=nullptr;static DZ_XINPUT_GET_STATE xinputGetState=nullptr;static bool controllerAWasDown=false;
 static float interactionPromptAlpha=0.0f;
+static float controllerMoveX=0.0f,controllerMoveY=0.0f;
 static int width=1280,height=720;
 static float px=0,pz=2,camX=0,camZ=2,camVX=0,camVZ=0,camYaw=0,camYawT=0,facing=0,gTime=0;
 static float worldHour=17.0f,daylight=0.0f;static int dayNumber=1;
@@ -629,8 +630,9 @@ static void updateInteriorMovement(float dt){
  float mx=0,mz=0;
  if(keys['W']||keys[VK_UP])mz-=1;if(keys['S']||keys[VK_DOWN])mz+=1;
  if(keys['A']||keys[VK_LEFT])mx-=1;if(keys['D']||keys[VK_RIGHT])mx+=1;
- float len=std::sqrt(mx*mx+mz*mz);if(len>0){mx/=len;mz/=len;}
- float speed=(keys[VK_SHIFT]?3.8f:2.25f);
+ mx+=controllerMoveX;mz-=controllerMoveY;
+ float len=std::sqrt(mx*mx+mz*mz);if(len>1.0f){mx/=len;mz/=len;len=1.0f;}
+ float speed=(keys[VK_SHIFT]?3.8f:2.25f)*len;
  moveVX+=(mx*speed-moveVX)*(1.0f-std::exp(-dt*12.0f));
  moveVZ+=(mz*speed-moveVZ)*(1.0f-std::exp(-dt*12.0f));
  px=std::clamp(px+moveVX*dt,-4.85f,4.85f);
@@ -1458,7 +1460,11 @@ static void updateDayLighting(){
 }
 static void update(float dt){
  dt=std::clamp(dt,0.0f,.05f);gTime+=dt;
- bool aDown=false;if(xinputGetState){DZ_XINPUT_STATE state{};aDown=xinputGetState(0,&state)==0&&(state.gamepad.buttons&0x1000)!=0;}
+ bool aDown=false;controllerMoveX=controllerMoveY=0.0f;
+ if(xinputGetState){DZ_XINPUT_STATE state{};if(xinputGetState(0,&state)==0){aDown=(state.gamepad.buttons&0x1000)!=0;
+  float sx=state.gamepad.lx/32767.0f,sy=state.gamepad.ly/32767.0f,mag=std::sqrt(sx*sx+sy*sy);
+  const float deadzone=.18f;if(mag>deadzone){float scaled=std::min(1.0f,(mag-deadzone)/(1.0f-deadzone));controllerMoveX=(sx/mag)*scaled;controllerMoveY=(sy/mag)*scaled;}
+ }}
  if(aDown&&!controllerAWasDown)performInteraction();controllerAWasDown=aDown;
  const float promptTarget=interactionHint()?1.0f:0.0f;
  interactionPromptAlpha+=(promptTarget-interactionPromptAlpha)*(1.0f-std::exp(-dt*8.0f));
@@ -1491,12 +1497,13 @@ static void update(float dt){
  float mx=0,mz=0;
  if(keys['W']||keys[VK_UP])mz-=1;if(keys['S']||keys[VK_DOWN])mz+=1;
  if(keys['A']||keys[VK_LEFT])mx-=1;if(keys['D']||keys[VK_RIGHT])mx+=1;
+ mx+=controllerMoveX;mz-=controllerMoveY;
  if(keys['Q'])camYawT-=dt*1.6f;if(keys['E'])camYawT+=dt*1.6f;
  camYaw+=(camYawT-camYaw)*(1.0f-std::exp(-dt*10.0f));
- float len=std::sqrt(mx*mx+mz*mz);if(len>0.0f){mx/=len;mz/=len;}
+ float len=std::sqrt(mx*mx+mz*mz);if(len>1.0f){mx/=len;mz/=len;len=1.0f;}
  float wx=std::cos(camYaw)*mx-std::sin(camYaw)*mz,wz=std::sin(camYaw)*mx+std::cos(camYaw)*mz;
  const bool hasInput=len>.01f;
- const float speed=(hasInput&&keys[VK_SHIFT])?4.65f:2.65f;
+ const float speed=(keys[VK_SHIFT]?4.65f:2.65f)*len;
  const float moveBlend=1.0f-std::exp(-dt*(hasInput?10.5f:13.0f));
  moveVX+=(wx*speed-moveVX)*moveBlend;moveVZ+=(wz*speed-moveVZ)*moveBlend;
  float oldX=px,oldZ=pz;px=std::clamp(px+moveVX*dt,-45.0f,45.0f);pz=std::clamp(pz+moveVZ*dt,-45.0f,45.0f);
