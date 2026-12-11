@@ -106,7 +106,9 @@ static GLuint compileShader(GLenum type,const char* src){
 }
 static GLuint makeProgramPacked(const unsigned char*vs,unsigned int vsSize,unsigned int vsRaw,const unsigned char*fs,unsigned int fsSize,unsigned int fsRaw){
  char text[4096];if(!unpackData(vs,vsSize,vsRaw,text))return 0;GLuint a=compileShader(K_VS,text);if(!a)return 0;
- if(!unpackData(fs,fsSize,fsRaw,text))return 0;GLuint b=compileShader(K_FS,text);if(!b)return 0;
+ if(!unpackData(fs,fsSize,fsRaw,text))return 0;
+ if(fs==LIT_FS){char* a=strstr(text,"for(int i=0;i<8;++i){");char* b0=a?strstr(a,"vec3 base=vColor.rgb;"):nullptr;if(a&&b0)memmove(a,b0,strlen(b0)+1);}
+ GLuint b=compileShader(K_FS,text);if(!b)return 0;
  GLuint p=pCreateProgram();pAttachShader(p,a);pAttachShader(p,b);pLinkProgram(p);GLint ok=0;pGetProgramiv(p,K_LINK,&ok);
  if(!ok){char log[2048]{};pGetProgramInfoLog(p,2047,nullptr,log);OutputDebugStringA(log);return 0;}return p;
 }
@@ -1874,13 +1876,11 @@ static void render(){
  }
  glBindTexture(GL_TEXTURE_2D,shadowTex);
  GLint modeLoc=pGetUniformLocation(progLit,"uMode");
- // Diagnostic: bypass progLit for scene geometry while keeping the shader sky and full-resolution FBO.
- pUseProgram(0);
- glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);
+ pUseProgram(progLit);
  pUniform1i(modeLoc,1);glCallList(listTerrain);
  pUniform1i(modeLoc,0);drawSnowTrail();drawWorld();
  pUniform1i(modeLoc,2);drawFlakes();
- glDisable(GL_LIGHTING);
+ pUseProgram(0);
  pUseProgram(0);
  // ---- post: nearest-neighbour upscale, bloom, grade, dither
  pBindFramebuffer(K_FB,0);glViewport(0,0,width,height);glDisable(GL_DEPTH_TEST);
