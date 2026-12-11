@@ -13,8 +13,13 @@ if(MSVC)
   # Favor size and let the linker discard unused functions and global data.
   target_compile_options(DEADZONE PRIVATE /W4 /O1 /Gy /Gw /GF /Zc:inline)
   target_link_options(DEADZONE PRIVATE /OPT:REF /OPT:ICF /INCREMENTAL:NO "/MAP:${CMAKE_CURRENT_BINARY_DIR}/DEADZONE.map")
-  target_compile_options(DEADZONE PRIVATE /GL)
-  target_link_options(DEADZONE PRIVATE /LTCG)
+  if(DEADZONE_NOCRT)
+    # MSVC forbids user-defined memcpy/memmove/memset/memcmp helpers in /GL units.
+    target_compile_options(DEADZONE PRIVATE /GL-)
+  else()
+    target_compile_options(DEADZONE PRIVATE /GL)
+    target_link_options(DEADZONE PRIVATE /LTCG)
+  endif()
   if(DEADZONE_NOCRT)
     # This candidate has its own EntryPoint and local replacements for required
     # memory/string/math primitives. Keep it isolated from the normal game target.
