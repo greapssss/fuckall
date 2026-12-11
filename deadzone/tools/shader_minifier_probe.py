@@ -19,7 +19,7 @@ def unpack(src, raw):
                 if dist > len(out) or length > raw - len(out): raise ValueError("invalid backref")
                 for _ in range(length): out.append(out[-dist])
             else:
-                if si >= len(src): raise ValueError("truncated literal")
+                if si >= len(src): raise ValueError(f"truncated literal at src={si}/{len(src)} raw={di}/{raw} flags={flags:#04x} bit={bit}")
                 out.append(src[si]); si += 1
     if len(out) != raw or si != len(src): raise ValueError("round-trip length mismatch")
     return bytes(out)
@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory() as td:
             raise SystemExit(f"{name}: Shader Minifier failed: {proc.stderr}\n{proc.stdout}")
         mini = dst.read_bytes()
         repacked = pack(mini)
-        if unpack(repacked, len(mini)) != mini: raise SystemExit(f"{name}: local pack round-trip failed")
+        try:\n            restored = unpack(repacked, len(mini))\n        except Exception as exc:\n            raise SystemExit(f"{name}: repack round-trip failed; packed={len(repacked)} raw={len(mini)}: {exc}")\n        if restored != mini: raise SystemExit(f"{name}: local pack round-trip mismatch")
         rows.append((name, len(raw), len(packed), len(mini), len(repacked), len(repacked)-len(packed)))
 if not rows:
     raise SystemExit("No packed shader arrays found")
