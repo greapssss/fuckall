@@ -78,19 +78,31 @@ def main(path):
             exact=collections.Counter(raw for _,raw in locs)
             print(f"  occurrences={len(locs):3} exact_duplicate_groups={sum(1 for n in exact.values() if n>1):2} offsets="+",".join(f"0x{x:04X}" for x,_ in locs[:8]))
             print("    "+" | ".join(sig))
+    # Exact windows only: exclude linker padding (INT3/NOP) and require every
+    # instruction in the window to be meaningful. This avoids counting padding
+    # runs as enormous "duplicates".
     for width in (12,16,24):
         seen=collections.defaultdict(list)
         for i in range(len(ins)):
             start=ins[i].address-rva
             end=start+width
             if end>len(code): continue
-            if not any(x.address-rva==end for x in ins[i+1:i+width+1]): continue
+            cursor=start
+            valid=True
+            for x in ins[i:]:
+                xo=x.address-rva
+                if xo>=end: break
+                if xo!=cursor or x.mnemonic in ("int3","nop","nopw","nopl"):
+                    valid=False
+                    break
+                cursor+=x.size
+            if not valid or cursor!=end: continue
             seen[code[start:end]].append(start)
-        dup=[(b,o) for b,o in seen.items() if len(o)>=2]
+        dup=[(raw,offs) for raw,offs in seen.items() if len(offs)>=2]
         dup.sort(key=lambda x:(-len(x[1]),-len(x[0])))
-        print(f"\nExact repeated {width}-byte windows: {len(dup)} groups")
-        for raw,offs in dup[:8]:
-            print(f"  count={len(offs)} offsets="+",".join(f"0x{x:04X}" for x in offs[:10]))
+        print(f"\\nExact repeated non-padding {width}-byte windows: {len(dup)} groups")
+        for raw,offs in dup[:12]:
+            print(f"  count={len(offs)} offsets="+",".join(f"0x{x:04X}" for x in offs[:12]))
     print("\nNOTE: patterns are leads for source-level review, not guaranteed removable bytes.")
     print("Read-only analysis: executable was not patched or rewritten.")
 
