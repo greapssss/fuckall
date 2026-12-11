@@ -22,6 +22,11 @@ jobs:
         run: |
           $exe = Get-Item build/Release/DEADZONE.exe
           Write-Host ("DEADZONE.exe: {0:N0} bytes ({1:N2} KiB)" -f $exe.Length, ($exe.Length / 1KB))
+      - name: Probe lossless .text dictionary compression
+        shell: pwsh
+        run: |
+          python deadzone/tools/codepack_probe.py build/Release/DEADZONE.exe --out build/Release/DEADZONE.text.dztxt | Tee-Object codepack-probe.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Code-section compression probe failed' }
       - name: Compare speed-friendly code generation
         shell: pwsh
         run: |
@@ -126,6 +131,8 @@ jobs:
             build/Release/DEADZONE-packed.exe
             build/Release/DEADZONE-brute.exe
             build/Release/DEADZONE-ultra-brute.exe
+            build/Release/DEADZONE.text.dztxt
+            codepack-probe.txt
           if-no-files-found: error
       - name: Upload PE diagnostics
         uses: actions/upload-artifact@v4
