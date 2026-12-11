@@ -84,6 +84,27 @@ jobs:
           $base = (Get-Item build/Release/DEADZONE.exe).Length
           $candidate = (Get-Item build-icf10/Release/DEADZONE.exe).Length
           Write-Host ("Baseline: {0:N0} bytes; ICF=10 candidate: {1:N0} bytes; delta: {2:+0;-0;0} bytes" -f $base,$candidate,($candidate-$base))
+      - name: Probe additional MSVC size flags
+        shell: pwsh
+        run: |
+          $tests = @(
+            @{ Name='no-rtti'; Flags='/GR-' },
+            @{ Name='no-exceptions'; Flags='/EHs-c-' },
+            @{ Name='intrinsics'; Flags='/Oi' },
+            @{ Name='no-gs-cookie'; Flags='/GS-' },
+            @{ Name='no-rtti-no-exceptions'; Flags='/GR- /EHs-c-' },
+            @{ Name='no-rtti-no-exceptions-intrinsics'; Flags='/GR- /EHs-c- /Oi' }
+          )
+          $base = (Get-Item build/Release/DEADZONE.exe).Length
+          foreach ($test in $tests) {
+            $dir = 'build-flags-' + $test.Name
+            cmake -S deadzone -B $dir -A Win32 "-DCMAKE_CXX_FLAGS=$($test.Flags)"
+            if ($LASTEXITCODE -ne 0) { throw "Configure failed for $($test.Name)" }
+            cmake --build $dir --config Release --parallel
+            if ($LASTEXITCODE -ne 0) { throw "Build failed for $($test.Name)" }
+            $exe = Get-Item "$dir/Release/DEADZONE.exe"
+            Write-Host ("Flag probe {0} ({1}): {2:N0} bytes; delta {3:+0;-0;0}" -f $test.Name,$test.Flags,$exe.Length,($exe.Length-$base))
+          }
       - name: Try official Squishy x86 0.1.3 packer
         shell: pwsh
         continue-on-error: true
