@@ -237,13 +237,18 @@ static void tri3(const float*a,const float*b,const float*c,const float*cen){
  glNormal3f(nx,ny,nz);glVertex3fv(a);glVertex3fv(b);glVertex3fv(c);
 }
 static void cube(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float a=1){
- const float x0=x-sx*.5f,x1=x+sx*.5f,y0=y-sy*.5f,y1=y+sy*.5f,z0=z-sz*.5f,z1=z+sz*.5f;
- const float v[6][4][3]={{{x0,y0,z1},{x1,y0,z1},{x1,y1,z1},{x0,y1,z1}},{{x1,y0,z0},{x0,y0,z0},{x0,y1,z0},{x1,y1,z0}},
-  {{x0,y0,z0},{x0,y0,z1},{x0,y1,z1},{x0,y1,z0}},{{x1,y0,z1},{x1,y0,z0},{x1,y1,z0},{x1,y1,z1}},
-  {{x0,y1,z1},{x1,y1,z1},{x1,y1,z0},{x0,y1,z0}},{{x0,y0,z0},{x1,y0,z0},{x1,y0,z1},{x0,y0,z1}}};
- const float n[6][3]={{0,0,1},{0,0,-1},{-1,0,0},{1,0,0},{0,1,0},{0,-1,0}};
+ // Reuse one unit-cube description; transform its vertices on the CPU so the
+ // fixed-function normal and matrix state remain exactly as before.
+ static const GLfloat v[8][3]={
+  {-.5f,-.5f,.5f},{.5f,-.5f,.5f},{.5f,.5f,.5f},{-.5f,.5f,.5f},
+  {-.5f,-.5f,-.5f},{.5f,-.5f,-.5f},{.5f,.5f,-.5f},{-.5f,.5f,-.5f}};
+ static const GLubyte face[6][4]={{0,1,2,3},{5,4,7,6},{4,0,3,7},{1,5,6,2},{3,2,6,7},{4,5,1,0}};
+ static const GLfloat n[6][3]={{0,0,1},{0,0,-1},{-1,0,0},{1,0,0},{0,1,0},{0,-1,0}};
  glColor4f(r,g,b,a);glBegin(GL_QUADS);
- for(int f=0;f<6;++f){glNormal3fv(n[f]);for(int k=0;k<4;++k)glVertex3fv(v[f][k]);}
+ for(int f=0;f<6;++f){
+  glNormal3fv(n[f]);
+  for(int k=0;k<4;++k){const GLfloat*p=v[face[f][k]];glVertex3f(x+p[0]*sx,y+p[1]*sy,z+p[2]*sz);}
+ }
  glEnd();
 }
 static void cone(float cx,float cy,float cz,float r,float h,int sides,float rot,float cr,float cg,float cb,float under=.55f){
