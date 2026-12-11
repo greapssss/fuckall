@@ -4,7 +4,7 @@ from __future__ import annotations
 import pathlib, re, sys
 from static_cube_bytecode import code_mask, matching, split_args, function_span
 
-PRIMITIVES = {"cube": 10, "prism": 9, "facetedBall": 9, "softBall": 10}
+PRIMITIVES = {"cube": 10, "cone": 11, "prism": 9, "spike": 11, "facetedBall": 9, "softBall": 10}
 NUMBER = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?[fF]?$")
 
 def main() -> None:
