@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Read-only comparison of minified GLSL using the game's exact LZ token format."""
+"""Compare and optionally rewrite embedded GLSL with the game's exact LZ token format."""
 import pathlib, re, subprocess, sys, tempfile
 
 SOURCE = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "deadzone/main.cpp")
 MINIFIER = pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else "shader_minifier.exe")
+OUTPUT = pathlib.Path(sys.argv[3]) if len(sys.argv) > 3 else None
 
 def unpack(src, raw_size):
     si = di = 0
@@ -69,13 +70,14 @@ def pack(src):
 text = SOURCE.read_text(encoding="utf-8")
 pattern = re.compile(
     r"static const unsigned char\s+(\w+)\[\]\s*=\s*\{(.*?)\};"
-    r"\s*static const unsigned short\s+\w+_RAW\s*=\s*(\d+)\s*;",
+    r"\s*static const unsigned short\s+(\w+_RAW)\s*=\s*(\d+)\s*;",
     re.S,
 )
 rows = []
+minified_by_name = {}
 with tempfile.TemporaryDirectory() as td:
     tmp = pathlib.Path(td)
-    for name, body, raw_s in pattern.findall(text):
+    for name, body, raw_name, raw_s in pattern.findall(text):
         if not (name.endswith("_VS") or name.endswith("_FS")):
             continue
         packed = bytes(int(x, 16) for x in re.findall(r"0x([0-9a-fA-F]{1,2})", body))
@@ -92,17 +94,34 @@ with tempfile.TemporaryDirectory() as td:
             raise SystemExit(f"{name}: Shader Minifier failed: {proc.stderr}\n{proc.stdout}")
         mini = dst.read_bytes()
         new_packed = pack(mini)
-        # Verify the local encoder produces a stream accepted by the exact game decoder.
         if unpack(new_packed, len(mini)) != mini:
             raise SystemExit(f"{name}: internal LZ round-trip failed")
+        minified_by_name[name] = (mini, new_packed, raw_name)
         rows.append((name, len(raw), len(packed), len(mini), len(new_packed)))
 if not rows:
     raise SystemExit("No packed shader arrays found")
-print("Read-only Shader Minifier comparison using the game's LZ format")
+print("Shader Minifier comparison using the game's LZ format")
 print("Shader       raw   old-LZ  minified  new-LZ  delta")
 for name, raw, old, mini, new in rows:
     print(f"{name:10s} {raw:5d} {old:7d} {mini:9d} {new:7d} {new-old:+6d}")
 print(f"TOTAL      {sum(r[1] for r in rows):5d} {sum(r[2] for r in rows):7d} "
       f"{sum(r[3] for r in rows):9d} {sum(r[4] for r in rows):7d} "
       f"{sum(r[4]-r[2] for r in rows):+6d}")
-print("No source files or embedded shader arrays were modified.")
+
+if OUTPUT:
+    def replace_shader(match):
+        name, body, raw_name, raw_s = match.groups()
+        if name not in minified_by_name:
+            return match.group(0)
+        mini, packed_new, _ = minified_by_name[name]
+        values = ",".join(f"0x{b:02x}" for b in packed_new)
+        lines = [values[i:i+96] for i in range(0, len(values), 96)]
+        array_body = ",\n ".join(lines)
+        return (f"static const unsigned char {name}[] = {{\n {array_body}\n}};\n"
+                f"static const unsigned short {raw_name} = {len(mini)};")
+    rewritten = pattern.sub(replace_shader, text)
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    OUTPUT.write_text(rewritten, encoding="utf-8")
+    print(f"Candidate source written to {OUTPUT}; original source unchanged.")
+else:
+    print("Read-only mode: no source files or embedded shader arrays were modified.")
