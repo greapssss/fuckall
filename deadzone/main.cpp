@@ -255,23 +255,30 @@ static void cube(float x,float y,float z,float sx,float sy,float sz,float r,floa
 }
 static void cone(float cx,float cy,float cz,float r,float h,int sides,float rot,float cr,float cg,float cb,float under=.55f){
  float cen[3]={cx,cy+h*.3f,cz},apex[3]={cx,cy+h,cz};
+ const float step=2*PI/sides,cs=std::cos(step),ss=std::sin(step);
+ const float cr0=std::cos(rot),sr0=std::sin(rot);
+ const float colorStep=2*step,ccs=std::cos(colorStep),css=std::sin(colorStep);
+ float px=cr0,pz=sr0,cc=std::cos(2*rot+1.0f),sc=std::sin(2*rot+1.0f);
  glBegin(GL_TRIANGLES);
  for(int i=0;i<sides;++i){
-  float a0=rot+2*PI*i/sides,a1=rot+2*PI*(i+1)/sides;
-  float p0[3]={cx+std::cos(a0)*r,cy,cz+std::sin(a0)*r},p1[3]={cx+std::cos(a1)*r,cy,cz+std::sin(a1)*r};
-  float sh=1.0f+0.10f*std::sin(a0*2.0f+1.0f);
+  float nx=px*cs-pz*ss,nz=pz*cs+px*ss;
+  float p0[3]={cx+px*r,cy,cz+pz*r},p1[3]={cx+nx*r,cy,cz+nz*r};
+  float sh=1.0f+0.10f*sc;
   glColor3f(cr*sh,cg*sh,cb*sh);tri3(p0,p1,apex,cen);
   glColor3f(cr*under,cg*under,cb*under);float bc[3]={cx,cy,cz};float below[3]={cx,cy-1,cz};tri3(p0,p1,bc,below);
+  px=nx;pz=nz;float nc=cc*ccs-sc*css;sc=sc*ccs+cc*css;cc=nc;
  }
  glEnd();
 }
 static void prism(float cx,float y0,float cz,float r,float h,int sides,float cr,float cg,float cb){
- float cen[3]={cx,y0+h*.5f,cz};glColor3f(cr,cg,cb);glBegin(GL_TRIANGLES);
+ float cen[3]={cx,y0+h*.5f,cz};const float step=2*PI/sides,cs=std::cos(step),ss=std::sin(step);
+ float px=1.0f,pz=0.0f;glColor3f(cr,cg,cb);glBegin(GL_TRIANGLES);
  for(int i=0;i<sides;++i){
-  float a0=2*PI*i/sides,a1=2*PI*(i+1)/sides;
-  float b0[3]={cx+std::cos(a0)*r,y0,cz+std::sin(a0)*r},b1[3]={cx+std::cos(a1)*r,y0,cz+std::sin(a1)*r};
+  float nx=px*cs-pz*ss,nz=pz*cs+px*ss;
+  float b0[3]={cx+px*r,y0,cz+pz*r},b1[3]={cx+nx*r,y0,cz+nz*r};
   float t0[3]={b0[0],y0+h,b0[2]},t1[3]={b1[0],y0+h,b1[2]},tc[3]={cx,y0+h,cz};
   tri3(b0,b1,t1,cen);tri3(b0,t1,t0,cen);tri3(t0,t1,tc,cen);
+  px=nx;pz=nz;
  }
  glEnd();
 }
