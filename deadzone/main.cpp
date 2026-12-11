@@ -598,10 +598,6 @@ static void drawInteriorWallLamps(float bulbR){
   facetedBall(x,2.91f,-.5f,.18f,.12f,.18f,bulbR,.72f,.42f);
  }
 }
-static DZ_NOINLINE void drawInteriorCounter(float z,float w,float d,float r,float g,float b,float tw,float td,float tr,float tg,float tb){
- cube(0,.62f,z,w,1.18f,d,r,g,b);
- cube(0,1.24f,z,tw,.14f,td,tr,tg,tb);
-}
 static void drawInteriorRoom(){
  const float wallH=3.55f;
  // Worn floor, dark skirting and plaster walls. The open front keeps the whole room readable.
@@ -629,7 +625,8 @@ static void drawInteriorRoom(){
    for(int k=0;k<4;++k)cube(-4.43f,.48f+k*.48f,z,.045f,.035f,1.05f,.82f,.78f,.63f);
   }
   // Long checkout counter and broad display surface.
-  drawInteriorCounter(.35f,7.45f,2.55f,.49f,.31f,.21f,7.62f,2.72f,.68f,.51f,.35f);
+  cube(0,.62f,.35f,7.45f,1.18f,2.55f,.49f,.31f,.21f);
+  cube(0,1.24f,.35f,7.62f,.14f,2.72f,.68f,.51f,.35f);
   for(int side=-1;side<=1;side+=2)for(int z=-1;z<=1;z+=2)cube(side*3.48f,.64f,.35f+z*.98f,.16f,1.22f,.16f,.34f,.23f,.16f);
   cube(1.35f,1.43f,.12f,.62f,.30f,.48f,.24f,.25f,.25f);
   cube(1.35f,1.60f,.05f,.40f,.10f,.30f,.16f,.20f,.22f);
@@ -646,7 +643,7 @@ static void drawInteriorRoom(){
   drawInteriorShell(.34f,.46f,.47f,.30f,.40f,.42f,.35f,.45f,.45f,.35f,.45f,.45f);drawInteriorDoorJambs(.24f,.22f,.18f);
   for(int k=0;k<3;++k){float y=.62f+k*.82f;cube(0,y,-4.62f,8.8f,.12f,.62f,.42f,.30f,.20f);for(int j=0;j<9;++j){float x=-3.9f+j*.97f;cube(x,y+.25f,-4.45f,.48f,.42f,.34f,(j%3==0)?.72f:.34f,(j%3==1)?.56f:.42f,(j%3==2)?.34f:.48f);cube(x,y+.48f,-4.44f,.38f,.035f,.35f,.88f,.78f,.59f);}}
   cube(-4.65f,1.05f,-.35f,1.65f,2.05f,6.4f,.26f,.34f,.36f);cube(-4.65f,2.10f,-.35f,1.72f,.12f,6.5f,.62f,.78f,.78f);for(int i=0;i<5;++i){float z=-2.7f+i*1.15f;facetedBall(-4.60f,1.52f,z,.48f,.20f,.25f,(i&1)?.58f:.43f,.62f,.66f);spike(-4.95f,1.52f,z,-1,0,0,.28f,.12f,.58f,.67f,.68f);}
-  drawInteriorCounter(.45f,7.4f,2.5f,.43f,.28f,.18f,7.55f,2.65f,.65f,.48f,.30f);cube(1.65f,1.43f,.25f,.62f,.30f,.48f,.28f,.31f,.31f);cube(1.65f,1.61f,.20f,.40f,.08f,.30f,.78f,.83f,.78f);
+  cube(0,.62f,.45f,7.4f,1.18f,2.5f,.43f,.28f,.18f);cube(0,1.24f,.45f,7.55f,.14f,2.65f,.65f,.48f,.30f);cube(1.65f,1.43f,.25f,.62f,.30f,.48f,.28f,.31f,.31f);cube(1.65f,1.61f,.20f,.40f,.08f,.30f,.78f,.83f,.78f);
   for(int i=0;i<4;++i){float x=-2.7f+i*1.65f;facetedBall(x,1.43f,.60f,.54f,.16f,.22f,.48f+.08f*(i%2),.62f,.66f);spike(x-.42f,1.43f,.60f,-1,0,0,.28f,.11f,.62f,.72f,.72f);}
   for(int i=0;i<5;++i){float z=-3.25f+i*1.18f;glPushMatrix();glTranslatef(5.52f,1.75f,z);glRotatef(-13,0,0,1);cube(0,0,0,.055f,2.45f,.055f,.38f,.27f,.17f);cube(-.04f,-.72f,.08f,.22f,.18f,.12f,.72f,.57f,.34f);glPopMatrix();}
   cube(-4.35f,.35f,2.55f,1,.68f,1,.48f,.35f,.22f);cube(-4.35f,.72f,2.55f,1.04f,.08f,1.04f,.72f,.55f,.34f);for(int i=0;i<3;++i)cube(2.8f+i*.85f,2.55f,-4.72f,.46f,.55f,.10f,.72f,.76f,.68f);
@@ -659,7 +656,7 @@ static void drawInteriorRoom(){
    for(int i=0;i<7;++i){float z=-3.45f+i*1.12f;glPushMatrix();glTranslatef(5.20f,1.65f,z);glRotatef(-12,0,0,1);cube(0,0,0,.075f,2.15f,.075f,.57f,.37f,.20f);if(i%3==0){cube(-.12f,-.78f,0,.42f,.24f,.12f,.65f,.68f,.65f);cube(-.27f,-.78f,0,.13f,.24f,.13f,.65f,.68f,.65f);}else if(i%3==1)cube(-.02f,.88f,0,.40f,.22f,.13f,.62f,.65f,.62f);else cube(-.18f,-.78f,0,.44f,.14f,.12f,.68f,.70f,.66f);glPopMatrix();}
    for(int i=0;i<4;++i){float x=-4.3f+i*1.05f;cube(x,.42f,2.65f,.78f,.78f,.72f,.32f,.42f,.30f);cube(x,.83f,2.65f,.82f,.08f,.76f,.58f,.65f,.44f);for(int k=0;k<3;++k)cube(x-.20f+k*.20f,1.02f,2.65f,.12f,.28f,.12f,.23f,.47f,.23f);}
    cube(-4.65f,1.10f,-.3f,1.5f,2.1f,6.6f,.32f,.40f,.29f);for(int i=0;i<5;++i){float z=-2.7f+i*1.15f;cube(-4.6f,1.35f,z,.72f,.60f,.70f,.47f,.32f,.20f);cube(-4.6f,1.68f,z,.76f,.08f,.74f,.64f,.48f,.29f);}
-   drawInteriorCounter(.45f,7.4f,2.5f,.43f,.30f,.19f,7.55f,2.65f,.66f,.50f,.32f);for(int i=0;i<6;++i)cube(-2.2f+i*.88f,1.40f,.62f,.48f,.30f,.10f,.72f,.63f,.38f);
+   cube(0,.62f,.45f,7.4f,1.18f,2.5f,.43f,.30f,.19f);cube(0,1.24f,.45f,7.55f,.14f,2.65f,.66f,.50f,.32f);for(int i=0;i<6;++i)cube(-2.2f+i*.88f,1.40f,.62f,.48f,.30f,.10f,.72f,.63f,.38f);
    cube(-3.8f,.38f,1.8f,.82f,.76f,.82f,.47f,.31f,.18f);cube(3.8f,.38f,1.8f,.82f,.76f,.82f,.47f,.31f,.18f);
  }else if(interiorKind==6){
   // Warm neighbourhood cafe: timber walls, espresso bar, pastry case and small tables.
