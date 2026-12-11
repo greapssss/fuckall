@@ -17,6 +17,7 @@ def main() -> None:
     values = {n: shared_values for n in PRIMITIVES}
     ids = {n: shared_ids for n in PRIMITIVES}
     records = {n: [] for n in PRIMITIVES}
+    record_ids = {n: {} for n in PRIMITIVES}
     replacements = []
     for name, max_args in PRIMITIVES.items():
         for match in re.finditer(r"\b"+re.escape(name)+r"\s*\(", mask):
@@ -30,7 +31,11 @@ def main() -> None:
                 if arg not in ids[name]:
                     ids[name][arg]=len(values[name]); values[name].append(arg)
                 row.append(ids[name][arg])
-            idx=len(records[name]); records[name].append((row,len(args)))
+            key=tuple(row)
+            if key not in record_ids[name]:
+                record_ids[name][key]=len(records[name])
+                records[name].append((row,len(args)))
+            idx=record_ids[name][key]
             replacements.append((match.start(),closing+1,name,idx))
     total=sum(map(len,records.values()))
     if not total: raise SystemExit("no static primitive calls found")
@@ -66,6 +71,7 @@ static void drawStatic_{name}(unsigned int i) {{
     target.parent.mkdir(parents=True,exist_ok=True)
     target.write_text(result,encoding="utf-8")
     print(f"Converted static primitive calls: {total}")
+    print(f"Unique command rows after exact deduplication: {sum(map(len,records.values()))}")
     for name in PRIMITIVES:
         if records[name]: print(f"{name}: {len(records[name])} calls, {len(values[name])} exact literals")
     print("Numeric tokens and call order preserved; no quantization. Dynamic calls remain unchanged.")
