@@ -2111,6 +2111,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
  int pf=ChoosePixelFormat(g_dc,&pfd);if(!pf||!SetPixelFormat(g_dc,pf,&pfd))return 2;
  g_gl=wglCreateContext(g_dc);if(!g_gl||!wglMakeCurrent(g_dc,g_gl))return 3;
  initRenderer();
+ fancy=false; // Diagnostic: force direct fixed-function rendering, bypassing shaders and off-screen framebuffers.
  xinputModule=LoadLibraryA("xinput1_4.dll");if(!xinputModule)xinputModule=LoadLibraryA("xinput9_1_0.dll");if(!xinputModule)xinputModule=LoadLibraryA("xinput1_3.dll");
  if(xinputModule)xinputGetState=(DZ_XINPUT_GET_STATE)GetProcAddress(xinputModule,"XInputGetState");
  {HFONT font=CreateFontA(18,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,ANSI_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,FF_DONTCARE,"Arial");
