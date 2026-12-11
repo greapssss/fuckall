@@ -22,6 +22,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Static primitive bytecode generation failed' }
           python deadzone/tools/make_nocrt_candidate.py deadzone/main.static-primitives.cpp deadzone/main.static-primitives.nocrt.cpp
           if ($LASTEXITCODE -ne 0) { throw 'Compacted no-CRT source generation failed' }
+          python deadzone/tools/make_nocrt_candidate.py deadzone/main.static-primitives.cpp deadzone/main.static-primitives.nocrt-ltcg.cpp --split-runtime
+          if ($LASTEXITCODE -ne 0) { throw 'Split-runtime LTCG source generation failed' }
       - name: Configure plain no-CRT x86 build
         shell: pwsh
         run: |
@@ -46,6 +48,15 @@ jobs:
         run: |
           cmake --build build-nocrt-geom --config Release --parallel --verbose
           if ($LASTEXITCODE -ne 0) { throw 'Compacted no-CRT candidate build failed' }
+      - name: Try split-runtime LTCG no-CRT candidate
+        id: ltcg-probe
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          cmake -S deadzone -B build-nocrt-ltcg -A Win32 -DDEADZONE_NOCRT=ON -DDEADZONE_NOCRT_LTCG=ON "-DDEADZONE_SOURCE:FILEPATH=main.static-primitives.nocrt-ltcg.cpp" -DCMAKE_BUILD_TYPE=Release
+          if ($LASTEXITCODE -ne 0) { throw 'Split-runtime LTCG configure failed' }
+          cmake --build build-nocrt-ltcg --config Release --parallel --verbose
+          if ($LASTEXITCODE -ne 0) { throw 'Split-runtime LTCG build failed' }
       - name: Report sizes and inspect PE imports
         shell: pwsh
         run: |
@@ -63,7 +74,17 @@ jobs:
           Write-Host ("Plain no-CRT: {0:N0} bytes ({1:N2} KiB)" -f $plain.Length, ($plain.Length / 1KB))
           Write-Host ("Geometry + no-CRT: {0:N0} bytes ({1:N2} KiB)" -f $compact.Length, ($compact.Length / 1KB))
           Write-Host ("Geometry saving: {0:N0} bytes" -f ($plain.Length - $compact.Length))
-          foreach ($candidate in @($plain.FullName,$compact.FullName)) {
+          $candidates = @($plain.FullName,$compact.FullName)
+          $ltcgPath = 'build-nocrt-ltcg/Release/DEADZONE.exe'
+          if (Test-Path $ltcgPath) {
+            $ltcg = Get-Item $ltcgPath
+            Write-Host ("Geometry + no-CRT + LTCG: {0:N0} bytes ({1:N2} KiB)" -f $ltcg.Length, ($ltcg.Length / 1KB))
+            Write-Host ("LTCG saving vs no-LTCG geometry: {0:N0} bytes" -f ($compact.Length - $ltcg.Length))
+            $candidates += $ltcg.FullName
+          } else {
+            Write-Warning 'Split-runtime LTCG candidate did not build; non-LTCG control builds remain valid.'
+          }
+          foreach ($candidate in $candidates) {
             Write-Host ("--- Imports: {0} ---" -f $candidate)
             $imports = & $dumpbinItem.FullName /imports $candidate
             if ($LASTEXITCODE -ne 0) { throw 'dumpbin import inspection failed' }
@@ -83,4 +104,6 @@ jobs:
             build-nocrt/DEADZONE.map
             build-nocrt-geom/Release/DEADZONE.exe
             build-nocrt-geom/DEADZONE.map
-          if-no-files-found: error
+            build-nocrt-ltcg/Release/DEADZONE.exe
+            build-nocrt-ltcg/DEADZONE.map
+          if-no-files-found: warn
