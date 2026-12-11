@@ -6,11 +6,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # until the level loader actually uses it (saves bytes).
 add_executable(DEADZONE WIN32 main.cpp)
 target_link_libraries(DEADZONE PRIVATE opengl32 user32 gdi32)
-if(MSVC AND CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
   # Production build: MSVC size optimization with whole-program linking.
   target_compile_options(DEADZONE PRIVATE /W4 /O1 /GL /Gy /Gw /GF /Zc:inline)
   target_link_options(DEADZONE PRIVATE /LTCG /OPT:REF /OPT:ICF /INCREMENTAL:NO "/MAP:${CMAKE_CURRENT_BINARY_DIR}/DEADZONE.map")
-elseif(MSVC AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+elseif(MSVC)
   # Experimental Windows build: keep the MSVC ABI/CRT but let LLVM optimize
   # for minimum code size. LLD performs the corresponding COFF link-time pass.
   target_compile_options(DEADZONE PRIVATE /W4 -Oz -flto /Gy /Gw /GF /Zc:inline)
