@@ -1878,18 +1878,11 @@ static void render(){
   glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(-SHADOW_HALF,SHADOW_HALF,-SHADOW_HALF,SHADOW_HALF,1,90);glGetFloatv(GL_PROJECTION_MATRIX,proj);glPopMatrix();
   matMul(proj,view,lightVP);
  }
-  // ---- shadow pass
+  // ---- shadow pass (diagnostic: skip shadow-casting geometry)
  pBindFramebuffer(K_FB,shadowFbo);
  glViewport(0,0,SHADOW_SIZE,SHADOW_SIZE);
  glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);glDisable(GL_BLEND);
  glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);glClearDepth(1.0);glClear(GL_DEPTH_BUFFER_BIT);
- glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();
- glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
- pUseProgram(progDepth);pUniformMatrix4fv(pGetUniformLocation(progDepth,"uLight"),1,GL_FALSE,lightVP);
- glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(1.0f,1.5f);
- glCallList(listWorld);drawCharacters();
- glDisable(GL_POLYGON_OFFSET_FILL);
- glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);
  glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
 // ---- main pass into the low-res target
  pBindFramebuffer(K_FB,rtFbo);glViewport(0,0,rtW,rtH);glClearColor(FOG_COL[0],FOG_COL[1],FOG_COL[2],0);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
