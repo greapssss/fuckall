@@ -23,6 +23,11 @@ jobs:
           cmake -S deadzone -B build-nocrt -A Win32 -DDEADZONE_NOCRT=ON "-DDEADZONE_SOURCE:FILEPATH=main.nocrt.cpp" -DCMAKE_BUILD_TYPE=Release
           if ($LASTEXITCODE -ne 0) { throw 'No-CRT candidate configure failed' }
         shell: pwsh
+      - name: Verify no-CRT compile/link settings
+        run: |
+          Select-String -Path build-nocrt/DEADZONE.vcxproj -Pattern 'RuntimeLibrary|AdditionalOptions|AdditionalDependencies'
+          if ($LASTEXITCODE -ne 0) { throw 'Could not inspect generated no-CRT project settings' }
+        shell: pwsh
       - name: Build no-CRT candidate
         run: |
           cmake --build build-nocrt --config Release --parallel --verbose
