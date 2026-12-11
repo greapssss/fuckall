@@ -591,6 +591,13 @@ static DZ_NOINLINE void drawInteriorDoorJambs(float r,float g,float b){
  cube(-1.28f,1.72f,4.91f,.16f,3.45f,.30f,r,g,b);
  cube(1.28f,1.72f,4.91f,.16f,3.45f,.30f,r,g,b);
 }
+static void drawInteriorWallLamps(float bulbR){
+ for(int side=-1;side<=1;side+=2){
+  float x=side*4.8f;
+  cube(x,3.05f,-.5f,.28f,.16f,.42f,.22f,.23f,.24f);
+  facetedBall(x,2.91f,-.5f,.18f,.12f,.18f,bulbR,.72f,.42f);
+ }
+}
 static void drawInteriorRoom(){
  const float wallH=3.55f;
  // Worn floor, dark skirting and plaster walls. The open front keeps the whole room readable.
@@ -640,7 +647,7 @@ static void drawInteriorRoom(){
   for(int i=0;i<4;++i){float x=-2.7f+i*1.65f;facetedBall(x,1.43f,.60f,.54f,.16f,.22f,.48f+.08f*(i%2),.62f,.66f);spike(x-.42f,1.43f,.60f,-1,0,0,.28f,.11f,.62f,.72f,.72f);}
   for(int i=0;i<5;++i){float z=-3.25f+i*1.18f;glPushMatrix();glTranslatef(5.52f,1.75f,z);glRotatef(-13,0,0,1);cube(0,0,0,.055f,2.45f,.055f,.38f,.27f,.17f);cube(-.04f,-.72f,.08f,.22f,.18f,.12f,.72f,.57f,.34f);glPopMatrix();}
   cube(-4.35f,.35f,2.55f,1,.68f,1,.48f,.35f,.22f);cube(-4.35f,.72f,2.55f,1.04f,.08f,1.04f,.72f,.55f,.34f);for(int i=0;i<3;++i)cube(2.8f+i*.85f,2.55f,-4.72f,.46f,.55f,.10f,.72f,.76f,.68f);
-  for(int side=-1;side<=1;side+=2){cube(side*4.8f,3.05f,-.5f,.28f,.16f,.42f,.22f,.23f,.24f);facetedBall(side*4.8f,2.91f,-.5f,.18f,.12f,.18f,1,.72f,.42f);}
+  drawInteriorWallLamps(1.0f);
  }else if(interiorKind==5){
    // Garden, seed and hand-tool shop: green-painted timber and practical displays.
    drawInteriorShell(.39f,.48f,.34f,.34f,.43f,.32f,.38f,.46f,.33f,.38f,.46f,.33f);
@@ -694,7 +701,7 @@ static void drawInteriorRoom(){
   // Empty raised beds reserved for future cultivation gameplay.
   for(int i=0;i<2;++i){float x=-1.65f+i*3.35f;cube(x,.30f,1.35f,2.65f,.56f,2.45f,.40f,.25f,.15f);cube(x,.59f,1.35f,2.42f,.08f,2.22f,.20f,.16f,.11f);cube(x,.65f,1.35f,2.28f,.06f,2.08f,.28f,.22f,.15f);}
   // Exposed wall lamps; no ceiling geometry.
-  for(int i=-1;i<=1;i+=2){cube(float(i)*4.8f,3.05f,-.5f,.28f,.16f,.42f,.22f,.23f,.24f);facetedBall(float(i)*4.8f,2.91f,-.5f,.18f,.12f,.18f,.95f,.72f,.42f);}
+  drawInteriorWallLamps(.95f);
  }else{
   drawInteriorShell(.57f,.49f,.39f,.54f,.46f,.38f,.57f,.49f,.39f,.57f,.49f,.39f);
   drawInteriorDoorJambs(.34f,.28f,.22f);
