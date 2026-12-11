@@ -1658,7 +1658,8 @@ static DZ_NOINLINE void beginSceneView(const SceneView&v){
  glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightfv(GL_LIGHT0,GL_POSITION,lp);
 }
 static DZ_NOINLINE void endSceneView(){
- endSceneView();
+ glDisable(GL_LIGHTING);
+ if(fancy)renderPostProcess();
 }
 static void renderShopBrowse(){
  static const SceneView view={.105f,.095f,.082f,29.0f,60.0f,-2.55f,-10.8f,19.0f,-.15f,.72f,.68f,.60f,.90f,.82f,.68f,-3.0f,7.0f,4.5f};
