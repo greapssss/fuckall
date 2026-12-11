@@ -115,6 +115,7 @@ def main() -> None:
     ap.add_argument("exe", type=Path)
     ap.add_argument("--out", type=Path, default=Path("DEADZONE.text.dztxt"))
     args = ap.parse_args()
+    image = args.exe.read_bytes()
     raw = pe_text_section(args.exe)
     custom = lzss_encode(raw)
     if lzss_decode(custom, len(raw)) != raw:
@@ -132,6 +133,23 @@ def main() -> None:
     header = struct.pack("<4sHHIII", b"DZT1", 1, 1, len(raw), len(custom),
                          binascii.crc32(raw) & 0xFFFFFFFF)
     args.out.write_bytes(header + custom)
+    whole_lz = lzma.compress(image, format=lzma.FORMAT_RAW, filters=filters)
+    if lzma.decompress(whole_lz, format=lzma.FORMAT_RAW, filters=filters) != image:
+        raise SystemExit("ERROR: whole-PE LZMA round-trip failed")
+    whole_z = zlib.compress(image, 9)
+    if zlib.decompress(whole_z) != image:
+        raise SystemExit("ERROR: whole-PE zlib round-trip failed")
+    whole_custom = lzss_encode(image)
+    if lzss_decode(whole_custom, len(image)) != image:
+        raise SystemExit("ERROR: whole-PE LZSS round-trip failed")
+    whole_header = struct.pack("<4sHHIII", b"DZEX", 1, 2, len(image), len(whole_lz),
+                               binascii.crc32(image) & 0xFFFFFFFF)
+    Path("DEADZONE.whole.dzex").write_bytes(whole_header + whole_lz)
+    print(f"Whole PE raw:       {len(image):,} bytes")
+    print(f"Whole PE LZSS:      {len(whole_custom):,} bytes ({100*len(whole_custom)/len(image):.1f}% of raw)")
+    print(f"Whole PE zlib 9:    {len(whole_z):,} bytes ({100*len(whole_z)/len(image):.1f}% of raw)")
+    print(f"Whole PE LZMA2:     {len(whole_lz):,} bytes ({100*len(whole_lz)/len(image):.1f}% of raw)")
+    print(f"Whole PE DZEX:      {len(whole_header)+len(whole_lz):,} bytes (header included)")
     print(f"PE .text raw:       {len(raw):,} bytes")
     print(f"Custom LZSS:        {len(custom):,} bytes ({100*len(custom)/len(raw):.1f}% of raw)")
     print(f"zlib level 9:       {len(z):,} bytes ({100*len(z)/len(raw):.1f}% of raw)")
