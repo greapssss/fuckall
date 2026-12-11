@@ -39,6 +39,15 @@ jobs:
             $exe = Get-Item "$dir/Release/DEADZONE.exe"
             Write-Host ("{0}: {1:N0} bytes ({2:N2} KiB)" -f $variant.name,$exe.Length,($exe.Length/1KB))
           }
+      - name: Compare static CRT
+        shell: pwsh
+        run: |
+          cmake -S deadzone -B build-static-crt -A Win32 -DCMAKE_BUILD_TYPE=Release -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          if ($LASTEXITCODE -ne 0) { throw 'Static CRT configure failed' }
+          cmake --build build-static-crt --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { throw 'Static CRT build failed' }
+          $exe = Get-Item build-static-crt/Release/DEADZONE.exe
+          Write-Host ("Static CRT (/MT): {0:N0} bytes ({1:N2} KiB)" -f $exe.Length,($exe.Length/1KB))
       - name: Compare x64 target
         shell: pwsh
         run: |
@@ -69,6 +78,8 @@ jobs:
           Get-Content pe-headers.txt | Select-String 'file align|section align|size of image|size of headers|SECTION HEADER' -Context 0,7 | ForEach-Object { Write-Host $_ }
           & $dumpbin.FullName /imports build/Release/DEADZONE.exe | Out-File -Encoding utf8 pe-imports.txt
           & $dumpbin.FullName /resources build/Release/DEADZONE.exe | Out-File -Encoding utf8 pe-resources.txt
+          Write-Host 'Embedded PE resources:'
+          Get-Content pe-resources.txt | Select-Object -First 80 | ForEach-Object { Write-Host $_ }
           Write-Host 'Imported DLLs:'
           Get-Content pe-imports.txt | Select-String '^    [A-Za-z0-9_.-]+\.dll$' | ForEach-Object { Write-Host $_.Line }
           & $dumpbin.FullName /dependents build/Release/DEADZONE.exe
