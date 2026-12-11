@@ -1203,17 +1203,15 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
   const float armSwing=-(walkS*.25f*w+runS*.43f*run)*side;
   const float armX=side*(bear?.315f:.29f);
   if(bagPose>.08f&&side==-1){
+   const float handSwing=-.72f*bagPose+(bagPose>.58f?std::sin(rummageT*7.0f)*.24f:0.0f);
    glPushMatrix();glTranslatef(armX,1.13f,0);glRotatef(-42.0f*bagPose,0,0,1);
-   float rummage=bagPose>.58f?std::sin(rummageT*7.0f)*.24f:0.0f;
-   rigLimb(0,0,0,bear?.29f:.27f,.20f,-.72f*bagPose+rummage,furR,furG,furB,true);
+   rigLimb(0,0,0,bear?.29f:.27f,.20f,handSwing,furR,furG,furB,true);
    glPopMatrix();
-  }else rigLimb(armX,1.13f,0,bear?.29f:.27f,.20f,armSwing,furR,furG,furB,true);
-  if(bagPose>.08f&&side==-1){
-   float handSwing=-.72f*bagPose+(bagPose>.58f?std::sin(rummageT*7.0f)*.24f:0.0f);
    glPushMatrix();glTranslatef(armX,1.13f,0);glRotatef(-42.0f*bagPose,0,0,1);glRotatef(handSwing*57.29578f,1,0,0);glTranslatef(0,-.50f,0);
    drawCharacterPaw(furR,furG,furB);
    glPopMatrix();
   }else{
+   rigLimb(armX,1.13f,0,bear?.29f:.27f,.20f,armSwing,furR,furG,furB,true);
    glPushMatrix();glTranslatef(armX,.88f,0);glRotatef(armSwing*1.8f,0,0,1);
    drawCharacterPaw(furR,furG,furB);
    glPopMatrix();
