@@ -32,6 +32,26 @@ def pe_text_section(path: Path) -> bytes:
     raise ValueError("PE has no .text section")
 
 
+def pe_layout(path: Path):
+    data = path.read_bytes()
+    pe = struct.unpack_from("<I", data, 0x3C)[0]
+    sections = struct.unpack_from("<H", data, pe + 6)[0]
+    opt_size = struct.unpack_from("<H", data, pe + 20)[0]
+    opt = pe + 24
+    headers_size = struct.unpack_from("<I", data, opt + 60)[0]
+    table = opt + opt_size
+    entries = []
+    for i in range(sections):
+        off = table + 40 * i
+        name = data[off:off + 8].split(b"\\0", 1)[0].decode("ascii", "replace")
+        virtual_size, virtual_address, raw_size, raw_ptr = struct.unpack_from("<IIII", data, off + 8)
+        characteristics = struct.unpack_from("<I", data, off + 36)[0]
+        if raw_size:
+            entries.append((name, virtual_size, virtual_address, raw_size, raw_ptr, characteristics,
+                            data[raw_ptr:raw_ptr + raw_size]))
+    return data, headers_size, entries
+
+
 def lzss_encode(src: bytes) -> bytes:
     # Groups of 8 tokens; one flag bit per token. Match = 12-bit distance,
     # 4-bit (length-3), with a 4096-byte window and maximum match length 18.
@@ -149,7 +169,43 @@ def main() -> None:
     whole_header = struct.pack("<4sHHIII", b"DZEX", 1, 2, len(image), len(whole_lz),
                                binascii.crc32(image) & 0xFFFFFFFF)
     Path("DEADZONE.whole.dzex").write_bytes(whole_header + whole_lz)
+    # Approximate section-wise container: keep PE headers and any gaps/overlay,
+    # compress each section independently, and apply x86-BCJ only to .text.
+    pe_image, headers_size, entries = pe_layout(args.exe)
+    section_payload = 0
+    section_meta = 0
+    section_details = []
+    ranges = []
+    for name, vsize, va, raw_size, raw_ptr, characteristics, chunk in entries:
+        if name == ".text":
+            packed = lzma.compress(chunk, format=lzma.FORMAT_RAW, filters=bcj_filters)
+            codec = "BCJ+LZMA2"
+        else:
+            packed = lzma.compress(chunk, format=lzma.FORMAT_RAW, filters=filters)
+            codec = "LZMA2"
+        if name == ".text":
+            restored = lzma.decompress(packed, format=lzma.FORMAT_RAW, filters=bcj_filters)
+        else:
+            restored = lzma.decompress(packed, format=lzma.FORMAT_RAW, filters=filters)
+        if restored != chunk:
+            raise SystemExit(f"ERROR: section round-trip failed for {name}")
+        section_payload += len(packed)
+        section_meta += 36
+        section_details.append((name, raw_size, len(packed), codec))
+        ranges.append((raw_ptr, raw_ptr + raw_size))
+    ranges.sort()
+    gaps = 0
+    cursor = headers_size
+    for start, end in ranges:
+        if start > cursor:
+            gaps += start - cursor
+        cursor = max(cursor, end)
+    overlay = max(0, len(pe_image) - cursor)
+    section_container_estimate = 24 + headers_size + section_meta + section_payload + gaps + overlay
     print(f"Whole PE raw:       {len(image):,} bytes")
+    print(f"Section-wise pack:  {section_container_estimate:,} bytes (headers/gaps retained)")
+    for name, raw_size, packed_size, codec in section_details:
+        print(f"  {name:8s} {raw_size:>8,} -> {packed_size:>8,} bytes [{codec}]")
     print(f"Whole PE LZSS:      {len(whole_custom):,} bytes ({100*len(whole_custom)/len(image):.1f}% of raw)")
     print(f"Whole PE zlib 9:    {len(whole_z):,} bytes ({100*len(whole_z)/len(image):.1f}% of raw)")
     print(f"Whole PE LZMA2:     {len(whole_lz):,} bytes ({100*len(whole_lz)/len(image):.1f}% of raw)")
