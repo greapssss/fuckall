@@ -12,10 +12,13 @@ out = []
 groups = 0
 converted = 0
 run = []
+trivia = []
 
 def flush():
     global groups, converted
     if len(run) < 2:
+        out.extend(trivia)
+        trivia.clear()
         out.extend(run)
         run.clear()
         return
@@ -43,6 +46,8 @@ def flush():
         out.extend(run)
         run.clear()
         return
+    out.extend(trivia)
+    trivia.clear()
     indent = call.match(run[0]).group(1)
     tag = groups
     out.append(indent + f"static const float dzCubeValues{tag}[] = {{" + ",".join(values) + "};")
@@ -59,9 +64,13 @@ for line in lines:
         if len(args) == 9 and all(number.match(x) for x in args):
             run.append(line)
             continue
+    if not line.strip() or line.lstrip().startswith("//"):
+        trivia.append(line)
+        continue
     flush()
     out.append(line)
 flush()
+out.extend(trivia)
 
 result = "\n".join(out) + "\n"
 if "static DZ_NOINLINE void drawCubeBatch(" not in result:
