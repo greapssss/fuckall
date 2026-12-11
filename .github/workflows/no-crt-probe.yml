@@ -100,18 +100,7 @@ jobs:
         shell: pwsh
         run: |
           $release = Invoke-RestMethod https://api.github.com/repos/upx/upx/releases/latest
-          $asset = $release.assets | Where-Object { $_.name -match 'win64.*\.zip        with:
-          name: DEADZONE-no-crt-probes
-          path: |
-            build-nocrt/Release/DEADZONE.exe
-            build-nocrt/DEADZONE.map
-            build-nocrt-geom/Release/DEADZONE.exe
-            build-nocrt-geom/DEADZONE.map
-            build-nocrt-ltcg/Release/DEADZONE.exe
-            build-nocrt-ltcg/Release/DEADZONE-no-crt-packed.exe
-            build-nocrt-ltcg/DEADZONE.map
-          if-no-files-found: warn
- } | Select-Object -First 1
+          $asset = $release.assets | Where-Object { $_.name -match 'win64.*\.zip$' } | Select-Object -First 1
           if (-not $asset) { throw 'Official UPX win64 release asset not found' }
           Invoke-WebRequest $asset.browser_download_url -OutFile upx.zip
           Expand-Archive upx.zip -DestinationPath upx -Force
@@ -135,5 +124,6 @@ jobs:
             build-nocrt-geom/Release/DEADZONE.exe
             build-nocrt-geom/DEADZONE.map
             build-nocrt-ltcg/Release/DEADZONE.exe
+            build-nocrt-ltcg/Release/DEADZONE-no-crt-packed.exe
             build-nocrt-ltcg/DEADZONE.map
           if-no-files-found: warn
