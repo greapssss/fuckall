@@ -17,6 +17,13 @@ jobs:
         run: cmake -S deadzone -B build -A Win32 -DCMAKE_BUILD_TYPE=Release
       - name: Build
         run: cmake --build build --config Release --parallel
+      - name: Analyze machine code patterns (read-only)
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check capstone
+          if ($LASTEXITCODE -ne 0) { throw 'Capstone install failed' }
+          python deadzone/tools/pe_code_forensics.py build/Release/DEADZONE.exe | Tee-Object code-forensics.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Machine-code analysis failed' }
       - name: Report executable size
         shell: pwsh
         run: |
@@ -136,4 +143,5 @@ jobs:
             pe-headers.txt
             pe-imports.txt
             pe-resources.txt
+            code-forensics.txt
           if-no-files-found: error
