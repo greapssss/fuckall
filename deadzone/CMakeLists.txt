@@ -13,14 +13,8 @@ if(MSVC)
   # Favor size and let the linker discard unused functions and global data.
   target_compile_options(DEADZONE PRIVATE /W4 /O1 /Gy /Gw /GF /Zc:inline)
   target_link_options(DEADZONE PRIVATE /OPT:REF /OPT:ICF /INCREMENTAL:NO "/MAP:${CMAKE_CURRENT_BINARY_DIR}/DEADZONE.map")
-  if(DEADZONE_NOCRT)
-    # /GL rejects #pragma function(memory helpers); the no-CRT probe stays
-    # non-LTCG while retaining size optimization and linker dead-code removal.
-    target_compile_options(DEADZONE PRIVATE /GL-)
-  else()
-    target_compile_options(DEADZONE PRIVATE /GL)
-    target_link_options(DEADZONE PRIVATE /LTCG)
-  endif()
+  target_compile_options(DEADZONE PRIVATE /GL)
+  target_link_options(DEADZONE PRIVATE /LTCG)
   if(DEADZONE_NOCRT)
     # This candidate has its own EntryPoint and local replacements for required
     # memory/string/math primitives. Keep it isolated from the normal game target.
