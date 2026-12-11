@@ -184,6 +184,55 @@ jobs:
           $map = Get-Content build/DEADZONE.map
           $i = [Array]::FindIndex($map, [Predicate[string]]{ param($line) $line -match 'Publics by Value' })
           if ($i -ge 0) { $map | Select-Object -Skip $i -First 90 | ForEach-Object { Write-Host $_ } }
+      - name: Rank largest linked code symbols
+        shell: pwsh
+        run: |
+          $symbols = @()
+          foreach ($line in Get-Content build/DEADZONE.map) {
+            if ($line -match '^\s*0001:([0-9A-Fa-f]{8})\s+(\S+)\s+([0-9A-Fa-f]{8})\s+(.+)        uses: actions/upload-artifact@v4
+        with:
+          name: DEADZONE-win32
+          path: |
+            build/Release/DEADZONE.exe
+            build/Release/DEADZONE-packed.exe
+            build-filealign/Release/DEADZONE-filealign512.exe
+            build/Release/DEADZONE-squishy.exe
+            build-shader-minified/Release/DEADZONE.exe
+            build-icf10/Release/DEADZONE.exe
+            build-cube-batch/Release/DEADZONE.exe
+            build-combined/Release/DEADZONE.exe
+            build-shader-minified/Release/DEADZONE-shader-minified-packed.exe
+            build-cube-batch/Release/DEADZONE-cubebatch-packed.exe
+            build-combined/Release/DEADZONE-combined-packed.exe
+            build/Release/DEADZONE-ultra-packed.exe
+          if-no-files-found: error
+      - name: Upload developer linker map
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEADZONE-dev-map
+          path: |
+            build/DEADZONE.map
+            shader-minifier-report.txt
+            cube-batch-report.txt
+            combined-candidate-report.txt
+          if-no-files-found: error
+) {
+              $symbols += [pscustomobject]@{
+                Offset = [Convert]::ToInt64($matches[1],16)
+                Name = $matches[2]
+                Rva = [Convert]::ToInt64($matches[3],16)
+                Object = $matches[4]
+              }
+            }
+          }
+          $symbols = @($symbols | Sort-Object Offset)
+          $ranked = for ($i=0; $i -lt $symbols.Count-1; $i++) {
+            $delta = $symbols[$i+1].Offset - $symbols[$i].Offset
+            if ($delta -gt 0 -and $symbols[$i].Object -match 'main\.obj') {
+              [pscustomobject]@{ ApproxBytes=$delta; Symbol=$symbols[$i].Name; Object=$symbols[$i].Object }
+            }
+          }
+          $ranked | Sort-Object ApproxBytes -Descending | Select-Object -First 30 | Format-Table -AutoSize
       - name: Upload executable
         uses: actions/upload-artifact@v4
         with:
