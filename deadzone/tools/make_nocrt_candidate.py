@@ -110,8 +110,8 @@ static void* dzMemset(void* dest,int value,unsigned int count){
     return dest;
 }
 static int dzMemcmp(const void* a,const void* b,unsigned int count){
-    const unsigned char* x=(const unsigned char*)a;
-    const unsigned char* y=(const unsigned char*)b;
+    const volatile unsigned char* x=(const volatile unsigned char*)a;
+    const volatile unsigned char* y=(const volatile unsigned char*)b;
     for(unsigned int i=0;i<count;++i)if(x[i]!=y[i])return x[i]<y[i]?-1:1;
     return 0;
 }
@@ -314,7 +314,8 @@ extern "C" int __cdecl memcmp(const void* a,const void* b,unsigned int count){
     return 0;
 }
 extern "C" unsigned int __cdecl strlen(const char* s){
-    unsigned int n=0;while(s&&s[n])++n;return n;
+    const volatile unsigned char* p=(const volatile unsigned char*)s;
+    unsigned int n=0;while(p&&p[n])++n;return n;
 }
 extern "C" int _fltused=0x9875;
 #pragma comment(linker,"/alternatename:__ltod3=___ltod3")
