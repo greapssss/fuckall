@@ -44,6 +44,12 @@ jobs:
           Write-Host '--- Candidate PE headers ---'
           & $readAlign 'build-filealign/Release/DEADZONE.exe'
           Copy-Item build-filealign/Release/DEADZONE.exe build-filealign/Release/DEADZONE-filealign512.exe
+      - name: Compare Shader Minifier with existing shader compression
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/laurentlb/shader-minifier/releases/download/1.6.1/shader_minifier.exe -OutFile shader_minifier.exe
+          python deadzone/tools/shader_minifier_probe.py deadzone/main.cpp shader_minifier.exe | Tee-Object -FilePath shader-minifier-report.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Shader Minifier probe failed' }
       - name: Create runtime-packed executable
         shell: pwsh
         run: |
@@ -81,5 +87,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: DEADZONE-dev-map
-          path: build/DEADZONE.map
+          path: |
+            build/DEADZONE.map
+            shader-minifier-report.txt
           if-no-files-found: error
