@@ -67,6 +67,15 @@ jobs:
           $base = (Get-Item build/Release/DEADZONE.exe).Length
           $candidate = (Get-Item build-cube-batch/Release/DEADZONE.exe).Length
           Write-Host ("Baseline: {0:N0} bytes; cube-batch candidate: {1:N0} bytes; delta: {2:+0;-0;0} bytes" -f $base,$candidate,($candidate-$base))
+      - name: Build combined shader and geometry candidate
+        shell: pwsh
+        run: |
+          python deadzone/tools/compact_cube_batches.py deadzone/main.minified.cpp deadzone/main.minified.cubebatch.cpp | Tee-Object -FilePath combined-candidate-report.txt
+          cmake -S deadzone -B build-combined -A Win32 "-DDEADZONE_SOURCE:FILEPATH=main.minified.cubebatch.cpp"
+          cmake --build build-combined --config Release --parallel
+          $base = (Get-Item build/Release/DEADZONE.exe).Length
+          $candidate = (Get-Item build-combined/Release/DEADZONE.exe).Length
+          Write-Host ("Baseline: {0:N0} bytes; combined candidate: {1:N0} bytes; delta: {2:+0;-0;0} bytes" -f $base,$candidate,($candidate-$base))
       - name: Test more aggressive identical-code folding
         shell: pwsh
         run: |
@@ -143,6 +152,7 @@ jobs:
             build-shader-minified/Release/DEADZONE.exe
             build-icf10/Release/DEADZONE.exe
             build-cube-batch/Release/DEADZONE.exe
+            build-combined/Release/DEADZONE.exe
             build-shader-minified/Release/DEADZONE-shader-minified-packed.exe
             build/Release/DEADZONE-ultra-packed.exe
           if-no-files-found: error
@@ -154,4 +164,5 @@ jobs:
             build/DEADZONE.map
             shader-minifier-report.txt
             cube-batch-report.txt
+            combined-candidate-report.txt
           if-no-files-found: error
