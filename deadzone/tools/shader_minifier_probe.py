@@ -68,8 +68,8 @@ def pack(src):
 
 text = SOURCE.read_text(encoding="utf-8")
 pattern = re.compile(
-    r"static const unsigned char\\s+(\\w+)\\[\\]\\s*=\\s*\\{(.*?)\\};"
-    r"\\s*static const unsigned short\\s+\\w+_RAW\\s*=\\s*(\\d+)\\s*;",
+    r"static const unsigned char\s+(\w+)\[\]\s*=\s*\{(.*?)\};"
+    r"\s*static const unsigned short\s+\w+_RAW\s*=\s*(\d+)\s*;",
     re.S,
 )
 rows = []
@@ -89,7 +89,7 @@ with tempfile.TemporaryDirectory() as td:
             capture_output=True, text=True,
         )
         if proc.returncode:
-            raise SystemExit(f"{name}: Shader Minifier failed: {proc.stderr}\\n{proc.stdout}")
+            raise SystemExit(f"{name}: Shader Minifier failed: {proc.stderr}\n{proc.stdout}")
         mini = dst.read_bytes()
         new_packed = pack(mini)
         # Verify the local encoder produces a stream accepted by the exact game decoder.
