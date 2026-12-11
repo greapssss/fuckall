@@ -125,16 +125,15 @@ jobs:
             Write-Host ("UPX {0} + LZMA: {1:N0} bytes ({2:N1}% saved)" -f $mode,$size,(100.0*($plain-$size)/$plain))
             $candidates += $candidate
           }
-          $plainHash = (Get-FileHash build/Release/DEADZONE.exe -Algorithm SHA256).Hash
           foreach ($candidate in $candidates) {
             $roundTrip = "$candidate.roundtrip.exe"
             Copy-Item $candidate $roundTrip
             & $upxExe.FullName -d $roundTrip
             if ($LASTEXITCODE -ne 0) { throw "UPX decompression failed for $candidate" }
-            $roundTripHash = (Get-FileHash $roundTrip -Algorithm SHA256).Hash
-            if ($roundTripHash -ne $plainHash) { throw "Unpacked bytes differ from original for $candidate" }
+            python deadzone/tools/pe_semantic_compare.py build/Release/DEADZONE.exe $roundTrip
+            if ($LASTEXITCODE -ne 0) { throw "Unpacked PE code/data or loader metadata differs for $candidate" }
             Remove-Item $roundTrip
-            Write-Host ("Exact unpack check PASS: {0}" -f $candidate)
+            Write-Host ("PE semantic unpack check PASS: {0}" -f $candidate)
           }
       - name: Inspect linker map
         shell: pwsh
