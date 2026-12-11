@@ -110,6 +110,30 @@ jobs:
           $base = (Get-Item build/Release/DEADZONE.exe).Length
           $candidate = (Get-Item build-static-primitives/Release/DEADZONE.exe).Length
           Write-Host ("Baseline: {0:N0} bytes; static primitive bytecode: {1:N0} bytes; delta: {2:+0;-0;0} bytes" -f $base,$candidate,($candidate-$base))
+      - name: Build expanded static primitive bytecode candidate
+        shell: pwsh
+        run: |
+          python deadzone/tools/static_primitive_bytecode.py deadzone/main.cpp deadzone/main.static-primitives-expanded.cpp | Tee-Object -FilePath static-primitives-expanded-report.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Expanded static primitive generator failed' }
+          cmake -S deadzone -B build-static-primitives-expanded -A Win32 "-DDEADZONE_SOURCE:FILEPATH=main.static-primitives-expanded.cpp"
+          if ($LASTEXITCODE -ne 0) { throw 'Expanded static primitive configure failed' }
+          cmake --build build-static-primitives-expanded --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { throw 'Expanded static primitive build failed' }
+          $base = (Get-Item build/Release/DEADZONE.exe).Length
+          $candidate = (Get-Item build-static-primitives-expanded/Release/DEADZONE.exe).Length
+          Write-Host ("Baseline: {0:N0} bytes; expanded static primitive bytecode: {1:N0} bytes; delta: {2:+0;-0;0} bytes" -f $base,$candidate,($candidate-$base))
+      - name: Build shader plus expanded static primitive candidate
+        shell: pwsh
+        run: |
+          python deadzone/tools/static_primitive_bytecode.py deadzone/main.minified.cpp deadzone/main.minified.static-primitives.cpp | Tee-Object -FilePath shader-static-primitives-report.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Shader static primitive generator failed' }
+          cmake -S deadzone -B build-shader-static-primitives -A Win32 "-DDEADZONE_SOURCE:FILEPATH=main.minified.static-primitives.cpp"
+          if ($LASTEXITCODE -ne 0) { throw 'Shader static primitive configure failed' }
+          cmake --build build-shader-static-primitives --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { throw 'Shader static primitive build failed' }
+          $base = (Get-Item build/Release/DEADZONE.exe).Length
+          $candidate = (Get-Item build-shader-static-primitives/Release/DEADZONE.exe).Length
+          Write-Host ("Baseline: {0:N0} bytes; shader plus expanded static primitives: {1:N0} bytes; delta: {2:+0;-0;0} bytes" -f $base,$candidate,($candidate-$base))
       - name: Build combined shader, cube-batch and interior bytecode candidate
         shell: pwsh
         run: |
