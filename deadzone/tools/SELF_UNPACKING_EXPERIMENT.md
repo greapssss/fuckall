@@ -70,8 +70,11 @@ The concept is real: executable packers already do this class of work. UPX is ef
 The measurements show:
 - A code-aware x86 BCJ filter improves compression of machine code and the whole PE.
 - A larger 4 MiB LZMA2 dictionary did not improve this small executable.
-- UPX brute + LZMA reaches **55,808 bytes**, 512 bytes smaller than the normal UPX best + LZMA output.
+- UPX brute + LZMA reaches **55,808 bytes**, 512 bytes smaller than the normal UPX best + LZMA output, but it does not pass the section-data safety comparison.
 - The section-wise container is larger than that UPX output even before adding a decoder.
 - Whole-PE BCJ + LZMA is a smaller compressed payload, but the missing loader has to fit in the 1,034-byte difference to UPX brute. A correct decoder, PE reconstruction, argument forwarding, error handling, and process launch cannot realistically fit in that margin.
+- The unpacked UPX PE differs in 280 `.rdata` bytes outside the IAT range. The workflow rejects it pending identification and runtime verification.
 
-The safe practical result is to keep the normal game executable untouched and offer the UPX brute + LZMA build only as an optional packed artifact. The workflow now tests UPX integrity, then decompresses each packed variant and compares its SHA-256 with the original EXE. This verifies that packing preserves the executable bytes exactly. Do not merge a custom runtime loader: it would likely increase final size and add startup, compatibility, and antivirus risks without changing the game after unpacking. Keep all work on this branch; `main` is untouched.
+The UPX size result is not approved for distribution. A first full-file SHA-256 comparison showed that UPX does not restore a byte-identical PE. A more focused semantic comparison then found 280 changed bytes in `.rdata` outside the optional IAT range, so the guard fails. Until those bytes are identified and a real runtime test is completed, do not use the UPX-packed executable as a replacement or optional player build. The plain executable remains untouched.
+
+The branch workflow intentionally fails before artifact upload when this comparison detects a change. This is a safety gate, not a game build failure: the ordinary executable builds, but the packed candidate is rejected. Do not merge a custom runtime loader: the section-wise container already exceeds UPX brute before a decoder is added, while the whole-PE BCJ stream has only 1,034 bytes of theoretical headroom for a complete loader. Keep all work on this branch; `main` is untouched.
