@@ -22,18 +22,15 @@ jobs:
         run: |
           $exe = Get-Item build/Release/DEADZONE.exe
           Write-Host ("DEADZONE.exe: {0:N0} bytes ({1:N2} KiB)" -f $exe.Length, ($exe.Length / 1KB))
-      - name: Compare MSVC inline policies
+      - name: Compare exception support
         shell: pwsh
         run: |
-          foreach ($mode in @("1", "0")) {
-            $dir = "build-inline-$mode"
-            cmake -S deadzone -B $dir -A Win32 -DCMAKE_BUILD_TYPE=Release "-DDZ_SIZE_INLINE_MODE=$mode"
-            if ($LASTEXITCODE -ne 0) { throw "Configure failed for /Ob$mode" }
-            cmake --build $dir --config Release --parallel
-            if ($LASTEXITCODE -ne 0) { throw "Build failed for /Ob$mode" }
-            $exe = Get-Item "$dir/Release/DEADZONE.exe"
-            Write-Host ("/Ob{0}: {1:N0} bytes ({2:N2} KiB)" -f $mode,$exe.Length,($exe.Length/1KB))
-          }
+          cmake -S deadzone -B build-no-cpp-exceptions -A Win32 -DCMAKE_BUILD_TYPE=Release -DDZ_NO_CPP_EXCEPTIONS=ON
+          if ($LASTEXITCODE -ne 0) { throw 'No-exceptions configure failed' }
+          cmake --build build-no-cpp-exceptions --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { throw 'No-exceptions build failed' }
+          $exe = Get-Item build-no-cpp-exceptions/Release/DEADZONE.exe
+          Write-Host ("No C++ exceptions: {0:N0} bytes ({1:N2} KiB)" -f $exe.Length,($exe.Length/1KB))
       - name: Collect linker elimination diagnostics
         shell: pwsh
         run: |
@@ -51,7 +48,63 @@ jobs:
           if (-not $vs) { throw 'Visual Studio C++ tools not found' }
           $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC" -Filter dumpbin.exe -Recurse | Where-Object { $_.FullName -like '*\Hostx64\x86\dumpbin.exe' } | Select-Object -First 1
           if (-not $dumpbin) { throw 'x86 dumpbin.exe not found' }
-          & $dumpbin.FullName /headers build/Release/DEADZONE.exe | Select-String 'SECTION HEADER|file align|section align|size of image|size of headers|\.text|\.rdata|\.data|\.reloc'
+          & $dumpbin.FullName /headers build/Release/DEADZONE.exe | Out-File -Encoding utf8 pe-headers.txt
+          Get-Content pe-headers.txt | Select-String 'file align|section align|size of image|size of headers|SECTION HEADER' -Context 0,7 | ForEach-Object { Write-Host $_ }
+          & $dumpbin.FullName /imports build/Release/DEADZONE.exe | Out-File -Encoding utf8 pe-imports.txt
+          Write-Host 'Imported DLLs and symbols:'
+          Get-Content pe-imports.txt | Select-String '^    [A-Za-z0-9_.-]+\.dll$|^        [A-Za-z_?@][A-Za-z0-9_?@$@]*      - name: Create runtime-packed executable
+        shell: pwsh
+        run: |
+          $release = Invoke-RestMethod https://api.github.com/repos/upx/upx/releases/latest
+          $asset = $release.assets | Where-Object { $_.name -match 'win64.*\.zip$' } | Select-Object -First 1
+          if (-not $asset) { throw 'Official UPX win64 release asset not found' }
+          Invoke-WebRequest $asset.browser_download_url -OutFile upx.zip
+          Expand-Archive upx.zip -DestinationPath upx -Force
+          $upxExe = Get-ChildItem upx -Filter upx.exe -Recurse | Select-Object -First 1
+          if (-not $upxExe) { throw 'UPX executable missing from archive' }
+          Copy-Item build/Release/DEADZONE.exe build/Release/DEADZONE-packed.exe
+          & $upxExe.FullName --best --lzma build/Release/DEADZONE-packed.exe
+          if ($LASTEXITCODE -ne 0) { throw 'UPX compression failed' }
+          & $upxExe.FullName -t build/Release/DEADZONE-packed.exe
+          if ($LASTEXITCODE -ne 0) { throw 'UPX integrity test failed' }
+          $plain = (Get-Item build/Release/DEADZONE.exe).Length
+          $packed = (Get-Item build/Release/DEADZONE-packed.exe).Length
+          Write-Host ("Original: {0:N0} bytes; UPX best+LZMA: {1:N0} bytes; saved: {2:N0} bytes ({3:N1}%)" -f $plain,$packed,($plain-$packed),(100.0*($plain-$packed)/$plain))
+          foreach ($mode in @('brute','ultra-brute')) {
+            $candidate = "build/Release/DEADZONE-$mode.exe"
+            Copy-Item build/Release/DEADZONE.exe $candidate
+            & $upxExe.FullName "--$mode" --no-lzma $candidate
+            if ($LASTEXITCODE -ne 0) { throw "UPX $mode failed" }
+            & $upxExe.FullName -t $candidate
+            if ($LASTEXITCODE -ne 0) { throw "UPX $mode integrity test failed" }
+            $size = (Get-Item $candidate).Length
+            Write-Host ("UPX {0} without LZMA: {1:N0} bytes ({2:N1}% saved)" -f $mode,$size,(100.0*($plain-$size)/$plain))
+          }
+      - name: Inspect linker map
+        shell: pwsh
+        run: |
+          $map = Get-Content build/DEADZONE.map
+          $i = [Array]::FindIndex($map, [Predicate[string]]{ param($line) $line -match 'Publics by Value' })
+          if ($i -ge 0) { $map | Select-Object -Skip $i -First 90 | ForEach-Object { Write-Host $_ } }
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEADZONE-win32
+          path: |
+            build/Release/DEADZONE.exe
+            build/Release/DEADZONE-packed.exe
+          if-no-files-found: error
+      - name: Upload PE diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEADZONE-pe-diagnostics
+          path: |
+            build/DEADZONE.map
+            pe-headers.txt
+            pe-imports.txt
+          if-no-files-found: error
+ | ForEach-Object { Write-Host $_.Line }
+          & $dumpbin.FullName /dependents build/Release/DEADZONE.exe
       - name: Create runtime-packed executable
         shell: pwsh
         run: |
