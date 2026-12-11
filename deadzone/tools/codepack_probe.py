@@ -43,7 +43,7 @@ def pe_layout(path: Path):
     entries = []
     for i in range(sections):
         off = table + 40 * i
-        name = data[off:off + 8].split(b"\\0", 1)[0].decode("ascii", "replace")
+        name = data[off:off + 8].split(b"\0", 1)[0].decode("ascii", "replace")
         virtual_size, virtual_address, raw_size, raw_ptr = struct.unpack_from("<IIII", data, off + 8)
         characteristics = struct.unpack_from("<I", data, off + 36)[0]
         if raw_size:
