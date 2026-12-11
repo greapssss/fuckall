@@ -1137,7 +1137,7 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  const float w=std::clamp(walkW,0.0f,1.0f),run=std::clamp(runW,0.0f,1.0f),idle=std::clamp(1.0f-w-run,0.0f,1.0f);
  const float walkS=std::sin(wp),runS=std::sin(rp),phase=wp*w+rp*run;
  const float bounce=(.5f-.5f*std::cos(wp*2.0f))*.014f*w+(.5f-.5f*std::cos(rp*2.0f))*.028f*run;
- const float bodyPitch=1.2f*w+5.2f*run+std::sin(rp)*.65f*run;
+ const float bodyPitch=1.2f*w+5.2f*run+runS*.65f*run;
  const float bodySway=std::sin(wp*2.0f)*.45f*w+std::sin(rp*2.0f)*.85f*run+
                        (idleKind==2?std::sin(idleT*1.55f)*1.4f*idle:0.0f);
  const float idleLook=idleKind==1?std::sin(idleT*1.25f)*7.0f*idle:0.0f;
@@ -2107,7 +2107,8 @@ static void update(float dt){
  if(keys['Q'])camYawT-=dt*1.6f;if(keys['E'])camYawT+=dt*1.6f;
  camYaw+=(camYawT-camYaw)*(1.0f-std::exp(-dt*10.0f));
  float rawLen=std::sqrt(mx*mx+mz*mz),len=std::min(1.0f,rawLen);if(rawLen>.0001f){mx/=rawLen;mz/=rawLen;}else{mx=0;mz=0;}
- float wx=std::cos(camYaw)*mx-std::sin(camYaw)*mz,wz=std::sin(camYaw)*mx+std::cos(camYaw)*mz;
+ const float camCos=std::cos(camYaw),camSin=std::sin(camYaw);
+ float wx=camCos*mx-camSin*mz,wz=camSin*mx+camCos*mz;
  const bool hasInput=len>.01f;
  const float speed=(keys[VK_SHIFT]?4.65f:2.65f)*len;
  const float moveBlend=1.0f-std::exp(-dt*(hasInput?10.5f:13.0f));
