@@ -7,14 +7,14 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_executable(DEADZONE WIN32 main.cpp)
 target_link_libraries(DEADZONE PRIVATE opengl32 user32 gdi32)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+  # Experimental Windows build: keep the MSVC ABI/CRT but let LLVM optimize
+  # for minimum code size. Use clang-cl forwarding for LLVM-only switches.
+  target_compile_options(DEADZONE PRIVATE /W4 /clang:-Oz /clang:-flto /Gy /Gw /GF /Zc:inline)
+  target_link_options(DEADZONE PRIVATE -fuse-ld=lld /OPT:REF /OPT:ICF /INCREMENTAL:NO "/MAP:${CMAKE_CURRENT_BINARY_DIR}/DEADZONE-clang.map")
+elseif(MSVC)
   # Production build: MSVC size optimization with whole-program linking.
   target_compile_options(DEADZONE PRIVATE /W4 /O1 /GL /Gy /Gw /GF /Zc:inline)
   target_link_options(DEADZONE PRIVATE /LTCG /OPT:REF /OPT:ICF /INCREMENTAL:NO "/MAP:${CMAKE_CURRENT_BINARY_DIR}/DEADZONE.map")
-elseif(MSVC)
-  # Experimental Windows build: keep the MSVC ABI/CRT but let LLVM optimize
-  # for minimum code size. LLD performs the corresponding COFF link-time pass.
-  target_compile_options(DEADZONE PRIVATE /W4 -Oz -flto /Gy /Gw /GF /Zc:inline)
-  target_link_options(DEADZONE PRIVATE -fuse-ld=lld /OPT:REF /OPT:ICF /INCREMENTAL:NO "/MAP:${CMAKE_CURRENT_BINARY_DIR}/DEADZONE-clang.map")
 else()
   # Fixed-capacity arrays keep the renderer independent of the C++ heap/container runtime.
   target_compile_options(DEADZONE PRIVATE -Wall -Wextra -Os -flto -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -fno-unwind-tables -fno-asynchronous-unwind-tables -fno-ident)
