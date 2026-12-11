@@ -25,15 +25,19 @@ jobs:
       - name: Compare speed-friendly code generation
         shell: pwsh
         run: |
-          foreach ($variant in @('speed','sse2')) {
-            $dir = "build-$variant"
-            $flag = if ($variant -eq 'speed') { '-DDZ_SIZE_SPEED_MODE=ON' } else { '-DDZ_ARCH_SSE2=ON' }
-            cmake -S deadzone -B $dir -A Win32 -DCMAKE_BUILD_TYPE=Release $flag
-            if ($LASTEXITCODE -ne 0) { throw "Configure failed for $variant" }
+          $variants = @(
+            @{ name='speed'; flag='-DDZ_SIZE_SPEED_MODE=ON' },
+            @{ name='sse2'; flag='-DDZ_ARCH_SSE2=ON' },
+            @{ name='intrinsics'; flag='-DDZ_INTRINSICS=ON' }
+          )
+          foreach ($variant in $variants) {
+            $dir = "build-$($variant.name)"
+            cmake -S deadzone -B $dir -A Win32 -DCMAKE_BUILD_TYPE=Release $variant.flag
+            if ($LASTEXITCODE -ne 0) { throw "Configure failed for $($variant.name)" }
             cmake --build $dir --config Release --parallel
-            if ($LASTEXITCODE -ne 0) { throw "Build failed for $variant" }
+            if ($LASTEXITCODE -ne 0) { throw "Build failed for $($variant.name)" }
             $exe = Get-Item "$dir/Release/DEADZONE.exe"
-            Write-Host ("{0}: {1:N0} bytes ({2:N2} KiB)" -f $variant,$exe.Length,($exe.Length/1KB))
+            Write-Host ("{0}: {1:N0} bytes ({2:N2} KiB)" -f $variant.name,$exe.Length,($exe.Length/1KB))
           }
       - name: Compare x64 target
         shell: pwsh
