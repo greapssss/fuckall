@@ -22,6 +22,31 @@ jobs:
         run: |
           $exe = Get-Item build/Release/DEADZONE.exe
           Write-Host ("DEADZONE.exe: {0:N0} bytes ({1:N2} KiB)" -f $exe.Length, ($exe.Length / 1KB))
+      - name: Compare MSVC inline policies
+        shell: pwsh
+        run: |
+          foreach ($mode in @("1", "0")) {
+            $dir = "build-inline-$mode"
+            cmake -S deadzone -B $dir -A Win32 -DCMAKE_BUILD_TYPE=Release "-DDZ_SIZE_INLINE_MODE=$mode"
+            if ($LASTEXITCODE -ne 0) { throw "Configure failed for /Ob$mode" }
+            cmake --build $dir --config Release --parallel
+            if ($LASTEXITCODE -ne 0) { throw "Build failed for /Ob$mode" }
+            $exe = Get-Item "$dir/Release/DEADZONE.exe"
+            Write-Host ("/Ob{0}: {1:N0} bytes ({2:N2} KiB)" -f $mode,$exe.Length,($exe.Length/1KB))
+          }
+      - name: Collect linker elimination diagnostics
+        shell: pwsh
+        run: |
+          cmake -S deadzone -B build-link-diagnostics -A Win32 -DCMAKE_BUILD_TYPE=Release -DDZ_LINK_DIAGNOSTICS=ON
+          if ($LASTEXITCODE -ne 0) { throw 'Diagnostic configure failed' }
+          cmake --build build-link-diagnostics --config Release --parallel 2>&1 | Tee-Object linker-diagnostics.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Diagnostic build failed' }
+          $lines = Select-String -Path linker-diagnostics.txt -Pattern 'Removing .*|-folding .*|ICF|REF'
+          $lines | Select-Object -First 100 | ForEach-Object { Write-Host $_.Line }
+      - name: Inspect PE headers
+        shell: pwsh
+        run: |
+          dumpbin /headers build/Release/DEADZONE.exe | Select-String 'SECTION HEADER|file align|section align|size of image|size of headers|\.text|\.rdata|\.data|\.reloc'
       - name: Create runtime-packed executable
         shell: pwsh
         run: |
