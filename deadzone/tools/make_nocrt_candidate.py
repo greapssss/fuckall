@@ -134,7 +134,6 @@ static char* dzStrRChr(const char* s,int ch){
 }
 
 // Compiler-generated calls to these C symbols are served locally, not by VCRUNTIME/UCRT.
-#pragma function(memcpy,memmove,memset,memcmp)
 extern "C" void* __cdecl memcpy(void* d,const void* s,unsigned int n){return dzMemcpy(d,s,n);}
 extern "C" void* __cdecl memmove(void* d,const void* s,unsigned int n){return dzMemmove(d,s,n);}
 extern "C" void* __cdecl memset(void* d,int c,unsigned int n){return dzMemset(d,c,n);}
