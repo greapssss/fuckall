@@ -1768,7 +1768,7 @@ static void drawClockOverlay(){
  endOverlay();
 }
 
-struct PanelView;
+struct PanelView{float clearR,clearG,clearB,fov,cameraY,cameraZ,pitch,ambientR,ambientG,ambientB,diffuseR,diffuseG,diffuseB,lightX,lightY,lightZ;};
 static DZ_NOINLINE void beginPanelScene(int panelX,int panelW,int viewH,const PanelView&v);
 static DZ_NOINLINE void endPanelScene();
 static void renderConversationPanel(){
@@ -1787,7 +1787,7 @@ static void renderConversationPanel(){
  }
  endOverlay();
 }
-struct PanelView{float clearR,clearG,clearB,fov,cameraY,cameraZ,pitch,ambientR,ambientG,ambientB,diffuseR,diffuseG,diffuseB,lightX,lightY,lightZ;};
+
 static DZ_NOINLINE void beginPanelScene(int panelX,int panelW,int viewH,const PanelView&v){
  glPushAttrib(GL_ALL_ATTRIB_BITS);glEnable(GL_SCISSOR_TEST);glScissor(panelX,0,panelW,height);glViewport(panelX,0,panelW,viewH);
  glClearColor(v.clearR,v.clearG,v.clearB,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
