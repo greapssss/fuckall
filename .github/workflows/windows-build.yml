@@ -105,6 +105,26 @@ jobs:
             $exe = Get-Item "$dir/Release/DEADZONE.exe"
             Write-Host ("Flag probe {0} ({1}): {2:N0} bytes; delta {3:+0;-0;0}" -f $test.Name,$test.Flags,$exe.Length,($exe.Length-$base))
           }
+      - name: Probe MSVC inlining and intrinsic policy
+        shell: pwsh
+        run: |
+          $tests = @(
+            @{ Name='no-inline'; Flags='/Ob0' },
+            @{ Name='inline-level1'; Flags='/Ob1' },
+            @{ Name='inline-level2'; Flags='/Ob2' },
+            @{ Name='no-intrinsics'; Flags='/Oi-' },
+            @{ Name='no-inline-no-intrinsics'; Flags='/Ob0 /Oi-' }
+          )
+          $base = (Get-Item build/Release/DEADZONE.exe).Length
+          foreach ($test in $tests) {
+            $dir = 'build-policy-' + $test.Name
+            cmake -S deadzone -B $dir -A Win32 "-DCMAKE_CXX_FLAGS=$($test.Flags)"
+            if ($LASTEXITCODE -ne 0) { throw "Configure failed for $($test.Name)" }
+            cmake --build $dir --config Release --parallel
+            if ($LASTEXITCODE -ne 0) { throw "Build failed for $($test.Name)" }
+            $exe = Get-Item "$dir/Release/DEADZONE.exe"
+            Write-Host ("Policy probe {0} ({1}): {2:N0} bytes; delta {3:+0;-0;0}" -f $test.Name,$test.Flags,$exe.Length,($exe.Length-$base))
+          }
       - name: Try official Squishy x86 0.1.3 packer
         shell: pwsh
         continue-on-error: true
