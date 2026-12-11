@@ -9,10 +9,12 @@ target_link_libraries(DEADZONE PRIVATE opengl32 user32 gdi32)
 if(MSVC)
   # Favor size and let the linker discard unused functions and global data.
   target_compile_options(DEADZONE PRIVATE /W4 /O1 /GL /Gy /Gw /GF /Zc:inline)
-  # Isolated experiment: disable C++ exception unwinding only when explicitly requested.
-  # The game source has no throw/try/catch; SEH and /GS stack-cookie checks remain enabled.
-  if(DZ_NO_CPP_EXCEPTIONS)
-    target_compile_options(DEADZONE PRIVATE /EHs- /EHc-)
+  # Isolated comparisons: faster optimization and SSE2 code generation.
+  if(DZ_SIZE_SPEED_MODE)
+    target_compile_options(DEADZONE PRIVATE /O2)
+  endif()
+  if(DZ_ARCH_SSE2)
+    target_compile_options(DEADZONE PRIVATE /arch:SSE2)
   endif()
   target_link_options(DEADZONE PRIVATE /LTCG /OPT:REF /OPT:ICF /INCREMENTAL:NO "/MAP:${CMAKE_CURRENT_BINARY_DIR}/DEADZONE.map")
   if(DZ_LINK_DIAGNOSTICS)
