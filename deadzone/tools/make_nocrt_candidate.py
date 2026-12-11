@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # Dedicated CI probe keeps all generated no-CRT code isolated from the game source.
 # Static-geometry comparison is also generated from this same canonical input.
+# No-CRT x86 probe records the current whole-program optimization experiment.
 """Generate an isolated x86 MSVC no-CRT candidate; never overwrites main.cpp."""
 import pathlib
 import sys
