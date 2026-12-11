@@ -1874,9 +1874,13 @@ static void render(){
  }
  glBindTexture(GL_TEXTURE_2D,shadowTex);
  GLint modeLoc=pGetUniformLocation(progLit,"uMode");
+ // Diagnostic: bypass progLit for scene geometry while keeping the shader sky and full-resolution FBO.
+ pUseProgram(0);
+ glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);
  pUniform1i(modeLoc,1);glCallList(listTerrain);
  pUniform1i(modeLoc,0);drawSnowTrail();drawWorld();
  pUniform1i(modeLoc,2);drawFlakes();
+ glDisable(GL_LIGHTING);
  pUseProgram(0);
  // ---- post: nearest-neighbour upscale, bloom, grade, dither
  pBindFramebuffer(K_FB,0);glViewport(0,0,width,height);glDisable(GL_DEPTH_TEST);
