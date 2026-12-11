@@ -74,7 +74,7 @@ jobs:
           } catch {
             Write-Warning ("Squishy x86 test unavailable or failed: " + $_.Exception.Message)
           }
-      - name: Create runtime-packed executable
+      - name: Create runtime-packed executable variants
         shell: pwsh
         run: |
           $release = Invoke-RestMethod https://api.github.com/repos/upx/upx/releases/latest
@@ -84,14 +84,30 @@ jobs:
           Expand-Archive upx.zip -DestinationPath upx -Force
           $upxExe = Get-ChildItem upx -Filter upx.exe -Recurse | Select-Object -First 1
           if (-not $upxExe) { throw 'UPX executable missing from archive' }
+
           Copy-Item build/Release/DEADZONE.exe build/Release/DEADZONE-packed.exe
           & $upxExe.FullName --best --lzma build/Release/DEADZONE-packed.exe
-          if ($LASTEXITCODE -ne 0) { throw 'UPX compression failed' }
+          if ($LASTEXITCODE -ne 0) { throw 'UPX baseline compression failed' }
           & $upxExe.FullName -t build/Release/DEADZONE-packed.exe
-          if ($LASTEXITCODE -ne 0) { throw 'UPX integrity test failed' }
+          if ($LASTEXITCODE -ne 0) { throw 'UPX baseline integrity test failed' }
+
+          Copy-Item build-shader-minified/Release/DEADZONE.exe build-shader-minified/Release/DEADZONE-shader-minified-packed.exe
+          & $upxExe.FullName --best --lzma build-shader-minified/Release/DEADZONE-shader-minified-packed.exe
+          if ($LASTEXITCODE -ne 0) { throw 'UPX shader candidate compression failed' }
+          & $upxExe.FullName -t build-shader-minified/Release/DEADZONE-shader-minified-packed.exe
+          if ($LASTEXITCODE -ne 0) { throw 'UPX shader candidate integrity test failed' }
+
+          Copy-Item build/Release/DEADZONE.exe build/Release/DEADZONE-ultra-packed.exe
+          & $upxExe.FullName --ultra-brute --lzma build/Release/DEADZONE-ultra-packed.exe
+          if ($LASTEXITCODE -ne 0) { throw 'UPX ultra-brute compression failed' }
+          & $upxExe.FullName -t build/Release/DEADZONE-ultra-packed.exe
+          if ($LASTEXITCODE -ne 0) { throw 'UPX ultra-brute integrity test failed' }
+
           $plain = (Get-Item build/Release/DEADZONE.exe).Length
           $packed = (Get-Item build/Release/DEADZONE-packed.exe).Length
-          Write-Host ("Original: {0:N0} bytes; UPX: {1:N0} bytes; saved: {2:N0} bytes ({3:N1}%)" -f $plain,$packed,($plain-$packed),(100.0*($plain-$packed)/$plain))
+          $shader = (Get-Item build-shader-minified/Release/DEADZONE-shader-minified-packed.exe).Length
+          $ultra = (Get-Item build/Release/DEADZONE-ultra-packed.exe).Length
+          Write-Host ("Original: {0:N0}; UPX best: {1:N0}; shader+UPX: {2:N0}; UPX ultra-brute: {3:N0} bytes" -f $plain,$packed,$shader,$ultra)
       - name: Inspect linker map
         shell: pwsh
         run: |
@@ -108,6 +124,8 @@ jobs:
             build-filealign/Release/DEADZONE-filealign512.exe
             build/Release/DEADZONE-squishy.exe
             build-shader-minified/Release/DEADZONE.exe
+            build-shader-minified/Release/DEADZONE-shader-minified-packed.exe
+            build/Release/DEADZONE-ultra-packed.exe
           if-no-files-found: error
       - name: Upload developer linker map
         uses: actions/upload-artifact@v4
