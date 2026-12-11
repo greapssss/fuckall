@@ -129,6 +129,10 @@ def main() -> None:
     lz = lzma.compress(raw, format=lzma.FORMAT_RAW, filters=filters)
     if lzma.decompress(lz, format=lzma.FORMAT_RAW, filters=filters) != raw:
         raise SystemExit("ERROR: LZMA round-trip failed")
+    bcj_filters = [{"id": lzma.FILTER_X86, "start_offset": 0}, *filters]
+    lz_bcj = lzma.compress(raw, format=lzma.FORMAT_RAW, filters=bcj_filters)
+    if lzma.decompress(lz_bcj, format=lzma.FORMAT_RAW, filters=bcj_filters) != raw:
+        raise SystemExit("ERROR: x86-BCJ LZMA round-trip failed")
     # DZT1: magic, version, codec, raw bytes, payload bytes, CRC32.
     header = struct.pack("<4sHHIII", b"DZT1", 1, 1, len(raw), len(custom),
                          binascii.crc32(raw) & 0xFFFFFFFF)
@@ -154,6 +158,7 @@ def main() -> None:
     print(f"Custom LZSS:        {len(custom):,} bytes ({100*len(custom)/len(raw):.1f}% of raw)")
     print(f"zlib level 9:       {len(z):,} bytes ({100*len(z)/len(raw):.1f}% of raw)")
     print(f"LZMA2 1 MiB dict:   {len(lz):,} bytes ({100*len(lz)/len(raw):.1f}% of raw)")
+    print(f"x86 BCJ + LZMA2:    {len(lz_bcj):,} bytes ({100*len(lz_bcj)/len(raw):.1f}% of raw)")
     print(f"DZT1 archive:       {args.out.stat().st_size:,} bytes (header included)")
     print(f"CRC32:              {binascii.crc32(raw) & 0xFFFFFFFF:08X}")
     print("Round-trip checks:  PASS (all codecs byte-exact)")
