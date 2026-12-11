@@ -264,6 +264,75 @@ static float dzExp(float x){
     return y;
 }
 """
+
+runtime_block_in_helpers = r"""
+// Compiler-generated calls to these C symbols are served locally, not by VCRUNTIME/UCRT.
+extern "C" void* __cdecl memcpy(void* d,const void* s,unsigned int n){return dzMemcpy(d,s,n);}
+extern "C" void* __cdecl memmove(void* d,const void* s,unsigned int n){return dzMemmove(d,s,n);}
+extern "C" void* __cdecl memset(void* d,int c,unsigned int n){return dzMemset(d,c,n);}
+extern "C" int __cdecl memcmp(const void* a,const void* b,unsigned int n){return dzMemcmp(a,b,n);}
+extern "C" unsigned int __cdecl strlen(const char* s){return dzStrLen(s);}
+extern "C" int _fltused=0x9875;
+
+// MSVC Win32 helper: signed 64-bit integer to double (used by QPC timing).
+// The compiler references the intrinsic spelling without C's x86 leading underscore.
+#pragma comment(linker,"/alternatename:__ltod3=___ltod3")
+extern "C" double __cdecl __ltod3(__int64 value){
+    double result;
+    __asm {
+        fild qword ptr [value]
+        fstp qword ptr [result]
+    }
+    return result;
+}
+"""
+
+runtime_helpers = r"""
+// No-CRT runtime helpers are deliberately isolated in a /GL- object.
+extern "C" void* __cdecl memcpy(void* dest,const void* src,unsigned int count){
+    volatile unsigned char* d=(volatile unsigned char*)dest;
+    const volatile unsigned char* s=(const volatile unsigned char*)src;
+    for(unsigned int i=0;i<count;++i)d[i]=s[i];
+    return dest;
+}
+extern "C" void* __cdecl memmove(void* dest,const void* src,unsigned int count){
+    volatile unsigned char* d=(volatile unsigned char*)dest;
+    const volatile unsigned char* s=(const volatile unsigned char*)src;
+    if((unsigned long)d<(unsigned long)s){for(unsigned int i=0;i<count;++i)d[i]=s[i];}
+    else if((unsigned long)d>(unsigned long)s){for(unsigned int i=count;i>0;--i)d[i-1]=s[i-1];}
+    return dest;
+}
+extern "C" void* __cdecl memset(void* dest,int value,unsigned int count){
+    volatile unsigned char* d=(volatile unsigned char*)dest;
+    for(unsigned int i=0;i<count;++i)d[i]=(unsigned char)value;
+    return dest;
+}
+extern "C" int __cdecl memcmp(const void* a,const void* b,unsigned int count){
+    const unsigned char* x=(const unsigned char*)a;
+    const unsigned char* y=(const unsigned char*)b;
+    for(unsigned int i=0;i<count;++i)if(x[i]!=y[i])return x[i]<y[i]?-1:1;
+    return 0;
+}
+extern "C" unsigned int __cdecl strlen(const char* s){
+    unsigned int n=0;while(s&&s[n])++n;return n;
+}
+extern "C" int _fltused=0x9875;
+#pragma comment(linker,"/alternatename:__ltod3=___ltod3")
+extern "C" double __cdecl __ltod3(__int64 value){
+    double result;
+    __asm {
+        fild qword ptr [value]
+        fstp qword ptr [result]
+    }
+    return result;
+}
+"""
+
+split_runtime = "--split-runtime" in sys.argv[3:]
+
+if split_runtime:
+    helpers = helpers.replace(runtime_block_in_helpers, "")
+
 anchor = "#include <algorithm>\n"
 if anchor not in text:
     raise SystemExit("include anchor missing; no candidate generated")
@@ -287,4 +356,8 @@ else:
     raise SystemExit("final platform guard not found; no candidate generated")
 
 dst.write_text(text, encoding="utf-8")
+if split_runtime:
+    runtime_dst = dst.parent / "dz_nocrt_runtime.cpp"
+    runtime_dst.write_text(runtime_helpers, encoding="utf-8")
+    print(f"Generated split runtime helpers: {runtime_dst}")
 print(f"Generated x86 no-CRT candidate: {dst}")
