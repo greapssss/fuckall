@@ -296,21 +296,23 @@ static void spike(float bx,float by,float bz,float dx,float dy,float dz,float le
  // Smooth procedural ellipsoid for characters. Geometry is generated at runtime:
  // 6 latitude bands x 12 segments, with analytic normals and no stored mesh/assets.
 static void softBall(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float a=1){
- const int rings=9,sides=18;
- auto vertex=[&](float u,float v){
-  const float nx=std::cos(v)*std::sin(u),ny=std::cos(u),nz=std::sin(v)*std::sin(u);
-  const float nl=std::sqrt((nx/sx)*(nx/sx)+(ny/sy)*(ny/sy)+(nz/sz)*(nz/sz));
-  glNormal3f((nx/sx)/nl,(ny/sy)/nl,(nz/sz)/nl);
+ // Shared latitude/longitude samples avoid recalculating trigonometry for every
+ // duplicated triangle vertex while preserving the original 9x18 tessellation.
+ static const float su[10]={0.0f,0.342020143f,0.642787610f,0.866025404f,0.984807753f,0.984807753f,0.866025404f,0.642787610f,0.342020143f,0.0f};
+ static const float cu[10]={1.000000000f,0.939692621f,0.766044443f,0.500000000f,0.173648178f,-0.173648178f,-0.500000000f,-0.766044443f,-0.939692621f,-1.000000000f};
+ static const float sv[19]={0.0f,0.342020143f,0.642787610f,0.866025404f,0.984807753f,0.984807753f,0.866025404f,0.642787610f,0.342020143f,0.0f,-0.342020143f,-0.642787610f,-0.866025404f,-0.984807753f,-0.984807753f,-0.866025404f,-0.642787610f,-0.342020143f,0.0f};
+ static const float cv[19]={1.000000000f,0.939692621f,0.766044443f,0.500000000f,0.173648178f,-0.173648178f,-0.500000000f,-0.766044443f,-0.939692621f,-1.000000000f,-0.939692621f,-0.766044443f,-0.500000000f,-0.173648178f,0.173648178f,0.500000000f,0.766044443f,0.939692621f,1.000000000f};
+ auto vertex=[&](int j,int i){
+  const float nx=cv[i]*su[j],ny=cu[j],nz=sv[i]*su[j];
+  const float qx=nx/sx,qy=ny/sy,qz=nz/sz;
+  const float nl=std::sqrt(qx*qx+qy*qy+qz*qz);
+  glNormal3f(qx/nl,qy/nl,qz/nl);
   glVertex3f(x+nx*sx,y+ny*sy,z+nz*sz);
  };
  glColor4f(r,g,b,a);glBegin(GL_TRIANGLES);
- for(int j=0;j<rings;++j){
-  float u0=PI*j/rings,u1=PI*(j+1)/rings;
-  for(int i=0;i<sides;++i){
-   float v0=2*PI*i/sides,v1=2*PI*(i+1)/sides;
-   vertex(u0,v0);vertex(u1,v0);vertex(u1,v1);
-   vertex(u0,v0);vertex(u1,v1);vertex(u0,v1);
-  }
+ for(int j=0;j<9;++j)for(int i=0;i<18;++i){
+  vertex(j,i);vertex(j+1,i);vertex(j+1,i+1);
+  vertex(j,i);vertex(j+1,i+1);vertex(j,i+1);
  }
  glEnd();
 }
