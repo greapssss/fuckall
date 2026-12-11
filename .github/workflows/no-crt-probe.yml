@@ -1,0 +1,49 @@
+name: No-CRT x86 probe
+
+on:
+  push:
+    branches: ['experiment/size-techniques']
+    paths:
+      - "deadzone/**"
+      - ".github/workflows/no-crt-probe.yml"
+  workflow_dispatch:
+
+jobs:
+  no-crt:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate isolated no-CRT source
+        run: |
+          python deadzone/tools/make_nocrt_candidate.py deadzone/main.cpp deadzone/main.nocrt.cpp
+          if ($LASTEXITCODE -ne 0) { throw 'No-CRT candidate source generation failed' }
+        shell: pwsh
+      - name: Configure no-CRT x86 build
+        run: |
+          cmake -S deadzone -B build-nocrt -A Win32 -DDEADZONE_NOCRT=ON "-DDEADZONE_SOURCE:FILEPATH=main.nocrt.cpp" -DCMAKE_BUILD_TYPE=Release
+          if ($LASTEXITCODE -ne 0) { throw 'No-CRT candidate configure failed' }
+        shell: pwsh
+      - name: Build no-CRT candidate
+        run: |
+          cmake --build build-nocrt --config Release --parallel --verbose
+          if ($LASTEXITCODE -ne 0) { throw 'No-CRT candidate build failed' }
+        shell: pwsh
+      - name: Report size and inspect PE imports
+        run: |
+          $exe = Get-Item build-nocrt/Release/DEADZONE.exe
+          Write-Host ("No-CRT candidate: {0:N0} bytes ({1:N2} KiB)" -f $exe.Length, ($exe.Length / 1KB))
+          $imports = & dumpbin /imports build-nocrt/Release/DEADZONE.exe
+          if ($LASTEXITCODE -ne 0) { throw 'dumpbin import inspection failed' }
+          $imports
+          if (($imports -join "`n") -match '(?i)VCRUNTIME|MSVCRT|api-ms-win-crt|ucrtbase') {
+            throw 'CRT DLL imports remain in the no-CRT candidate'
+          }
+          & dumpbin /headers build-nocrt/Release/DEADZONE.exe
+          if ($LASTEXITCODE -ne 0) { throw 'dumpbin header inspection failed' }
+        shell: pwsh
+      - name: Upload no-CRT candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEADZONE-no-crt-probe
+          path: build-nocrt/Release/DEADZONE.exe
+          if-no-files-found: error
