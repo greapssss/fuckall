@@ -323,21 +323,24 @@ static void softBall(float x,float y,float z,float sx,float sy,float sz,float r,
 
 // Low-poly ellipsoid used by rocks, bushes and snow props.
 static void facetedBall(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b){
- // Shared unit-sphere rings: every rock, bush and snow prop reuses the same
- // angles instead of evaluating 16 trigonometric functions on every call.
- static const float su[6]={0.0f,.587785244f,.951056540f,.951056540f,.587785244f,0.0f};
- static const float cu[6]={1.0f,.809017003f,.309017003f,-.309017003f,-.809017003f,-1.0f};
- static const float sv[10]={0.0f,.587785244f,.951056540f,.951056540f,.587785244f,0.0f,-.587785244f,-.951056540f,-.951056540f,-.587785244f};
- static const float cv[10]={1.0f,.809017003f,.309017003f,-.309017003f,-.809017003f,-1.0f,-.809017003f,-.309017003f,.309017003f,.809017003f};
- const int rings=5,sides=10;float center[3]={x,y,z};
+ // Latitude and longitude share the same 36-degree step. Recurrent rotation
+ // replaces repeated trigonometry without changing the 5x10 low-poly mesh.
+ const float step=PI/5.0f,cs=std::cos(step),ss=std::sin(step);
+ float center[3]={x,y,z},uc=1.0f,us=0.0f;
  glColor3f(r,g,b);glBegin(GL_TRIANGLES);
- for(int j=0;j<rings;++j)for(int i=0;i<sides;++i){
-  int n=(i+1)%sides;float a[3],b0[3],c[3],d[3];
-  a[0]=x+cv[i]*su[j]*sx;a[1]=y+cu[j]*sy;a[2]=z+sv[i]*su[j]*sz;
-  b0[0]=x+cv[i]*su[j+1]*sx;b0[1]=y+cu[j+1]*sy;b0[2]=z+sv[i]*su[j+1]*sz;
-  c[0]=x+cv[n]*su[j+1]*sx;c[1]=y+cu[j+1]*sy;c[2]=z+sv[n]*su[j+1]*sz;
-  d[0]=x+cv[n]*su[j]*sx;d[1]=y+cu[j]*sy;d[2]=z+sv[n]*su[j]*sz;
-  tri3(a,b0,c,center);tri3(a,c,d,center);
+ for(int j=0;j<5;++j){
+  const float unc=uc*cs-us*ss,uns=us*cs+uc*ss;
+  float vc=1.0f,vs=0.0f;
+  for(int i=0;i<10;++i){
+   const float vnc=vc*cs-vs*ss,vns=vs*cs+vc*ss;
+   float a[3]={x+vc*us*sx,y+uc*sy,z+vs*us*sz};
+   float b0[3]={x+vc*uns*sx,y+unc*sy,z+vs*uns*sz};
+   float c[3]={x+vnc*uns*sx,y+unc*sy,z+vns*uns*sz};
+   float d[3]={x+vnc*us*sx,y+uc*sy,z+vns*us*sz};
+   tri3(a,b0,c,center);tri3(a,c,d,center);
+   vc=vnc;vs=vns;
+  }
+  uc=unc;us=uns;
  }
  glEnd();
 }
