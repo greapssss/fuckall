@@ -40,7 +40,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Diagnostic build failed' }
           $lines = Select-String -Path linker-diagnostics.txt -Pattern 'Removing .*|-folding .*|ICF|REF'
           $lines | Select-Object -First 100 | ForEach-Object { Write-Host $_.Line }
-      - name: Inspect PE headers
+      - name: Inspect PE headers and imports
         shell: pwsh
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -51,8 +51,10 @@ jobs:
           & $dumpbin.FullName /headers build/Release/DEADZONE.exe | Out-File -Encoding utf8 pe-headers.txt
           Get-Content pe-headers.txt | Select-String 'file align|section align|size of image|size of headers|SECTION HEADER' -Context 0,7 | ForEach-Object { Write-Host $_ }
           & $dumpbin.FullName /imports build/Release/DEADZONE.exe | Out-File -Encoding utf8 pe-imports.txt
-          Write-Host 'Imported DLLs and symbols:'
-          Get-Content pe-imports.txt | Select-String '^    [A-Za-z0-9_.-]+\.dll$|^        [A-Za-z_?@][A-Za-z0-9_?@$@]*      - name: Create runtime-packed executable
+          Write-Host 'Imported DLLs:'
+          Get-Content pe-imports.txt | Select-String '^    [A-Za-z0-9_.-]+\.dll$' | ForEach-Object { Write-Host $_.Line }
+          & $dumpbin.FullName /dependents build/Release/DEADZONE.exe
+      - name: Create runtime-packed executable
         shell: pwsh
         run: |
           $release = Invoke-RestMethod https://api.github.com/repos/upx/upx/releases/latest
@@ -93,6 +95,8 @@ jobs:
           path: |
             build/Release/DEADZONE.exe
             build/Release/DEADZONE-packed.exe
+            build/Release/DEADZONE-brute.exe
+            build/Release/DEADZONE-ultra-brute.exe
           if-no-files-found: error
       - name: Upload PE diagnostics
         uses: actions/upload-artifact@v4
@@ -102,44 +106,4 @@ jobs:
             build/DEADZONE.map
             pe-headers.txt
             pe-imports.txt
-          if-no-files-found: error
- | ForEach-Object { Write-Host $_.Line }
-          & $dumpbin.FullName /dependents build/Release/DEADZONE.exe
-      - name: Create runtime-packed executable
-        shell: pwsh
-        run: |
-          $release = Invoke-RestMethod https://api.github.com/repos/upx/upx/releases/latest
-          $asset = $release.assets | Where-Object { $_.name -match 'win64.*\.zip$' } | Select-Object -First 1
-          if (-not $asset) { throw 'Official UPX win64 release asset not found' }
-          Invoke-WebRequest $asset.browser_download_url -OutFile upx.zip
-          Expand-Archive upx.zip -DestinationPath upx -Force
-          $upxExe = Get-ChildItem upx -Filter upx.exe -Recurse | Select-Object -First 1
-          if (-not $upxExe) { throw 'UPX executable missing from archive' }
-          Copy-Item build/Release/DEADZONE.exe build/Release/DEADZONE-packed.exe
-          & $upxExe.FullName --best --lzma build/Release/DEADZONE-packed.exe
-          if ($LASTEXITCODE -ne 0) { throw 'UPX compression failed' }
-          & $upxExe.FullName -t build/Release/DEADZONE-packed.exe
-          if ($LASTEXITCODE -ne 0) { throw 'UPX integrity test failed' }
-          $plain = (Get-Item build/Release/DEADZONE.exe).Length
-          $packed = (Get-Item build/Release/DEADZONE-packed.exe).Length
-          Write-Host ("Original: {0:N0} bytes; UPX: {1:N0} bytes; saved: {2:N0} bytes ({3:N1}%)" -f $plain,$packed,($plain-$packed),(100.0*($plain-$packed)/$plain))
-      - name: Inspect linker map
-        shell: pwsh
-        run: |
-          $map = Get-Content build/DEADZONE.map
-          $i = [Array]::FindIndex($map, [Predicate[string]]{ param($line) $line -match 'Publics by Value' })
-          if ($i -ge 0) { $map | Select-Object -Skip $i -First 90 | ForEach-Object { Write-Host $_ } }
-      - name: Upload executable
-        uses: actions/upload-artifact@v4
-        with:
-          name: DEADZONE-win32
-          path: |
-            build/Release/DEADZONE.exe
-            build/Release/DEADZONE-packed.exe
-          if-no-files-found: error
-      - name: Upload developer linker map
-        uses: actions/upload-artifact@v4
-        with:
-          name: DEADZONE-dev-map
-          path: build/DEADZONE.map
           if-no-files-found: error
