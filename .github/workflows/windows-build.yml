@@ -67,6 +67,17 @@ jobs:
           $base = (Get-Item build/Release/DEADZONE.exe).Length
           $candidate = (Get-Item build-cube-batch/Release/DEADZONE.exe).Length
           Write-Host ("Baseline: {0:N0} bytes; cube-batch candidate: {1:N0} bytes; delta: {2:+0;-0;0} bytes" -f $base,$candidate,($candidate-$base))
+      - name: Build isolated interior geometry bytecode candidate
+        shell: pwsh
+        run: |
+          python deadzone/tools/interior_geometry_bytecode.py deadzone/main.cpp deadzone/main.interior-bytecode.cpp | Tee-Object -FilePath interior-bytecode-report.txt
+          cmake -S deadzone -B build-interior-bytecode -A Win32 "-DDEADZONE_SOURCE:FILEPATH=main.interior-bytecode.cpp"
+          if ($LASTEXITCODE -ne 0) { throw 'Interior bytecode configure failed' }
+          cmake --build build-interior-bytecode --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { throw 'Interior bytecode build failed' }
+          $base = (Get-Item build/Release/DEADZONE.exe).Length
+          $candidate = (Get-Item build-interior-bytecode/Release/DEADZONE.exe).Length
+          Write-Host ("Baseline: {0:N0} bytes; interior bytecode candidate: {1:N0} bytes; delta: {2:+0;-0;0} bytes" -f $base,$candidate,($candidate-$base))
       - name: Build combined shader and geometry candidate
         shell: pwsh
         run: |
@@ -208,6 +219,7 @@ jobs:
             build-icf10/Release/DEADZONE.exe
             build-cube-batch/Release/DEADZONE.exe
             build-combined/Release/DEADZONE.exe
+            build-interior-bytecode/Release/DEADZONE.exe
             build-shader-minified/Release/DEADZONE-shader-minified-packed.exe
             build-cube-batch/Release/DEADZONE-cubebatch-packed.exe
             build-combined/Release/DEADZONE-combined-packed.exe
@@ -222,4 +234,5 @@ jobs:
             shader-minifier-report.txt
             cube-batch-report.txt
             combined-candidate-report.txt
+            interior-bytecode-report.txt
           if-no-files-found: error
