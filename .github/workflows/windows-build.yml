@@ -22,15 +22,28 @@ jobs:
         run: |
           $exe = Get-Item build/Release/DEADZONE.exe
           Write-Host ("DEADZONE.exe: {0:N0} bytes ({1:N2} KiB)" -f $exe.Length, ($exe.Length / 1KB))
-      - name: Compare exception support
+      - name: Compare speed-friendly code generation
         shell: pwsh
         run: |
-          cmake -S deadzone -B build-no-cpp-exceptions -A Win32 -DCMAKE_BUILD_TYPE=Release -DDZ_NO_CPP_EXCEPTIONS=ON
-          if ($LASTEXITCODE -ne 0) { throw 'No-exceptions configure failed' }
-          cmake --build build-no-cpp-exceptions --config Release --parallel
-          if ($LASTEXITCODE -ne 0) { throw 'No-exceptions build failed' }
-          $exe = Get-Item build-no-cpp-exceptions/Release/DEADZONE.exe
-          Write-Host ("No C++ exceptions: {0:N0} bytes ({1:N2} KiB)" -f $exe.Length,($exe.Length/1KB))
+          foreach ($variant in @('speed','sse2')) {
+            $dir = "build-$variant"
+            $flag = if ($variant -eq 'speed') { '-DDZ_SIZE_SPEED_MODE=ON' } else { '-DDZ_ARCH_SSE2=ON' }
+            cmake -S deadzone -B $dir -A Win32 -DCMAKE_BUILD_TYPE=Release $flag
+            if ($LASTEXITCODE -ne 0) { throw "Configure failed for $variant" }
+            cmake --build $dir --config Release --parallel
+            if ($LASTEXITCODE -ne 0) { throw "Build failed for $variant" }
+            $exe = Get-Item "$dir/Release/DEADZONE.exe"
+            Write-Host ("{0}: {1:N0} bytes ({2:N2} KiB)" -f $variant,$exe.Length,($exe.Length/1KB))
+          }
+      - name: Compare x64 target
+        shell: pwsh
+        run: |
+          cmake -S deadzone -B build-x64 -A x64 -DCMAKE_BUILD_TYPE=Release
+          if ($LASTEXITCODE -ne 0) { throw 'x64 configure failed' }
+          cmake --build build-x64 --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { throw 'x64 build failed' }
+          $exe = Get-Item build-x64/Release/DEADZONE.exe
+          Write-Host ("x64: {0:N0} bytes ({1:N2} KiB)" -f $exe.Length,($exe.Length/1KB))
       - name: Collect linker elimination diagnostics
         shell: pwsh
         run: |
@@ -51,6 +64,7 @@ jobs:
           & $dumpbin.FullName /headers build/Release/DEADZONE.exe | Out-File -Encoding utf8 pe-headers.txt
           Get-Content pe-headers.txt | Select-String 'file align|section align|size of image|size of headers|SECTION HEADER' -Context 0,7 | ForEach-Object { Write-Host $_ }
           & $dumpbin.FullName /imports build/Release/DEADZONE.exe | Out-File -Encoding utf8 pe-imports.txt
+          & $dumpbin.FullName /resources build/Release/DEADZONE.exe | Out-File -Encoding utf8 pe-resources.txt
           Write-Host 'Imported DLLs:'
           Get-Content pe-imports.txt | Select-String '^    [A-Za-z0-9_.-]+\.dll$' | ForEach-Object { Write-Host $_.Line }
           & $dumpbin.FullName /dependents build/Release/DEADZONE.exe
@@ -106,4 +120,5 @@ jobs:
             build/DEADZONE.map
             pe-headers.txt
             pe-imports.txt
+            pe-resources.txt
           if-no-files-found: error
