@@ -69,22 +69,47 @@ def main():
             failures.append(f"loader metadata differs: {key}: {om[key]} != {um.get(key)}")
     if len(od) != len(ud):
         failures.append(f"data-directory count differs: {len(od)} != {len(ud)}")
+    iat_rva, iat_size = od[12] if len(od) > 12 else (0, 0)
+    iat_normalized = False
     for i, (a, b) in enumerate(zip(od, ud)):
-        if i not in (4, 6) and a != b:
+        if i in (4, 6):
+            continue
+        if i == 12 and a[0] != 0 and b == (0, 0):
+            # UPX clears the optional IAT directory after packing. The import
+            # descriptor directory remains the loader's authoritative source.
+            iat_normalized = True
+            continue
+        if a != b:
             failures.append(f"data directory {i} differs: {a} != {b}")
     if set(os) != set(us):
         failures.append(f"section identities differ: {sorted(os)} != {sorted(us)}")
+    iat_byte_differences = 0
     for key in sorted(set(os) & set(us)):
         a, b = os[key], us[key]
-        if a[0] != b[0] or a[1] != b[1] or a[2] != b[2]:
-            failures.append(f"section content/shape differs: {key}")
+        if a[0] != b[0] or a[1] != b[1]:
+            failures.append(f"section shape differs: {key}")
+            continue
+        if len(a[2]) != len(b[2]):
+            failures.append(f"section virtual byte length differs: {key}")
+            continue
+        for offset, (x, y) in enumerate(zip(a[2], b[2])):
+            if x == y:
+                continue
+            rva = key[1] + offset
+            if iat_rva and iat_size and iat_rva <= rva < iat_rva + iat_size:
+                iat_byte_differences += 1
+            else:
+                failures.append(f"section byte differs outside IAT: {key}, RVA {rva:#x}")
+                break
     if failures:
         print("PE semantic comparison: FAIL")
         for item in failures:
             print(" - " + item)
         raise SystemExit(1)
-    print(f"PE semantic comparison: PASS ({len(os)} sections; code/data bytes and loader-critical metadata match)")
-    print("Non-runtime file-header fields (e.g. checksum/debug metadata) are not required to be byte-identical.")
+    print(f"PE semantic comparison: PASS ({len(os)} sections; code and non-IAT data match)")
+    if iat_normalized or iat_byte_differences:
+        print(f"UPX IAT normalization: directory_cleared={iat_normalized}, changed_IAT_bytes={iat_byte_differences}")
+    print("The import descriptor directory and all bytes outside the optional IAT region are unchanged.")
 
 
 if __name__ == "__main__":
