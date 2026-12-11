@@ -1834,7 +1834,7 @@ static void render(){
  glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);
  glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
 // ---- main pass into the low-res target
- pBindFramebuffer(K_FB,rtFbo);glViewport(0,0,rtW,rtH);glClearColor(FOG_COL[0],FOG_COL[1],FOG_COL[2],0);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+ pBindFramebuffer(K_FB,0);glViewport(0,0,width,height);glClearColor(FOG_COL[0],FOG_COL[1],FOG_COL[2],1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  float cy=std::cos(camYaw),sy_=std::sin(camYaw),cp=std::cos(pitchR),sp=std::sin(pitchR);
  float fw[3]={cp*sy_,-sp,-cp*cy},rg[3]={cy,0,sy_},up[3]={sy_*sp,cp,-cy*sp};
  float tanH=std::tan(CAM_FOV*.5f*PI/180);
@@ -1882,12 +1882,8 @@ static void render(){
  pUniform1i(modeLoc,2);drawFlakes();
  pUseProgram(0);
  pUseProgram(0);
- // ---- post: nearest-neighbour upscale, bloom, grade, dither
- pBindFramebuffer(K_FB,0);glViewport(0,0,width,height);glDisable(GL_DEPTH_TEST);
- glMatrixMode(GL_PROJECTION);glLoadIdentity();glMatrixMode(GL_MODELVIEW);glLoadIdentity();
- pUseProgram(0);glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,rtColor);glColor4f(1,1,1,1);
- glBegin(GL_QUADS);glTexCoord2f(0,0);glVertex2f(-1,-1);glTexCoord2f(1,0);glVertex2f(1,-1);glTexCoord2f(1,1);glVertex2f(1,1);glTexCoord2f(0,1);glVertex2f(-1,1);glEnd();
- glDisable(GL_TEXTURE_2D);glEnable(GL_DEPTH_TEST);renderInventoryPanel();renderConversationPanel();renderTownPanels();
+ // Diagnostic: render directly to the default framebuffer; bypass rtFbo and upscale copy.
+ glEnable(GL_DEPTH_TEST);renderInventoryPanel();renderConversationPanel();renderTownPanels();
 }
 
 static void renderTownPanels(){
