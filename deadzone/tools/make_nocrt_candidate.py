@@ -141,6 +141,8 @@ extern "C" unsigned int __cdecl strlen(const char* s){return dzStrLen(s);}
 extern "C" int _fltused=0x9875;
 
 // MSVC Win32 helper: signed 64-bit integer to double (used by QPC timing).
+// The compiler references the intrinsic spelling without C's x86 leading underscore.
+#pragma comment(linker,"/alternatename:__ltod3=___ltod3")
 extern "C" double __cdecl __ltod3(__int64 value){
     double result;
     __asm {
