@@ -296,32 +296,24 @@ static void spike(float bx,float by,float bz,float dx,float dy,float dz,float le
  // Smooth procedural ellipsoid for characters. Geometry is generated at runtime:
  // 6 latitude bands x 12 segments, with analytic normals and no stored mesh/assets.
 static void softBall(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float a=1){
- // Both latitude and longitude use the same 20-degree step. Recurrent
- // rotation avoids per-vertex trigonometry and keeps the original 9x18 mesh.
- const float step=PI/9.0f,cs=std::cos(step),ss=std::sin(step);
- auto vertex=[&](float nx,float ny,float nz){
+ // Latitude and longitude share the same 20-degree samples; one compact table
+ // pair serves both axes and preserves the original 9x18 tessellation.
+ static const float sn[19]={0.0f,0.342020143f,0.642787610f,0.866025404f,0.984807753f,0.984807753f,0.866025404f,0.642787610f,0.342020143f,0.0f,-0.342020143f,-0.642787610f,-0.866025404f,-0.984807753f,-0.984807753f,-0.866025404f,-0.642787610f,-0.342020143f,0.0f};
+ static const float cs[19]={1.000000000f,0.939692621f,0.766044443f,0.500000000f,0.173648178f,-0.173648178f,-0.500000000f,-0.766044443f,-0.939692621f,-1.000000000f,-0.939692621f,-0.766044443f,-0.500000000f,-0.173648178f,0.173648178f,0.500000000f,0.766044443f,0.939692621f,1.000000000f};
+ auto vertex=[&](int j,int i){
+  const float su=sn[j],cu=cs[j],nx=cs[i]*su,ny=cu,nz=sn[i]*su;
   const float qx=nx/sx,qy=ny/sy,qz=nz/sz;
   const float nl=std::sqrt(qx*qx+qy*qy+qz*qz);
   glNormal3f(qx/nl,qy/nl,qz/nl);
   glVertex3f(x+nx*sx,y+ny*sy,z+nz*sz);
  };
- float uc=1.0f,us=0.0f;
  glColor4f(r,g,b,a);glBegin(GL_TRIANGLES);
- for(int j=0;j<9;++j){
-  const float unc=uc*cs-us*ss,uns=us*cs+uc*ss;
-  float vc=1.0f,vs=0.0f;
-  for(int i=0;i<18;++i){
-   const float vnc=vc*cs-vs*ss,vns=vs*cs+vc*ss;
-   vertex(vc*us,uc,vs*us);vertex(vc*uns,unc,vs*uns);vertex(vnc*uns,unc,vns*uns);
-   vertex(vc*us,uc,vs*us);vertex(vnc*uns,unc,vns*uns);vertex(vnc*us,uc,vns*us);
-   vc=vnc;vs=vns;
-  }
-  uc=unc;us=uns;
+ for(int j=0;j<9;++j)for(int i=0;i<18;++i){
+  vertex(j,i);vertex(j+1,i);vertex(j+1,i+1);
+  vertex(j,i);vertex(j+1,i+1);vertex(j,i+1);
  }
  glEnd();
 }
-
-// Low-poly ellipsoid used by rocks, bushes and snow props.
 static void facetedBall(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b){
  // Latitude and longitude share the same 36-degree step. Recurrent rotation
  // replaces repeated trigonometry without changing the 5x10 low-poly mesh.
