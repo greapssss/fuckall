@@ -95,6 +95,36 @@ jobs:
           }
           & $dumpbinItem.FullName /headers $compact.FullName
           if ($LASTEXITCODE -ne 0) { throw 'dumpbin header inspection failed' }
+      - name: Pack CRT-free LTCG executable with UPX
+        if: ${{ success() && hashFiles('build-nocrt-ltcg/Release/DEADZONE.exe') != '' }}
+        shell: pwsh
+        run: |
+          $release = Invoke-RestMethod https://api.github.com/repos/upx/upx/releases/latest
+          $asset = $release.assets | Where-Object { $_.name -match 'win64.*\.zip        with:
+          name: DEADZONE-no-crt-probes
+          path: |
+            build-nocrt/Release/DEADZONE.exe
+            build-nocrt/DEADZONE.map
+            build-nocrt-geom/Release/DEADZONE.exe
+            build-nocrt-geom/DEADZONE.map
+            build-nocrt-ltcg/Release/DEADZONE.exe
+            build-nocrt-ltcg/Release/DEADZONE-no-crt-packed.exe
+            build-nocrt-ltcg/DEADZONE.map
+          if-no-files-found: warn
+ } | Select-Object -First 1
+          if (-not $asset) { throw 'Official UPX win64 release asset not found' }
+          Invoke-WebRequest $asset.browser_download_url -OutFile upx.zip
+          Expand-Archive upx.zip -DestinationPath upx -Force
+          $upxExe = Get-ChildItem upx -Filter upx.exe -Recurse | Select-Object -First 1
+          if (-not $upxExe) { throw 'UPX executable missing from archive' }
+          Copy-Item build-nocrt-ltcg/Release/DEADZONE.exe build-nocrt-ltcg/Release/DEADZONE-no-crt-packed.exe
+          & $upxExe.FullName --best --lzma build-nocrt-ltcg/Release/DEADZONE-no-crt-packed.exe
+          if ($LASTEXITCODE -ne 0) { throw 'UPX compression failed' }
+          & $upxExe.FullName -t build-nocrt-ltcg/Release/DEADZONE-no-crt-packed.exe
+          if ($LASTEXITCODE -ne 0) { throw 'UPX integrity test failed' }
+          $plain = (Get-Item build-nocrt-ltcg/Release/DEADZONE.exe).Length
+          $packed = (Get-Item build-nocrt-ltcg/Release/DEADZONE-no-crt-packed.exe).Length
+          Write-Host ("No-CRT LTCG: {0:N0} bytes; UPX: {1:N0} bytes; saved: {2:N0} bytes ({3:N1}%)" -f $plain,$packed,($plain-$packed),(100.0*($plain-$packed)/$plain))
       - name: Upload no-CRT candidates
         uses: actions/upload-artifact@v4
         with:
