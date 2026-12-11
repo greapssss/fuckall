@@ -67,7 +67,11 @@ with tempfile.TemporaryDirectory() as td:
             raise SystemExit(f"{name}: Shader Minifier failed: {proc.stderr}\n{proc.stdout}")
         mini = dst.read_bytes()
         repacked = pack(mini)
-        try:\n            restored = unpack(repacked, len(mini))\n        except Exception as exc:\n            raise SystemExit(f"{name}: repack round-trip failed; packed={len(repacked)} raw={len(mini)}: {exc}")\n        if restored != mini: raise SystemExit(f"{name}: local pack round-trip mismatch")
+        try:
+            restored = unpack(repacked, len(mini))
+        except Exception as exc:
+            raise SystemExit(f"{name}: repack round-trip failed; packed={len(repacked)} raw={len(mini)}: {exc}")
+        if restored != mini: raise SystemExit(f"{name}: local pack round-trip mismatch")
         rows.append((name, len(raw), len(packed), len(mini), len(repacked), len(repacked)-len(packed)))
 if not rows:
     raise SystemExit("No packed shader arrays found")
