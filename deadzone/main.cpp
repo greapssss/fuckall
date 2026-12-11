@@ -308,17 +308,18 @@ static void softBall(float x,float y,float z,float sx,float sy,float sz,float r,
 
 // Low-poly ellipsoid used by rocks, bushes and snow props.
 static void facetedBall(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b){
- const int rings=5,sides=10;float center[3]={x,y,z};glColor3f(r,g,b);glBegin(GL_TRIANGLES);
- auto vertex=[&](float u,float v,float*out){
-  out[0]=x+std::cos(v)*std::sin(u)*sx;
-  out[1]=y+std::cos(u)*sy;
-  out[2]=z+std::sin(v)*std::sin(u)*sz;
- };
- for(int j=0;j<rings;++j){float u0=PI*j/rings,u1=PI*(j+1)/rings;
-  for(int i=0;i<sides;++i){float v0=2*PI*i/sides,v1=2*PI*(i+1)/sides;
-   float a[3],b0[3],c[3],d[3];vertex(u0,v0,a);vertex(u1,v0,b0);vertex(u1,v1,c);vertex(u0,v1,d);
-   tri3(a,b0,c,center);tri3(a,c,d,center);
-  }
+ const int rings=5,sides=10;float center[3]={x,y,z};
+ float su[6],cu[6],sv[10],cv[10];
+ for(int j=0;j<=rings;++j){float u=PI*j/rings;su[j]=std::sin(u);cu[j]=std::cos(u);}
+ for(int i=0;i<sides;++i){float v=2*PI*i/sides;sv[i]=std::sin(v);cv[i]=std::cos(v);}
+ glColor3f(r,g,b);glBegin(GL_TRIANGLES);
+ for(int j=0;j<rings;++j)for(int i=0;i<sides;++i){
+  int n=(i+1)%sides;float a[3],b0[3],c[3],d[3];
+  a[0]=x+cv[i]*su[j]*sx;a[1]=y+cu[j]*sy;a[2]=z+sv[i]*su[j]*sz;
+  b0[0]=x+cv[i]*su[j+1]*sx;b0[1]=y+cu[j+1]*sy;b0[2]=z+sv[i]*su[j+1]*sz;
+  c[0]=x+cv[n]*su[j+1]*sx;c[1]=y+cu[j+1]*sy;c[2]=z+sv[n]*su[j+1]*sz;
+  d[0]=x+cv[n]*su[j]*sx;d[1]=y+cu[j]*sy;d[2]=z+sv[n]*su[j]*sz;
+  tri3(a,b0,c,center);tri3(a,c,d,center);
  }
  glEnd();
 }
