@@ -4,6 +4,7 @@
 # No-CRT x86 probe records the current whole-program optimization experiment.
 # Linker maps are uploaded so large code contributors can be ranked precisely.
 # Optional UPX packing is measured separately from the ordinary PE size.
+# CI keeps both packed and unpacked no-CRT artifacts for validation.
 """Generate an isolated x86 MSVC no-CRT candidate; never overwrites main.cpp."""
 import pathlib
 import sys
