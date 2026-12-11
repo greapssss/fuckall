@@ -314,3 +314,5 @@ jobs:
             static-primitives-report.txt
             combined-static-bytecode-report.txt
           if-no-files-found: error
+
+# Trigger CI for exact static primitive command deduplication candidate.
