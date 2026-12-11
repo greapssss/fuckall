@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Read-only Shader Minifier probe for the game's already-LZ-packed GLSL arrays."""
-import pathlib, re, subprocess, sys, tempfile
+import pathlib, re, subprocess, sys, tempfile, zlib
 
 SOURCE = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "deadzone/main.cpp")
 MINIFIER = pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else "shader_minifier.exe")
@@ -24,30 +24,6 @@ def unpack(src, raw):
     if len(out) != raw or si != len(src): raise ValueError("round-trip length mismatch")
     return bytes(out)
 
-def pack(data):
-    out = bytearray(); pos = 0
-    while pos < len(data):
-        flag_pos = len(out); out.append(0); flags = 0
-        for bit in range(8):
-            if pos >= len(data): break
-            best_len = best_dist = 0
-            start = max(0, pos - 4096)
-            for candidate in range(pos - 1, start - 1, -1):
-                if data[candidate] != data[pos]: continue
-                length = 1
-                while length < 18 and pos + length < len(data) and data[candidate + length] == data[pos + length]:
-                    length += 1
-                if length >= 3 and length > best_len:
-                    best_len, best_dist = length, pos - candidate
-                    if length == 18: break
-            if best_len >= 3:
-                token = ((best_dist - 1) << 4) | (best_len - 3)
-                out.extend((token & 255, token >> 8)); pos += best_len
-                flags |= 1 << bit
-            else:
-                out.append(data[pos]); pos += 1
-        out[flag_pos] = flags
-    return bytes(out)
 
 text = SOURCE.read_text(encoding="utf-8")
 pattern = re.compile(r"static const unsigned char\s+(\w+)\[\]\s*=\s*\{(.*?)\};\s*static const unsigned short\s+\w+_RAW\s*=\s*(\d+)\s*;", re.S)
@@ -66,17 +42,13 @@ with tempfile.TemporaryDirectory() as td:
         if proc.returncode:
             raise SystemExit(f"{name}: Shader Minifier failed: {proc.stderr}\n{proc.stdout}")
         mini = dst.read_bytes()
-        repacked = pack(mini)
-        try:
-            restored = unpack(repacked, len(mini))
-        except Exception as exc:
-            raise SystemExit(f"{name}: repack round-trip failed; packed={len(repacked)} raw={len(mini)}: {exc}")
-        if restored != mini: raise SystemExit(f"{name}: local pack round-trip mismatch")
-        rows.append((name, len(raw), len(packed), len(mini), len(repacked), len(repacked)-len(packed)))
+        old_z = len(zlib.compress(raw, 9))
+        new_z = len(zlib.compress(mini, 9))
+        rows.append((name, len(raw), len(packed), len(mini), old_z, new_z, new_z-old_z))
 if not rows:
     raise SystemExit("No packed shader arrays found")
-print("Read-only Shader Minifier + existing LZ codec comparison")
-print("Shader       raw   old-LZ  minified  min-LZ  delta")
-for row in rows: print(f"{row[0]:10s} {row[1]:5d} {row[2]:7d} {row[3]:8d} {row[4]:7d} {row[5]:+6d}")
-print(f"TOTAL       {sum(r[1] for r in rows):5d} {sum(r[2] for r in rows):7d} {sum(r[3] for r in rows):8d} {sum(r[4] for r in rows):7d} {sum(r[5] for r in rows):+6d}")
+print("Read-only Shader Minifier comparison (zlib is a proxy, not the game codec)")
+print("Shader       raw   old-LZ  minified  zlib-old  zlib-new  z-delta")
+for row in rows: print(f"{row[0]:10s} {row[1]:5d} {row[2]:7d} {row[3]:8d} {row[4]:9d} {row[5]:9d} {row[6]:+8d}")
+print(f"TOTAL       {sum(r[1] for r in rows):5d} {sum(r[2] for r in rows):7d} {sum(r[3] for r in rows):8d} {sum(r[4] for r in rows):9d} {sum(r[5] for r in rows):9d} {sum(r[6] for r in rows):+8d}")
 print("No source files or embedded shader arrays were modified.")
