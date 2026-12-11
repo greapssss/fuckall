@@ -160,6 +160,20 @@ def main() -> None:
     whole_lz = lzma.compress(image, format=lzma.FORMAT_RAW, filters=filters)
     if lzma.decompress(whole_lz, format=lzma.FORMAT_RAW, filters=filters) != image:
         raise SystemExit("ERROR: whole-PE LZMA round-trip failed")
+    # Test the x86 BCJ transform across the complete PE as a pure reversible
+    # filter. This is a measurement only; it is not assumed to be safe as a
+    # loader format until the exact bytes round-trip.
+    whole_bcj_lz = lzma.compress(image, format=lzma.FORMAT_RAW, filters=bcj_filters)
+    if lzma.decompress(whole_bcj_lz, format=lzma.FORMAT_RAW, filters=bcj_filters) != image:
+        raise SystemExit("ERROR: whole-PE BCJ+LZMA round-trip failed")
+    filters4 = [{**filters[0], "dict_size": 4 << 20}]
+    whole_lz4 = lzma.compress(image, format=lzma.FORMAT_RAW, filters=filters4)
+    if lzma.decompress(whole_lz4, format=lzma.FORMAT_RAW, filters=filters4) != image:
+        raise SystemExit("ERROR: whole-PE 4MiB LZMA round-trip failed")
+    bcj_filters4 = [{"id": lzma.FILTER_X86, "start_offset": 0}, *filters4]
+    whole_bcj_lz4 = lzma.compress(image, format=lzma.FORMAT_RAW, filters=bcj_filters4)
+    if lzma.decompress(whole_bcj_lz4, format=lzma.FORMAT_RAW, filters=bcj_filters4) != image:
+        raise SystemExit("ERROR: whole-PE BCJ+4MiB LZMA round-trip failed")
     whole_z = zlib.compress(image, 9)
     if zlib.decompress(whole_z) != image:
         raise SystemExit("ERROR: whole-PE zlib round-trip failed")
@@ -208,7 +222,10 @@ def main() -> None:
         print(f"  {name:8s} {raw_size:>8,} -> {packed_size:>8,} bytes [{codec}]")
     print(f"Whole PE LZSS:      {len(whole_custom):,} bytes ({100*len(whole_custom)/len(image):.1f}% of raw)")
     print(f"Whole PE zlib 9:    {len(whole_z):,} bytes ({100*len(whole_z)/len(image):.1f}% of raw)")
-    print(f"Whole PE LZMA2:     {len(whole_lz):,} bytes ({100*len(whole_lz)/len(image):.1f}% of raw)")
+    print(f"Whole PE LZMA2 1MiB:{len(whole_lz):,} bytes ({100*len(whole_lz)/len(image):.1f}% of raw)")
+    print(f"Whole PE BCJ+LZMA:  {len(whole_bcj_lz):,} bytes ({100*len(whole_bcj_lz)/len(image):.1f}% of raw)")
+    print(f"Whole PE LZMA2 4MiB:{len(whole_lz4):,} bytes ({100*len(whole_lz4)/len(image):.1f}% of raw)")
+    print(f"Whole PE BCJ+4MiB: {len(whole_bcj_lz4):,} bytes ({100*len(whole_bcj_lz4)/len(image):.1f}% of raw)")
     print(f"Whole PE DZEX:      {len(whole_header)+len(whole_lz):,} bytes (header included)")
     print(f"PE .text raw:       {len(raw):,} bytes")
     print(f"Custom LZSS:        {len(custom):,} bytes ({100*len(custom)/len(raw):.1f}% of raw)")
