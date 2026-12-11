@@ -30,6 +30,11 @@ jobs:
         run: |
           python deadzone/tools/codepack_probe.py build/Release/DEADZONE.exe --out build/Release/DEADZONE.text.dztxt | Tee-Object codepack-probe.txt
           if ($LASTEXITCODE -ne 0) { throw 'Code-section compression probe failed' }
+      - name: Benchmark Windows Compression API codecs
+        shell: pwsh
+        run: |
+          & deadzone/tools/wincompress_probe.ps1 | Tee-Object win-compression-results.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Windows Compression API probe failed' }
       - name: Compare speed-friendly code generation
         shell: pwsh
         run: |
@@ -137,6 +142,8 @@ jobs:
             build/Release/DEADZONE.text.dztxt
             DEADZONE.whole.dzex
             codepack-probe.txt
+            win-compression-results.txt
+            win-compression-results.json
           if-no-files-found: error
       - name: Upload PE diagnostics
         uses: actions/upload-artifact@v4
