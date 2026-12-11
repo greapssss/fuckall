@@ -756,7 +756,6 @@ static void drawInteriorRoom(){
   cube(4.94f,1.25f,-.16f,.035f,.16f,.035f,.82f,.68f,.48f);
   // Standing lamp.
   cube(-2.25f,2.42f,-.55f,.08f,.10f,.08f,.90f,.66f,.36f);
-  cube(-2.25f,2.42f,-.55f,.08f,.10f,.08f,.90f,.66f,.36f);
   facetedBall(-2.25f,2.25f,-.55f,.24f,.22f,.24f,1.0f,.73f,.42f);
  }
  if(interiorKind==2)drawHomeDecorations();
