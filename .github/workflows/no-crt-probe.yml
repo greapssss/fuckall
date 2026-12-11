@@ -80,5 +80,7 @@ jobs:
           name: DEADZONE-no-crt-probes
           path: |
             build-nocrt/Release/DEADZONE.exe
+            build-nocrt/DEADZONE.map
             build-nocrt-geom/Release/DEADZONE.exe
+            build-nocrt-geom/DEADZONE.map
           if-no-files-found: error
