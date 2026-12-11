@@ -13,7 +13,7 @@ def pe_text_section(path: Path) -> bytes:
     if data[:2] != b"MZ":
         raise ValueError("Not a PE file: missing MZ signature")
     pe = struct.unpack_from("<I", data, 0x3C)[0]
-    if data[pe:pe + 4] != b"PE\\0\\0":
+    if data[pe:pe + 4] != b"PE\0\0":
         raise ValueError("Not a PE file: missing PE signature")
     sections = struct.unpack_from("<H", data, pe + 6)[0]
     opt_size = struct.unpack_from("<H", data, pe + 20)[0]
@@ -23,7 +23,7 @@ def pe_text_section(path: Path) -> bytes:
     table = pe + 24 + opt_size
     for i in range(sections):
         off = table + 40 * i
-        name = data[off:off + 8].split(b"\\0", 1)[0]
+        name = data[off:off + 8].split(b"\0", 1)[0]
         if name == b".text":
             raw_size, raw_ptr = struct.unpack_from("<II", data, off + 16)
             if raw_ptr + raw_size > len(data):
