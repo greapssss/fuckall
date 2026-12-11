@@ -61,8 +61,8 @@ static constexpr float PI=3.1415926535f;
 static constexpr float CAM_PITCH=45.0f, CAM_FOV=36.0f;
 
 // ---------------------------------------------------------------- small helpers
-static char* appendText(char* p,const char* s){while(*s)*p++=*s++;*p='\\0';return p;}
-static char* appendUnsigned(char* p,unsigned value){char digits[10];int n=0;do{digits[n++]=char('0'+value%10u);value/=10u;}while(value&&n<10);while(n)*p++=digits[--n];*p='\\0';return p;}
+static char* appendText(char* p,const char* s){while(*s)*p++=*s++;*p='\0';return p;}
+static char* appendUnsigned(char* p,unsigned value){char digits[10];int n=0;do{digits[n++]=char('0'+value%10u);value/=10u;}while(value&&n<10);while(n)*p++=digits[--n];*p='\0';return p;}
 static char* appendTwoDigits(char* p,int value){if(value>=0&&value<10)*p++='0';return appendUnsigned(p,(unsigned)(value<0?0:value));}
 static float sstep(float a,float b,float x){float t=std::clamp((x-a)/(b-a),0.0f,1.0f);return t*t*(3-2*t);}
 static unsigned rngState=1234567u;
@@ -1726,7 +1726,7 @@ static void renderInterior(){
   glColor4f(.025f,.03f,.035f,.92f);glBegin(GL_QUADS);glVertex2f(width*.28f,height*.25f);glVertex2f(width*.72f,height*.25f);glVertex2f(width*.72f,height*.75f);glVertex2f(width*.28f,height*.75f);glEnd();
   if(subtitleFont){glListBase(subtitleFont);glColor3f(.92f,.89f,.80f);
    const char* title="WARDROBE - CHOOSE YOUR CLOTHES";glRasterPos2f(width*.32f,height*.68f);glCallLists((GLsizei)std::strlen(title),GL_UNSIGNED_BYTE,title);
-   for(int i=0;i<4;++i){char line[96];char*p=line;p=appendUnsigned(p,(unsigned)(i+1));*p++=' ';*p++=' ';p=appendText(p,outfitNames[i]);if(i==outfitStyle)p=appendText(p,"   < SELECTED >");*p='\\0';glRasterPos2f(width*.34f,height*(.59f-i*.075f));glCallLists((GLsizei)std::strlen(line),GL_UNSIGNED_BYTE,line);}
+   for(int i=0;i<4;++i){char line[96];char*p=line;p=appendUnsigned(p,(unsigned)(i+1));*p++=' ';*p++=' ';p=appendText(p,outfitNames[i]);if(i==outfitStyle)p=appendText(p,"   < SELECTED >");*p='\0';glRasterPos2f(width*.34f,height*(.59f-i*.075f));glCallLists((GLsizei)std::strlen(line),GL_UNSIGNED_BYTE,line);}
    const char* hint="PRESS 1-4 TO CHANGE | E TO CLOSE";glRasterPos2f(width*.32f,height*.31f);glCallLists((GLsizei)std::strlen(hint),GL_UNSIGNED_BYTE,hint);
   }
   endOverlay();
@@ -1770,7 +1770,7 @@ static void drawInteractionPrompt(){
 }
 static void drawClockOverlay(){
  if(!subtitleFont||inventoryAnim>.01f)return;
- int hh=int(worldHour),mm=int((worldHour-hh)*60.0f);char clock[64];char*p=clock;p=appendText(p,"DAY ");p=appendTwoDigits(p,dayNumber);p=appendText(p,"   ");p=appendTwoDigits(p,hh);*p++=':';p=appendTwoDigits(p,mm);*p='\\0';
+ int hh=int(worldHour),mm=int((worldHour-hh)*60.0f);char clock[64];char*p=clock;p=appendText(p,"DAY ");p=appendTwoDigits(p,dayNumber);p=appendText(p,"   ");p=appendTwoDigits(p,hh);*p++=':';p=appendTwoDigits(p,mm);*p='\0';
  beginOverlay(false);
  glColor4f(.015f,.02f,.025f,.62f);glBegin(GL_QUADS);glVertex2f(width-190,height-42);glVertex2f(width-18,height-42);glVertex2f(width-18,height-12);glVertex2f(width-190,height-12);glEnd();
  glColor3f(.88f,.88f,.82f);glListBase(subtitleFont);glRasterPos2f(width-178,height-32);glCallLists((GLsizei)std::strlen(clock),GL_UNSIGNED_BYTE,clock);
