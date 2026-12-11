@@ -125,6 +125,17 @@ jobs:
             $exe = Get-Item "$dir/Release/DEADZONE.exe"
             Write-Host ("Policy probe {0} ({1}): {2:N0} bytes; delta {3:+0;-0;0}" -f $test.Name,$test.Flags,$exe.Length,($exe.Length-$base))
           }
+      - name: Build isolated no-CRT startup candidate
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          python deadzone/tools/make_nocrt_candidate.py deadzone/main.cpp deadzone/main.nocrt.cpp
+          cmake -S deadzone -B build-nocrt -A Win32 "-DDEADZONE_SOURCE:FILEPATH=main.nocrt.cpp" "-DCMAKE_CXX_FLAGS=/GS-"
+          if ($LASTEXITCODE -ne 0) { throw 'No-CRT candidate configure failed' }
+          cmake --build build-nocrt --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { throw 'No-CRT candidate build failed' }
+          $exe = Get-Item build-nocrt/Release/DEADZONE.exe
+          Write-Host ("No-CRT diagnostic candidate: {0:N0} bytes; baseline 139,776 bytes; delta {1:+0;-0;0}" -f $exe.Length,($exe.Length-139776))
       - name: Try official Squishy x86 0.1.3 packer
         shell: pwsh
         continue-on-error: true
