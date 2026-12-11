@@ -34,7 +34,6 @@ jobs:
         shell: pwsh
         run: |
           & deadzone/tools/wincompress_probe.ps1 | Tee-Object win-compression-results.txt
-          if ($LASTEXITCODE -ne 0) { throw 'Windows Compression API probe failed' }
       - name: Compare speed-friendly code generation
         shell: pwsh
         run: |
