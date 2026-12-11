@@ -4,7 +4,8 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # Only the renderer is needed to run; the DZP decoder is kept in the tree but not linked
 # until the level loader actually uses it (saves bytes).
-add_executable(DEADZONE WIN32 main.cpp)
+set(DEADZONE_SOURCE "main.cpp" CACHE FILEPATH "Source file used for the DEADZONE executable")
+add_executable(DEADZONE WIN32 ${DEADZONE_SOURCE})
 target_link_libraries(DEADZONE PRIVATE opengl32 user32 gdi32)
 if(MSVC)
   # Favor size and let the linker discard unused functions and global data.
