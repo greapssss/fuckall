@@ -1690,8 +1690,6 @@ static void renderShopBrowse(){
   }
   glPopMatrix();
  }
- glDisable(GL_LIGHTING);
- if(fancy)renderPostProcess();
 }
 static void renderInterior(){
  // Fixed room framing: camera stays anchored to the interior, not the player.
