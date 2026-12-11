@@ -33,6 +33,27 @@ A second estimate compresses each PE section independently, applies x86 BCJ only
 
 That is only 115 bytes smaller than UPX's complete executable. The estimate includes section metadata but no executable loader. A real self-unpacking launcher or in-memory PE loader would need additional code, so this is not a practical size win yet.
 
+## Windows Compression API benchmark
+
+The Windows-native Compression API was also tested directly through `Cabinet.dll` on the Windows CI runner. The probe used buffer mode, compressed both the full PE and its `.text` section, then decompressed each result and compared every byte with the original.
+
+| Input | Algorithm | Compressed bytes | Combined compress + round-trip time |
+|---|---|---:|---:|
+| Whole PE | MSZIP | 65,677 | 38.42 ms |
+| Whole PE | XPRESS | 84,073 | 1.46 ms |
+| Whole PE | XPRESS_HUFF | 75,647 | 2.08 ms |
+| Whole PE | LZMS | 60,788 | 40.61 ms |
+| `.text` | MSZIP | 46,571 | 17.73 ms |
+| `.text` | XPRESS | 60,398 | 1.18 ms |
+| `.text` | XPRESS_HUFF | 54,842 | 1.66 ms |
+| `.text` | LZMS | 44,976 | 31.10 ms |
+
+All eight Windows API round trips passed byte-for-byte. Timings are a single CI-run measurement and combine compression, decompression, and verification; they are indicative only, not a formal benchmark.
+
+Windows LZMS produces a 60,788-byte whole-PE payload, **4,468 bytes larger than UPX's 56,320-byte executable**, before adding any custom launcher. It also takes substantially longer than XPRESS on this small input. The Windows API algorithms therefore do not currently provide a useful self-unpacking size advantage for this game.
+
+The Windows Compression API is officially available from Windows 8 / Windows Server 2012 onward. LZMS is documented as most suitable for inputs larger than 2 MiB, whereas this executable is only about 136 KiB. See [Microsoft's algorithm guidance](https://learn.microsoft.com/en-us/windows/win32/cmpapi/using-the-compression-api) and [CreateCompressor requirements](https://learn.microsoft.com/en-us/windows/win32/api/compressapi/nf-compressapi-createcompressor).
+
 ## Integrity
 
 Every tested codec was decompressed and compared byte-for-byte with its input. The CI probe reports PASS for all round trips. It also checks the custom DZT1 archive's source CRC32.
