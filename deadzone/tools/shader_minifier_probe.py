@@ -55,6 +55,8 @@ rows = []
 with tempfile.TemporaryDirectory() as td:
     tmp = pathlib.Path(td)
     for name, body, raw_s in pattern.findall(text):
+        if not (name.endswith('_VS') or name.endswith('_FS')):
+            continue
         packed = bytes(int(x, 16) for x in re.findall(r"0x([0-9a-fA-F]{1,2})", body))
         raw = unpack(packed, int(raw_s))
         src = tmp / f"{name}.glsl"
