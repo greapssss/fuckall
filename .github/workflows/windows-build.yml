@@ -135,6 +135,7 @@ jobs:
             build/Release/DEADZONE-brute.exe
             build/Release/DEADZONE-ultra-brute.exe
             build/Release/DEADZONE.text.dztxt
+            DEADZONE.whole.dzex
             codepack-probe.txt
           if-no-files-found: error
       - name: Upload PE diagnostics
