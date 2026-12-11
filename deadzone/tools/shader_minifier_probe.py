@@ -114,8 +114,8 @@ if OUTPUT:
         if name not in minified_by_name:
             return match.group(0)
         mini, packed_new, _ = minified_by_name[name]
-        values = ",".join(f"0x{b:02x}" for b in packed_new)
-        lines = [values[i:i+96] for i in range(0, len(values), 96)]
+        lines = [",".join(f"0x{b:02x}" for b in packed_new[i:i+16])
+                 for i in range(0, len(packed_new), 16)]
         array_body = ",\n ".join(lines)
         return (f"static const unsigned char {name}[] = {{\n {array_body}\n}};\n"
                 f"static const unsigned short {raw_name} = {len(mini)};")
