@@ -53,7 +53,7 @@ jobs:
       - name: Build isolated shader-minified candidate
         shell: pwsh
         run: |
-          cmake -S deadzone -B build-shader-minified -A Win32 -DDEADZONE_SOURCE=main.minified.cpp
+          cmake -S deadzone -B build-shader-minified -A Win32 "-DDEADZONE_SOURCE:FILEPATH=main.minified.cpp"
           cmake --build build-shader-minified --config Release --parallel
           $base = (Get-Item build/Release/DEADZONE.exe).Length
           $candidate = (Get-Item build-shader-minified/Release/DEADZONE.exe).Length
