@@ -111,17 +111,19 @@ jobs:
           $upxExe = Get-ChildItem upx -Filter upx.exe -Recurse | Select-Object -First 1
           if (-not $upxExe) { throw 'UPX executable missing from archive' }
 
-          Copy-Item build/Release/DEADZONE.exe build/Release/DEADZONE-packed.exe
-          & $upxExe.FullName --best --lzma build/Release/DEADZONE-packed.exe
-          if ($LASTEXITCODE -ne 0) { throw 'UPX baseline compression failed' }
-          & $upxExe.FullName -t build/Release/DEADZONE-packed.exe
-          if ($LASTEXITCODE -ne 0) { throw 'UPX baseline integrity test failed' }
-
-          Copy-Item build-shader-minified/Release/DEADZONE.exe build-shader-minified/Release/DEADZONE-shader-minified-packed.exe
-          & $upxExe.FullName --best --lzma build-shader-minified/Release/DEADZONE-shader-minified-packed.exe
-          if ($LASTEXITCODE -ne 0) { throw 'UPX shader candidate compression failed' }
-          & $upxExe.FullName -t build-shader-minified/Release/DEADZONE-shader-minified-packed.exe
-          if ($LASTEXITCODE -ne 0) { throw 'UPX shader candidate integrity test failed' }
+          $variants = @(
+            @{ Source='build/Release/DEADZONE.exe'; Output='build/Release/DEADZONE-packed.exe'; Label='baseline' },
+            @{ Source='build-shader-minified/Release/DEADZONE.exe'; Output='build-shader-minified/Release/DEADZONE-shader-minified-packed.exe'; Label='shader' },
+            @{ Source='build-cube-batch/Release/DEADZONE.exe'; Output='build-cube-batch/Release/DEADZONE-cubebatch-packed.exe'; Label='cube-batch' },
+            @{ Source='build-combined/Release/DEADZONE.exe'; Output='build-combined/Release/DEADZONE-combined-packed.exe'; Label='combined' }
+          )
+          foreach ($variant in $variants) {
+            Copy-Item $variant.Source $variant.Output
+            & $upxExe.FullName --best --lzma $variant.Output
+            if ($LASTEXITCODE -ne 0) { throw "UPX compression failed for $($variant.Label)" }
+            & $upxExe.FullName -t $variant.Output
+            if ($LASTEXITCODE -ne 0) { throw "UPX integrity test failed for $($variant.Label)" }
+          }
 
           Copy-Item build/Release/DEADZONE.exe build/Release/DEADZONE-ultra-packed.exe
           & $upxExe.FullName --ultra-brute --lzma build/Release/DEADZONE-ultra-packed.exe
@@ -129,11 +131,12 @@ jobs:
           & $upxExe.FullName -t build/Release/DEADZONE-ultra-packed.exe
           if ($LASTEXITCODE -ne 0) { throw 'UPX ultra-brute integrity test failed' }
 
-          $plain = (Get-Item build/Release/DEADZONE.exe).Length
-          $packed = (Get-Item build/Release/DEADZONE-packed.exe).Length
-          $shader = (Get-Item build-shader-minified/Release/DEADZONE-shader-minified-packed.exe).Length
+          foreach ($variant in $variants) {
+            $size = (Get-Item $variant.Output).Length
+            Write-Host ("UPX {0}: {1:N0} bytes" -f $variant.Label,$size)
+          }
           $ultra = (Get-Item build/Release/DEADZONE-ultra-packed.exe).Length
-          Write-Host ("Original: {0:N0}; UPX best: {1:N0}; shader+UPX: {2:N0}; UPX ultra-brute: {3:N0} bytes" -f $plain,$packed,$shader,$ultra)
+          Write-Host ("UPX ultra-brute baseline: {0:N0} bytes" -f $ultra)
       - name: Inspect linker map
         shell: pwsh
         run: |
@@ -154,6 +157,8 @@ jobs:
             build-cube-batch/Release/DEADZONE.exe
             build-combined/Release/DEADZONE.exe
             build-shader-minified/Release/DEADZONE-shader-minified-packed.exe
+            build-cube-batch/Release/DEADZONE-cubebatch-packed.exe
+            build-combined/Release/DEADZONE-combined-packed.exe
             build/Release/DEADZONE-ultra-packed.exe
           if-no-files-found: error
       - name: Upload developer linker map
