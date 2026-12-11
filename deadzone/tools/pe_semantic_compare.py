@@ -84,6 +84,7 @@ def main():
     if set(os) != set(us):
         failures.append(f"section identities differ: {sorted(os)} != {sorted(us)}")
     iat_byte_differences = 0
+    outside_diffs = []
     for key in sorted(set(os) & set(us)):
         a, b = os[key], us[key]
         if a[0] != b[0] or a[1] != b[1]:
@@ -99,8 +100,11 @@ def main():
             if iat_rva and iat_size and iat_rva <= rva < iat_rva + iat_size:
                 iat_byte_differences += 1
             else:
-                failures.append(f"section byte differs outside IAT: {key}, RVA {rva:#x}")
-                break
+                outside_diffs.append((key, rva, x, y))
+    if outside_diffs:
+        failures.append(f"{len(outside_diffs)} section bytes differ outside IAT")
+        for key, rva, x, y in outside_diffs[:32]:
+            print(f"  DIFF {key[0]} RVA {rva:#x}: {x:02X} -> {y:02X}")
     if failures:
         print("PE semantic comparison: FAIL")
         for item in failures:
