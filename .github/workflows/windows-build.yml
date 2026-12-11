@@ -46,7 +46,50 @@ jobs:
       - name: Inspect PE headers
         shell: pwsh
         run: |
-          dumpbin /headers build/Release/DEADZONE.exe | Select-String 'SECTION HEADER|file align|section align|size of image|size of headers|\.text|\.rdata|\.data|\.reloc'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'Visual Studio C++ tools not found' }
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC" -Filter dumpbin.exe -Recurse | Where-Object { $_.FullName -match '\\Hostx64\\x86\\dumpbin.exe      - name: Create runtime-packed executable
+        shell: pwsh
+        run: |
+          $release = Invoke-RestMethod https://api.github.com/repos/upx/upx/releases/latest
+          $asset = $release.assets | Where-Object { $_.name -match 'win64.*\.zip$' } | Select-Object -First 1
+          if (-not $asset) { throw 'Official UPX win64 release asset not found' }
+          Invoke-WebRequest $asset.browser_download_url -OutFile upx.zip
+          Expand-Archive upx.zip -DestinationPath upx -Force
+          $upxExe = Get-ChildItem upx -Filter upx.exe -Recurse | Select-Object -First 1
+          if (-not $upxExe) { throw 'UPX executable missing from archive' }
+          Copy-Item build/Release/DEADZONE.exe build/Release/DEADZONE-packed.exe
+          & $upxExe.FullName --best --lzma build/Release/DEADZONE-packed.exe
+          if ($LASTEXITCODE -ne 0) { throw 'UPX compression failed' }
+          & $upxExe.FullName -t build/Release/DEADZONE-packed.exe
+          if ($LASTEXITCODE -ne 0) { throw 'UPX integrity test failed' }
+          $plain = (Get-Item build/Release/DEADZONE.exe).Length
+          $packed = (Get-Item build/Release/DEADZONE-packed.exe).Length
+          Write-Host ("Original: {0:N0} bytes; UPX: {1:N0} bytes; saved: {2:N0} bytes ({3:N1}%)" -f $plain,$packed,($plain-$packed),(100.0*($plain-$packed)/$plain))
+      - name: Inspect linker map
+        shell: pwsh
+        run: |
+          $map = Get-Content build/DEADZONE.map
+          $i = [Array]::FindIndex($map, [Predicate[string]]{ param($line) $line -match 'Publics by Value' })
+          if ($i -ge 0) { $map | Select-Object -Skip $i -First 90 | ForEach-Object { Write-Host $_ } }
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEADZONE-win32
+          path: |
+            build/Release/DEADZONE.exe
+            build/Release/DEADZONE-packed.exe
+          if-no-files-found: error
+      - name: Upload developer linker map
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEADZONE-dev-map
+          path: build/DEADZONE.map
+          if-no-files-found: error
+ } | Select-Object -First 1
+          if (-not $dumpbin) { throw 'x86 dumpbin.exe not found' }
+          & $dumpbin.FullName /headers build/Release/DEADZONE.exe | Select-String 'SECTION HEADER|file align|section align|size of image|size of headers|\.text|\.rdata|\.data|\.reloc'
       - name: Create runtime-packed executable
         shell: pwsh
         run: |
