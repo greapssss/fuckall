@@ -1827,9 +1827,8 @@ static void render(){
  glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();
  glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
  pUseProgram(progDepth);pUniformMatrix4fv(pGetUniformLocation(progDepth,"uLight"),1,GL_FALSE,lightVP);
- glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(1.0f,1.5f);
- glCallList(listWorld);drawCharacters();
- glDisable(GL_POLYGON_OFFSET_FILL);
+ // Diagnostic: leave the cleared depth map at 1.0 (fully lit); isolate shadow-map rendering.
+
  glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);
  glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
 // ---- main pass into the low-res target
@@ -1882,10 +1881,9 @@ static void render(){
  // ---- post: nearest-neighbour upscale, bloom, grade, dither
  pBindFramebuffer(K_FB,0);glViewport(0,0,width,height);glDisable(GL_DEPTH_TEST);
  glMatrixMode(GL_PROJECTION);glLoadIdentity();glMatrixMode(GL_MODELVIEW);glLoadIdentity();
- pUseProgram(progPost);glBindTexture(GL_TEXTURE_2D,rtColor);
- pUniform1i(pGetUniformLocation(progPost,"uTex"),0);pUniform2f(pGetUniformLocation(progPost,"uRes"),float(rtW),float(rtH));pUniform1f(pGetUniformLocation(progPost,"uTime"),gTime);
- glBegin(GL_QUADS);glVertex2f(-1,-1);glVertex2f(1,-1);glVertex2f(1,1);glVertex2f(-1,1);glEnd();
- pUseProgram(0);glEnable(GL_DEPTH_TEST);renderInventoryPanel();renderConversationPanel();renderTownPanels();
+ pUseProgram(0);glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,rtColor);glColor4f(1,1,1,1);
+ glBegin(GL_QUADS);glTexCoord2f(0,0);glVertex2f(-1,-1);glTexCoord2f(1,0);glVertex2f(1,-1);glTexCoord2f(1,1);glVertex2f(1,1);glTexCoord2f(0,1);glVertex2f(-1,1);glEnd();
+ glDisable(GL_TEXTURE_2D);glEnable(GL_DEPTH_TEST);renderInventoryPanel();renderConversationPanel();renderTownPanels();
 }
 
 static void renderTownPanels(){
@@ -2111,7 +2109,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
  int pf=ChoosePixelFormat(g_dc,&pfd);if(!pf||!SetPixelFormat(g_dc,pf,&pfd))return 2;
  g_gl=wglCreateContext(g_dc);if(!g_gl||!wglMakeCurrent(g_dc,g_gl))return 3;
  initRenderer();
- fancy=false; // Diagnostic: force direct fixed-function rendering, bypassing shaders and off-screen framebuffers.
+ pixMode=3; // Diagnostic: full-resolution render target, avoid low-resolution blur.
  xinputModule=LoadLibraryA("xinput1_4.dll");if(!xinputModule)xinputModule=LoadLibraryA("xinput9_1_0.dll");if(!xinputModule)xinputModule=LoadLibraryA("xinput1_3.dll");
  if(xinputModule)xinputGetState=(DZ_XINPUT_GET_STATE)GetProcAddress(xinputModule,"XInputGetState");
  {HFONT font=CreateFontA(18,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,ANSI_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,FF_DONTCARE,"Arial");
