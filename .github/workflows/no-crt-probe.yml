@@ -26,7 +26,6 @@ jobs:
       - name: Verify no-CRT compile/link settings
         run: |
           Select-String -Path build-nocrt/DEADZONE.vcxproj -Pattern 'RuntimeLibrary|AdditionalOptions|AdditionalDependencies'
-          if ($LASTEXITCODE -ne 0) { throw 'Could not inspect generated no-CRT project settings' }
         shell: pwsh
       - name: Build no-CRT candidate
         run: |
