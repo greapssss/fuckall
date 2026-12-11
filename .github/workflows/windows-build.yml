@@ -90,6 +90,7 @@ jobs:
           $candidate = (Get-Item build-static-bytecode/Release/DEADZONE.exe).Length
           Write-Host ("Baseline: {0:N0} bytes; whole-source static bytecode: {1:N0} bytes; delta: {2:+0;-0;0} bytes" -f $base,$candidate,($candidate-$base))
 
+          python deadzone/tools/compact_cube_batches.py deadzone/main.minified.cpp deadzone/main.minified.cubebatch.cpp
           python deadzone/tools/static_cube_bytecode.py deadzone/main.minified.cubebatch.cpp deadzone/main.minified.cubebatch.static-bytecode.cpp | Tee-Object -FilePath combined-static-bytecode-report.txt
           cmake -S deadzone -B build-combined-static-bytecode -A Win32 "-DDEADZONE_SOURCE:FILEPATH=main.minified.cubebatch.static-bytecode.cpp"
           if ($LASTEXITCODE -ne 0) { throw 'Combined static bytecode configure failed' }
