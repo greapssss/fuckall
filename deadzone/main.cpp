@@ -107,7 +107,7 @@ static GLuint compileShader(GLenum type,const char* src){
 static GLuint makeProgramPacked(const unsigned char*vs,unsigned int vsSize,unsigned int vsRaw,const unsigned char*fs,unsigned int fsSize,unsigned int fsRaw){
  char text[4096];if(!unpackData(vs,vsSize,vsRaw,text))return 0;GLuint a=compileShader(K_VS,text);if(!a)return 0;
  if(!unpackData(fs,fsSize,fsRaw,text))return 0;
- if(fsRaw==1317){char* a=strstr(text,"for(int i=0;i<8;++i){");char* b0=a?strstr(a,"vec3 base=vColor.rgb;"):nullptr;if(a&&b0)memmove(a,b0,strlen(b0)+1);}
+ if(fsRaw==1317){strcpy(text,"#version 120\nuniform sampler2D uAlbedo;uniform int uMode;varying vec4 vColor;varying vec2 vUV;varying vec3 vWorld;void main(){vec3 base=vColor.rgb;if(uMode==2){gl_FragColor=vec4(vColor.rgb,0.0);return;}if(vColor.a>0.998&&vColor.a<1.0)base*=texture2D(uAlbedo,vUV).rgb;if(uMode==1){float m=sin(vWorld.x*0.19+vWorld.z*0.13)*0.5+0.5;base*=vec3(0.95,0.96,0.98)+vec3(0.07,0.06,0.04)*m;}gl_FragColor=vec4(base,1.0-vColor.a);}");}
  GLuint b=compileShader(K_FS,text);if(!b)return 0;
  GLuint p=pCreateProgram();pAttachShader(p,a);pAttachShader(p,b);pLinkProgram(p);GLint ok=0;pGetProgramiv(p,K_LINK,&ok);
  if(!ok){char log[2048]{};pGetProgramInfoLog(p,2047,nullptr,log);OutputDebugStringA(log);return 0;}return p;
