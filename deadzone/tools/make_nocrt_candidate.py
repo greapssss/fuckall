@@ -33,6 +33,8 @@ for name, replacement in (
     ("std::memmove(", "dzMemmove("),
     ("std::memset(", "dzMemset("),
     ("std::memcmp(", "dzMemcmp("),
+    ("std::strstr(", "dzStrStr("),
+    ("std::strrchr(", "dzStrRChr("),
     ("strstr(", "dzStrStr("),
     ("strrchr(", "dzStrRChr("),
     ("memcpy(", "dzMemcpy("),
@@ -136,17 +138,65 @@ extern "C" void* __cdecl memmove(void* d,const void* s,unsigned int n){return dz
 extern "C" void* __cdecl memset(void* d,int c,unsigned int n){return dzMemset(d,c,n);}
 extern "C" int __cdecl memcmp(const void* a,const void* b,unsigned int n){return dzMemcmp(a,b,n);}
 extern "C" unsigned int __cdecl strlen(const char* s){return dzStrLen(s);}
-extern "C" char* __cdecl strstr(const char* h,const char* n){return dzStrStr(h,n);}
-extern "C" char* __cdecl strrchr(const char* s,int c){return dzStrRChr(s,c);}
 extern "C" int _fltused=0x9875;
 
 // The game targets Win32 in CI. x87 keeps math local without importing UCRT math.
-static float dzSin(float x){float y;__asm{fld x fsin fstp y}return y;}
-static float dzCos(float x){float y;__asm{fld x fcos fstp y}return y;}
-static float dzSqrt(float x){float y;__asm{fld x fsqrt fstp y}return y;}
-static float dzAtan2(float y,float x){float r;__asm{fld x fld y fpatan fstp r}return r;}
-static float dzTan(float x){float y;__asm{fld x fptan fstp st(0) fstp y}return y;}
-static float dzFabs(float x){float y;__asm{fld x fabs fstp y}return y;}
+static float dzSin(float x){
+    float y;
+    __asm {
+        fld x
+        fsin
+        fstp y
+    }
+    return y;
+}
+static float dzCos(float x){
+    float y;
+    __asm {
+        fld x
+        fcos
+        fstp y
+    }
+    return y;
+}
+static float dzSqrt(float x){
+    float y;
+    __asm {
+        fld x
+        fsqrt
+        fstp y
+    }
+    return y;
+}
+static float dzAtan2(float y,float x){
+    float r;
+    __asm {
+        fld x
+        fld y
+        fpatan
+        fstp r
+    }
+    return r;
+}
+static float dzTan(float x){
+    float y;
+    __asm {
+        fld x
+        fptan
+        fstp st(0)
+        fstp y
+    }
+    return y;
+}
+static float dzFabs(float x){
+    float y;
+    __asm {
+        fld x
+        fabs
+        fstp y
+    }
+    return y;
+}
 static float dzFloor(float x){
     float y;unsigned short oldcw,newcw;
     __asm{
