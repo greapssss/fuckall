@@ -140,6 +140,16 @@ extern "C" int __cdecl memcmp(const void* a,const void* b,unsigned int n){return
 extern "C" unsigned int __cdecl strlen(const char* s){return dzStrLen(s);}
 extern "C" int _fltused=0x9875;
 
+// MSVC Win32 helper: signed 64-bit integer to double (used by QPC timing).
+extern "C" double __cdecl __ltod3(__int64 value){
+    double result;
+    __asm {
+        fild qword ptr [value]
+        fstp qword ptr [result]
+    }
+    return result;
+}
+
 // The game targets Win32 in CI. x87 keeps math local without importing UCRT math.
 static float dzSin(float x){
     float y;
