@@ -17,10 +17,10 @@ def unpack(src, raw):
                 token = src[si] | (src[si+1] << 8); si += 2
                 dist, length = (token >> 4) + 1, (token & 15) + 3
                 if dist > len(out) or length > raw - len(out): raise ValueError("invalid backref")
-                for _ in range(length): out.append(out[-dist])
+                for _ in range(length): out.append(out[-dist]); di += 1
             else:
                 if si >= len(src): raise ValueError(f"truncated literal at src={si}/{len(src)} raw={di}/{raw} flags={flags:#04x} bit={bit}")
-                out.append(src[si]); si += 1
+                out.append(src[si]); si += 1; di += 1
     if len(out) != raw or si != len(src): raise ValueError("round-trip length mismatch")
     return bytes(out)
 
