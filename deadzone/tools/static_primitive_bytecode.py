@@ -12,8 +12,10 @@ def main() -> None:
     target = pathlib.Path(sys.argv[2] if len(sys.argv)>2 else "deadzone/main.static-primitives.cpp")
     original = source.read_text(encoding="utf-8")
     mask = code_mask(original)
-    values = {n: [] for n in PRIMITIVES}
-    ids = {n: {} for n in PRIMITIVES}
+    shared_values = []
+    shared_ids = {}
+    values = {n: shared_values for n in PRIMITIVES}
+    ids = {n: shared_ids for n in PRIMITIVES}
     records = {n: [] for n in PRIMITIVES}
     replacements = []
     for name, max_args in PRIMITIVES.items():
@@ -43,17 +45,17 @@ def main() -> None:
         table=",".join("{"+",".join(map(str,row+[0]*(max_args-len(row))))+"}" for row,_ in rows)
         counts=",".join(str(count) for _,count in rows)
         helpers.append(f"""
-static const float dz_{name}_v[]={{ {",".join(vals)} }};
 static const {typ} dz_{name}_c[][{max_args}]={{{table}}};
 static const unsigned char dz_{name}_n[]={{{counts}}};
 static void drawStatic_{name}(unsigned int i) {{
- const {typ}* c=dz_{name}_c[i]; const float* v=dz_{name}_v;
+ const {typ}* c=dz_{name}_c[i]; const float* v=dz_shared_values;
  switch(dz_{name}_n[i]) {{
 """)
         for count in sorted(set(n for _,n in rows)):
             args=",".join(f"v[c[{j}]]" for j in range(count))
             helpers.append(f" case {count}: {name}({args}); break;")
         helpers.append(" }\n}\n")
+    helpers.insert(0, "static const float dz_shared_values[]={"+",".join(shared_values)+"};")
     ends=[]
     for name in PRIMITIVES:
         try: ends.append(function_span(result,"static void "+name+"(")[1])
