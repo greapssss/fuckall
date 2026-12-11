@@ -114,14 +114,14 @@ jobs:
           $packed = (Get-Item build/Release/DEADZONE-packed.exe).Length
           Write-Host ("Original: {0:N0} bytes; UPX best+LZMA: {1:N0} bytes; saved: {2:N0} bytes ({3:N1}%)" -f $plain,$packed,($plain-$packed),(100.0*($plain-$packed)/$plain))
           foreach ($mode in @('brute','ultra-brute')) {
-            $candidate = "build/Release/DEADZONE-$mode.exe"
+            $candidate = "build/Release/DEADZONE-$mode-lzma.exe"
             Copy-Item build/Release/DEADZONE.exe $candidate
-            & $upxExe.FullName "--$mode" --no-lzma $candidate
-            if ($LASTEXITCODE -ne 0) { throw "UPX $mode failed" }
+            & $upxExe.FullName "--$mode" --lzma $candidate
+            if ($LASTEXITCODE -ne 0) { throw "UPX $mode + LZMA failed" }
             & $upxExe.FullName -t $candidate
-            if ($LASTEXITCODE -ne 0) { throw "UPX $mode integrity test failed" }
+            if ($LASTEXITCODE -ne 0) { throw "UPX $mode + LZMA integrity test failed" }
             $size = (Get-Item $candidate).Length
-            Write-Host ("UPX {0} without LZMA: {1:N0} bytes ({2:N1}% saved)" -f $mode,$size,(100.0*($plain-$size)/$plain))
+            Write-Host ("UPX {0} + LZMA: {1:N0} bytes ({2:N1}% saved)" -f $mode,$size,(100.0*($plain-$size)/$plain))
           }
       - name: Inspect linker map
         shell: pwsh
@@ -136,8 +136,8 @@ jobs:
           path: |
             build/Release/DEADZONE.exe
             build/Release/DEADZONE-packed.exe
-            build/Release/DEADZONE-brute.exe
-            build/Release/DEADZONE-ultra-brute.exe
+            build/Release/DEADZONE-brute-lzma.exe
+            build/Release/DEADZONE-ultra-brute-lzma.exe
             build/Release/DEADZONE.text.dztxt
             DEADZONE.whole.dzex
             codepack-probe.txt
