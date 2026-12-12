@@ -394,7 +394,7 @@ static void spike(float bx,float by,float bz,float dx,float dy,float dz,float le
 
  // Smooth procedural character & prop primitives (precompiled into GL display lists at startup
  // so per-frame rendering has zero CPU trig overhead and works on any OpenGL 1.1+ GPU).
-static GLuint listSphereHi=0,listSphereLo=0,listAcHead=0,listAcCoat=0,listCapsule=0,listAcEar=0,listTorus=0;
+static GLuint listSphereHi=0,listSphereLo=0,listAcHead=0,listCatHead=0,listBearHead=0,listDogHead=0,listRaccoonHead=0,listSquirrelHead=0,listBunnyHead=0,listAcCoat=0,listCapsule=0,listAcEar=0,listTorus=0;
 static GLuint listSquirrelTail=0,listCurvedTail=0,listAwning=0,listPuffFoliage=0,listPineSkirt=0,listSnowCap=0;
 static GLuint listPineTree=0,listRoundTree=0,listLamp=0,listBench=0,listMailbox=0,listSnowman=0,listCar=0;
 
@@ -620,6 +620,26 @@ static void buildCharacterMeshes(){
   float front=sv<0.0f?1.0f+0.03f*std::exp(-cy*cy*3.0f)*(-sv):1.0f;
   x=su*cv*r;y=cy;z=su*sv*r*front;
  });
+ // Each villager gets a genuinely different cranium silhouette, not just different ears.
+ // jaw controls lower-face taper; cheek controls cheek width; muzzle pushes the face forward.
+ auto makeAnimalHead=[](float jaw,float cheek,float dome,float muzzle,float width,float height){
+  return makeParamList(20,28,[=](float u,float v,float&x,float&y,float&z){
+   float su=std::sin(u),cy=std::cos(u),sv=std::sin(v),cv=std::cos(v);
+   float lower=std::clamp((-.02f-cy)/.98f,0.0f,1.0f);
+   float cheekBulge=1.0f+cheek*std::exp(-((cy+.22f)*(cy+.22f))/.105f);
+   float crown=1.0f-dome*std::max(0.0f,cy);
+   float taper=1.0f-jaw*lower;
+   float radius=cheekBulge*crown*taper;
+   float front=1.0f+muzzle*std::exp(-((cy+.34f)*(cy+.34f))/.075f)*std::max(0.0f,-sv);
+   x=su*cv*radius*width;y=cy*height;z=su*sv*radius*front;
+  });
+ };
+ listCatHead=makeAnimalHead(.34f,.18f,.035f,.025f,.98f,1.04f);       // pointed, tapered jaw
+ listBearHead=makeAnimalHead(.04f,.22f,.015f,.18f,1.10f,.94f);      // broad round bear skull
+ listDogHead=makeAnimalHead(.12f,.10f,.025f,.36f,1.02f,1.02f);      // long projecting muzzle
+ listRaccoonHead=makeAnimalHead(.18f,.27f,.025f,.14f,1.06f,.99f);   // broad cheek mask
+ listSquirrelHead=makeAnimalHead(.27f,.30f,.045f,.06f,1.00f,1.07f);// high forehead, full cheeks
+ listBunnyHead=makeAnimalHead(.12f,.12f,.02f,.02f,.99f,1.04f);      // narrow soft oval
  // Smooth A-line Animal Crossing sweater/coat torso (y in [0..1]).
  listAcCoat=makeParamList(16,24,[](float u,float v,float&x,float&y,float&z){
   float su=std::sin(u),cy=std::cos(u);
@@ -1703,9 +1723,10 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  const float furB=bear?.28f:(bunny?.80f:(raccoon?.44f:(squirrel?.24f:(dog?.38f:.40f))));
  const float headR=furR*1.025f,headG=furG*1.025f,headB=furB*1.025f;
  const float ts=bear?1.06f:(bunny?.99f:1.0f);
- const float hx=bear?.525f:(bunny?.495f:(dog?.505f:.500f));
- const float hy=bear?.465f:(bunny?.470f:.465f);
- const float hz=bear?.445f:(dog?.440f:.430f);
+ const float hx=bear?.505f:(bunny?.475f:(dog?.505f:(cat?.475f:.495f)));
+ const float hy=bear?.455f:(bunny?.475f:(dog?.465f:(cat?.510f:.475f)));
+ const float hz=bear?.440f:(dog?.475f:(cat?.405f:.435f));
+ const GLuint headMesh=cat?listCatHead:(bear?listBearHead:(dog?listDogHead:(raccoon?listRaccoonHead:(squirrel?listSquirrelHead:listBunnyHead))));
  glPushMatrix();glTranslatef(x,interiorActive?.065f:terrainHeight(x,z)+.065f,z);glRotatef(yaw*180.0f/PI,0,1,0);
  glPushMatrix();glTranslatef(0,bounce+breath,0);glRotatef(-bodyPitch,1,0,0);glRotatef(bodySway,0,0,1);
  drawOutfitTorso(ts,hiDetail,oc);
@@ -1716,11 +1737,11 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
   drawBackpackMesh(hiDetail);glPopMatrix();
  }
  glPushMatrix();glTranslatef(0,1.475f,-.026f);glRotatef(bodyPitch*.22f+idleNod+15.0f,1,0,0);glRotatef(idleLook,0,1,0);
- drawListScaled(listAcHead,0,0,0,hx,hy,hz,headR,headG,headB);
+ drawListScaled(headMesh,0,0,0,hx,hy,hz,headR,headG,headB);
  if(bear){
   for(int side=-1;side<=1;side+=2){
-   drawListScaled(sph,side*.355f,.305f,-.012f,.112f,.112f,.080f,furR*.94f,furG*.94f,furB*.94f);
-   if(hiDetail)drawListScaled(sph,side*.355f,.305f,-.082f,.064f,.065f,.022f,.91f,.70f,.56f);
+   drawListScaled(sph,side*.315f,.345f,-.005f,.105f,.105f,.080f,furR*.94f,furG*.94f,furB*.94f);
+   if(hiDetail)drawListScaled(sph,side*.315f,.345f,-.075f,.058f,.058f,.022f,.91f,.70f,.56f);
   }
  }else if(bunny){
   for(int side=-1;side<=1;side+=2){
@@ -1732,16 +1753,16 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
   }
  }else if(dog){
   for(int side=-1;side<=1;side+=2){
-   glPushMatrix();glTranslatef(side*.345f,.205f,.025f);
-   glRotatef(float(side)*28.0f+std::sin(idleT*1.7f+side)*2.0f,0,0,1);
-   drawListScaled(listCapsule,0,-.105f,0,.125f,.235f,.096f,.49f,.31f,.20f);
+   glPushMatrix();glTranslatef(side*.345f,.185f,.015f);
+   glRotatef(float(side)*38.0f+std::sin(idleT*1.7f+side)*2.0f,0,0,1);
+   drawListScaled(listCapsule,0,-.145f,0,.145f,.255f,.105f,.49f,.31f,.20f);
    glPopMatrix();
   }
  }else if(raccoon||squirrel||cat){
   for(int side=-1;side<=1;side+=2){
-   glPushMatrix();glTranslatef(side*(cat?.285f:.300f),.305f,-.005f);
-   glRotatef(float(side)*(cat?-17.0f:(raccoon?-20.0f:-13.0f)),0,0,1);
-   float ew=cat?.142f:(raccoon?.137f:.128f),eh=cat?.245f:(raccoon?.220f:.210f);
+   glPushMatrix();glTranslatef(side*(cat?.292f:(raccoon?.305f:.315f)),cat?.355f:.305f,-.005f);
+   glRotatef(float(side)*(cat?-12.0f:(raccoon?-25.0f:8.0f)),0,0,1);
+   float ew=cat?.112f:(raccoon?.125f:.145f),eh=cat?.315f:(raccoon?.190f:.225f);
    drawListScaled(listAcEar,0,0,0,ew,eh,ew*.78f,furR,furG,furB);
    if(hiDetail)drawListScaled(listAcEar,0,.018f,-ew*.36f,ew*.59f,eh*.70f,ew*.25f,
                                cat?.96f:.94f,cat?.68f:.77f,cat?.70f:.60f);
@@ -1755,10 +1776,10 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  if(dog){
   drawListScaled(sph,0,-.155f,-.423f,.148f,.102f,.076f,.96f,.88f,.76f);
  }else if(bear||raccoon){
-  drawListScaled(sph,0,-.158f,-.421f,bear?.138f:.112f,.088f,.063f,.96f,.88f,.76f);
+  drawListScaled(sph,0,-.158f,-.421f,bear?.178f:.112f,bear?.105f:.088f,bear?.080f:.063f,.96f,.88f,.76f);
  }else{
   for(int side=-1;side<=1;side+=2)
-   drawListScaled(sph,side*.052f,-.174f,-.426f,.070f,.052f,.045f,
+   drawListScaled(sph,side*(squirrel?.070f:.052f),-.174f,-.426f,squirrel?.092f:.070f,squirrel?.073f:.052f,.045f,
                   bunny?.99f:.97f,bunny?.94f:.87f,bunny?.89f:.73f);
  }
  drawListScaled(sph,0,-.120f,dog?-.496f:(bear||raccoon?-.482f:-.477f),
