@@ -1984,14 +1984,15 @@ float shadowTerm(float ndl){
  float ang=hash(gl_FragCoord.xy)*6.2831853;
  float ca=cos(ang),sa=sin(ang);
  float s=0.0;
- for(int i=0;i<12;++i){
-  float r=sqrt((float(i)+0.5)/12.0);
+ // Eight fixed Poisson taps: softer edges with one-third fewer depth reads.
+ for(int i=0;i<8;++i){
+  float r=sqrt((float(i)+0.5)/8.0);
   float a=float(i)*2.39996;
   vec2 d=vec2(cos(a),sin(a))*r;
-  vec2 o=vec2(d.x*ca-d.y*sa,d.x*sa+d.y*ca)*uShadowTexel*2.6;
+  vec2 o=vec2(d.x*ca-d.y*sa,d.x*sa+d.y*ca)*uShadowTexel*2.8;
   s+=(q.z-bias<=texture2D(uShadow,q.xy+o).r)?1.0:0.0;
  }
- s/=12.0;
+ s*=0.125;
  float edge=min(min(q.x,1.0-q.x),min(q.y,1.0-q.y));
  return mix(1.0,s,smoothstep(0.0,0.07,edge));
 }
@@ -2025,11 +2026,11 @@ void main(){
   // hemisphere: pale periwinkle sky from above, rosy snow bounce from below
   vec3 skyTop=mix(vec3(0.34,0.38,0.66),vec3(0.86,0.90,1.00),day);
   vec3 bounce=mix(vec3(0.20,0.18,0.32),vec3(0.90,0.84,0.94),day);
-  vec3 amb=mix(bounce,skyTop,up)*mix(0.66,0.76,day);
-  vec3 sunCol=mix(vec3(0.30,0.34,0.62),vec3(1.00,0.94,0.82),day)*mix(0.26,0.33,day);
+  vec3 amb=mix(bounce,skyTop,up)*mix(0.62,0.70,day);
+  vec3 sunCol=mix(vec3(0.30,0.34,0.62),vec3(1.00,0.94,0.82),day)*mix(0.29,0.40,day);
   vec3 light=amb+sunCol*ramp*lit;
   // shadows become soft lavender instead of dead grey
-  light+=vec3(0.08,0.05,0.13)*(1.0-ramp*lit)*(0.4+0.6*day);
+  light+=vec3(0.09,0.065,0.15)*(1.0-ramp*lit)*(0.4+0.6*day);
   for(int i=0;i<8;++i){
    vec3 d=uLampPos[i]-vPos;float r=length(d);
    float at=1.0/(1.0+r*r*0.16)*(1.0-smoothstep(7.0,14.0,r));
@@ -2037,7 +2038,7 @@ void main(){
   }
   vec3 viewDir=normalize(-vPos);
   float fres=pow(1.0-max(dot(n,viewDir),0.0),2.6);
-  light+=mix(vec3(0.10,0.12,0.22),vec3(0.20,0.24,0.34),day)*fres*(0.35+0.65*up);
+  light+=mix(vec3(0.12,0.14,0.25),vec3(0.24,0.28,0.38),day)*fres*(0.40+0.60*up);
   vec3 base=vColor.rgb;
   if(vColor.a>0.955&&vColor.a<0.975){
    vec2 fp=vWorld.xz;
