@@ -613,7 +613,7 @@ static void buildCharacterMeshes(){
  // Dense tapered fur blades, evenly distributed without UV seams.
  listFurShell=glGenLists(1);glNewList(listFurShell,GL_COMPILE);glBegin(GL_TRIANGLES);
  {
-  const int strands=1900;const float golden=2.39996323f;unsigned int seed=0x6d2b79f5u;
+  const int strands=6200;const float golden=2.39996323f;unsigned int seed=0x6d2b79f5u;
   auto rnd=[&](){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;return float(seed&0x00ffffffu)/16777215.0f;};
   for(int i=0;i<strands;++i){
    float y=1.0f-2.0f*(float(i)+.5f)/float(strands),a=golden*float(i),rr=std::sqrt(std::max(0.0f,1.0f-y*y));
@@ -621,7 +621,7 @@ static void buildCharacterMeshes(){
    if(tl<.001f){tx=1.0f;tz=0.0f;tl=1.0f;}tx/=tl;tz/=tl;
    float fx=-nx*y,fy=1.0f-y*y,fz=-nz*y,fl=std::sqrt(fx*fx+fy*fy+fz*fz);
    if(fl>.001f){fx/=fl;fy/=fl;fz/=fl;}else{fx=tx;fy=0.0f;fz=tz;}
-   float len=.020f+.020f*rnd(),width=.0032f+.0030f*rnd(),bend=.18f+.16f*rnd();
+   float len=.026f+.022f*rnd(),width=.0045f+.0035f*rnd(),bend=.16f+.15f*rnd();
    float px=nx*1.003f,py=y*1.003f,pz=nz*1.003f;
    glNormal3f(nx*.82f-tx*.18f,y*.82f,nz*.82f-tz*.18f);glVertex3f(px-tx*width,py,pz-tz*width);
    glNormal3f(nx*.82f+tx*.18f,y*.82f,nz*.82f+tz*.18f);glVertex3f(px+tx*width,py,pz+tz*width);
@@ -1978,7 +1978,7 @@ static void drawFlakes(){
 static const char* LIT_VS=R"GLSL(#version 120
 uniform mat4 uLight;
 varying vec4 vShadow,vColor;
-varying vec3 vNormal,vPos,vWorld,vFurCoord,vFurT,vFurB,vFurTObj,vFurBObj;
+varying vec3 vNormal,vPos,vWorld,vFurCoord,vFurT,vFurB,vFurNObj;
 varying vec2 vUV;
 void main(){
  vec4 vp=gl_ModelViewMatrix*gl_Vertex;
@@ -1986,7 +1986,7 @@ void main(){
  vec3 on=normalize(gl_Normal);
  vec3 ot=normalize(cross(on,abs(on.y)<0.90?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0)));
  vec3 ob=normalize(cross(on,ot));
- vFurCoord=gl_Vertex.xyz;vFurTObj=ot;vFurBObj=ob;
+ vFurCoord=gl_Vertex.xyz;vFurNObj=on;
  vFurT=normalize((gl_ModelViewMatrix*vec4(ot,0.0)).xyz);
  vFurB=normalize((gl_ModelViewMatrix*vec4(ob,0.0)).xyz);
  vNormal=nv;vPos=vp.xyz;vWorld=gl_Vertex.xyz;
@@ -2005,7 +2005,7 @@ uniform vec3 uLightDir,uUp,uFogCol;
 uniform float uFogDen,uTime,uShadowTexel,uDaylight,uWarmth;
 uniform vec3 uLampPos[8],uLampCol[8];
 varying vec4 vShadow,vColor;
-varying vec3 vNormal,vPos,vWorld,vFurCoord,vFurT,vFurB,vFurTObj,vFurBObj;
+varying vec3 vNormal,vPos,vWorld,vFurCoord,vFurT,vFurB,vFurNObj;
 varying vec2 vUV;
 float furHeight(vec3 p){
  float flow=p.y*148.0+p.x*31.0+sin(p.z*34.0+p.x*8.0)*1.15;
@@ -2037,8 +2037,10 @@ void main(){
   bool fur=vColor.a>0.955&&vColor.a<0.975;
   if(fur){
    float e=0.006;
-   float dhT=(furHeight(vFurCoord+vFurTObj*e)-furHeight(vFurCoord-vFurTObj*e))/(2.0*e);
-   float dhB=(furHeight(vFurCoord+vFurBObj*e)-furHeight(vFurCoord-vFurBObj*e))/(2.0*e);
+   vec3 ot=normalize(cross(vFurNObj,abs(vFurNObj.y)<0.90?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0)));
+   vec3 ob=normalize(cross(vFurNObj,ot));
+   float dhT=(furHeight(vFurCoord+ot*e)-furHeight(vFurCoord-ot*e))/(2.0*e);
+   float dhB=(furHeight(vFurCoord+ob*e)-furHeight(vFurCoord-ob*e))/(2.0*e);
    n=normalize(n-(dhT*vFurT+dhB*vFurB)*0.34);
   }
  float dist=length(vPos);
