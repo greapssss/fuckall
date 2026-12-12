@@ -635,7 +635,7 @@ static void buildCharacterMeshes(){
   });
  };
  listCatHead=makeAnimalHead(.34f,.18f,.035f,.025f,.98f,1.04f);       // pointed, tapered jaw
- listBearHead=makeAnimalHead(.015f,.32f,.005f,.105f,1.20f,.96f);    // broad bear cranium, full cheeks, short muzzle
+ listBearHead=makeAnimalHead(.015f,.055f,.005f,.025f,1.10f,.98f);   // broad, simple bear cranium; restrained cheeks and muzzle
  listDogHead=makeAnimalHead(.12f,.10f,.025f,.36f,1.02f,1.02f);      // long projecting muzzle
  listRaccoonHead=makeAnimalHead(.18f,.27f,.025f,.14f,1.06f,.99f);   // broad cheek mask
  listSquirrelHead=makeAnimalHead(.27f,.30f,.045f,.06f,1.00f,1.07f);// high forehead, full cheeks
@@ -1723,9 +1723,9 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  const float furB=bear?.28f:(bunny?.80f:(raccoon?.44f:(squirrel?.24f:(dog?.38f:.40f))));
  const float headR=furR*1.025f,headG=furG*1.025f,headB=furB*1.025f;
  const float ts=bear?1.06f:(bunny?.99f:1.0f);
- const float hx=bear?.535f:(bunny?.475f:(dog?.505f:(cat?.475f:.495f)));
- const float hy=bear?.475f:(bunny?.475f:(dog?.465f:(cat?.510f:.475f)));
- const float hz=bear?.440f:(dog?.475f:(cat?.405f:.435f));
+ const float hx=bear?.515f:(bunny?.475f:(dog?.505f:(cat?.475f:.495f)));
+ const float hy=bear?.485f:(bunny?.475f:(dog?.465f:(cat?.510f:.475f)));
+ const float hz=bear?.425f:(dog?.475f:(cat?.405f:.435f));
  const GLuint headMesh=cat?listCatHead:(bear?listBearHead:(dog?listDogHead:(raccoon?listRaccoonHead:(squirrel?listSquirrelHead:listBunnyHead))));
  glPushMatrix();glTranslatef(x,interiorActive?.065f:terrainHeight(x,z)+.065f,z);glRotatef(yaw*180.0f/PI,0,1,0);
  glPushMatrix();glTranslatef(0,bounce+breath,0);glRotatef(-bodyPitch,1,0,0);glRotatef(bodySway,0,0,1);
@@ -1740,8 +1740,8 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  drawListScaled(headMesh,0,0,0,hx,hy,hz,headR,headG,headB);
  if(bear){
   for(int side=-1;side<=1;side+=2){
-   drawListScaled(sph,side*.355f,.365f,-.005f,.078f,.080f,.068f,furR*.94f,furG*.94f,furB*.94f);
-   if(hiDetail)drawListScaled(sph,side*.355f,.365f,-.064f,.041f,.043f,.018f,.91f,.70f,.56f);
+   drawListScaled(sph,side*.325f,.385f,-.005f,.088f,.088f,.075f,furR*.94f,furG*.94f,furB*.94f);
+   if(hiDetail)drawListScaled(sph,side*.325f,.385f,-.068f,.043f,.045f,.020f,.91f,.70f,.56f);
   }
  }else if(bunny){
   for(int side=-1;side<=1;side+=2){
@@ -1776,13 +1776,13 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  if(dog){
   drawListScaled(sph,0,-.155f,-.423f,.148f,.102f,.076f,.96f,.88f,.76f);
  }else if(bear||raccoon){
-  drawListScaled(sph,0,-.145f,-.421f,bear?.205f:.112f,bear?.122f:.088f,bear?.092f:.063f,.96f,.88f,.76f);
+  drawListScaled(sph,0,-.125f,-.405f,bear?.142f:.112f,bear?.094f:.088f,bear?.060f:.063f,.96f,.88f,.76f);
  }else{
   for(int side=-1;side<=1;side+=2)
    drawListScaled(sph,side*(squirrel?.070f:.052f),-.174f,-.426f,squirrel?.092f:.070f,squirrel?.073f:.052f,.045f,
                   bunny?.99f:.97f,bunny?.94f:.87f,bunny?.89f:.73f);
  }
- drawListScaled(sph,0,-.120f,dog?-.496f:(bear||raccoon?-.482f:-.477f),
+ drawListScaled(sph,0,-.120f,dog?-.496f:(bear||raccoon?-.455f:-.477f),
                 dog?.036f:.028f,.022f,.021f,
                 (cat||bunny)?.86f:.18f,(cat||bunny)?.42f:.12f,(cat||bunny)?.47f:.10f);
  if(hiDetail){
