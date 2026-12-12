@@ -1981,8 +1981,8 @@ float shadowTerm(float ndl){
  vec3 q=vShadow.xyz/vShadow.w*0.5+0.5;
  if(q.x<=0.0||q.x>=1.0||q.y<=0.0||q.y>=1.0||q.z>=1.0)return 1.0;
  float bias=0.0016+0.0026*(1.0-clamp(ndl,0.0,1.0));
- float ang=hash(gl_FragCoord.xy)*6.2831853;
- float ca=cos(ang),sa=sin(ang);
+ // Fixed Poisson orientation avoids per-pixel rotation noise and shimmer.
+ const float ca=0.9238795,sa=0.3826834;
  float s=0.0;
  // Eight fixed Poisson taps: softer edges with one-third fewer depth reads.
  for(int i=0;i<8;++i){
@@ -2026,7 +2026,10 @@ void main(){
   // hemisphere: pale periwinkle sky from above, rosy snow bounce from below
   vec3 skyTop=mix(vec3(0.34,0.38,0.66),vec3(0.86,0.90,1.00),day);
   vec3 bounce=mix(vec3(0.20,0.18,0.32),vec3(0.90,0.84,0.94),day);
-  vec3 amb=mix(bounce,skyTop,up)*mix(0.62,0.70,day);
+  vec3 amb=mix(bounce,skyTop,smoothstep(0.02,0.98,up))*mix(0.62,0.70,day);
+  // Cheap hemisphere cavity approximation: undersides and tight folds receive less ambient fill.
+  float cavity=1.0-0.13*pow(1.0-up,2.0);
+  amb*=cavity;
   vec3 sunCol=mix(vec3(0.30,0.34,0.62),vec3(1.00,0.94,0.82),day)*mix(0.29,0.40,day);
   vec3 light=amb+sunCol*ramp*lit;
   // shadows become soft lavender instead of dead grey
@@ -2037,6 +2040,10 @@ void main(){
    light+=uLampCol[i]*at*(dot(n,d/max(r,0.001))*0.5+0.5)*(0.55+2.0*(1.0-day));
   }
   vec3 viewDir=normalize(-vPos);
+  // Broad, restrained stylized sheen helps rounded forms read without a costly specular pass.
+  vec3 halfDir=normalize(l+viewDir);
+  float sheen=pow(max(dot(n,halfDir),0.0),18.0)*mix(0.035,0.075,day)*ramp*lit;
+  light+=sunCol*sheen;
   float fres=pow(1.0-max(dot(n,viewDir),0.0),2.6);
   light+=mix(vec3(0.12,0.14,0.25),vec3(0.24,0.28,0.38),day)*fres*(0.40+0.60*up);
   vec3 base=vColor.rgb;
