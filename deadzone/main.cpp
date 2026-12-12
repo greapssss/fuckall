@@ -241,19 +241,19 @@ static const int NLAMP=int(sizeof(lampPts)/sizeof(lampPts[0]));
 // New town districts: apartment blocks, shops, garages and a small park.
 struct CityBlock{float x,z,w,d,h;float r,g,b;};
 static const CityBlock apartments[]={
- {-25.0f,31.0f,13.0f,8.0f,8.8f,.55f,.57f,.58f},
- {-7.0f,39.0f,14.0f,8.5f,9.4f,.66f,.58f,.48f},
- {14.0f,31.0f,13.0f,8.0f,8.6f,.49f,.56f,.59f},
- {32.0f,24.0f,12.0f,8.0f,8.2f,.61f,.53f,.49f}
+ {-25.0f,31.0f,13.0f,8.0f,8.8f,1.0f,.80f,.74f},
+ {-7.0f,39.0f,14.0f,8.5f,9.4f,1.0f,.90f,.68f},
+ {14.0f,31.0f,13.0f,8.0f,8.6f,.76f,.88f,.98f},
+ {32.0f,24.0f,12.0f,8.0f,8.2f,.78f,.94f,.82f}
 };
 static const int NAPART=int(sizeof(apartments)/sizeof(apartments[0]));
 static const CityBlock shops[]={
- {-25.0f,21.5f,6.4f,5.0f,3.7f,.66f,.49f,.37f},
- { 14.0f,21.5f,6.4f,5.0f,3.7f,.46f,.57f,.59f},
- { 17.0f,-27.5f,7.2f,5.8f,3.9f,.43f,.55f,.59f},
- {-17.0f,-27.5f,7.0f,5.6f,3.8f,.42f,.52f,.37f},
- {  0.0f, 20.5f,6.8f,5.4f,3.8f,.56f,.38f,.27f},
- { 31.0f, -7.0f,7.4f,6.0f,4.0f,.34f,.27f,.23f}
+ {-25.0f,21.5f,6.4f,5.0f,3.7f,.92f,.72f,.58f},
+ { 14.0f,21.5f,6.4f,5.0f,3.7f,.62f,.80f,.82f},
+ { 17.0f,-27.5f,7.2f,5.8f,3.9f,.60f,.80f,.90f},
+ {-17.0f,-27.5f,7.0f,5.6f,3.8f,.70f,.86f,.62f},
+ {  0.0f, 20.5f,6.8f,5.4f,3.8f,.96f,.70f,.56f},
+ { 31.0f, -7.0f,7.4f,6.0f,4.0f,.74f,.52f,.48f}
 };
 static const int NSHOP=int(sizeof(shops)/sizeof(shops[0]));
 struct Road{float ax,az,bx,bz;};
@@ -824,7 +824,7 @@ static void drawHouse(int i){
   useMatTex(texRoof);
   cube(0,.08f,0,W+2*o,.16f,L,H.roof[0],H.roof[1],H.roof[2],TEX_A);
   useMatTex(0);
-  cube(0,.24f,0,W+2*o-.08f,.20f,L-.08f,.96f,.98f,1.0f);
+  drawListScaled(listCapsule,0,.20f,0,(W+2*o)*.5f-.22f,.17f,L*.5f-.20f,.97f,.98f,1.0f);
   glPopMatrix();
  }
  drawListScaled(listCapsule,0,top+rh+.20f,0,(W+2*o)*.52f,.14f,.24f,.96f,.98f,1.0f);
@@ -868,7 +868,7 @@ static void drawHouse(int i){
 static void drawApartment(const CityBlock&B){
  float y=snowSurface(B.x,B.z),W=B.w,D=B.d,H=B.h;
  useMatTex(texBrick);
- cube(B.x,y+H*.5f,B.z,W,H,D,B.r*1.12f,B.g*1.08f,B.b*1.05f,TEX_A);
+ cube(B.x,y+H*.5f,B.z,W,H,D,B.r*1.22f,B.g*1.20f,B.b*1.18f,TEX_A);
  useMatTex(texStone);
  cube(B.x,y+.24f,B.z,W+.40f,.48f,D+.40f,.44f,.45f,.48f,TEX_A);
  useMatTex(0);
@@ -894,9 +894,9 @@ static void drawApartment(const CityBlock&B){
   }
  }
  useMatTex(texRoof);
- cube(B.x,y+H+.14f,B.z,W+.65f,.30f,D+.65f,.36f,.38f,.42f,TEX_A);
+ cube(B.x,y+H+.14f,B.z,W+.65f,.30f,D+.65f,.66f,.52f,.64f,TEX_A);
  useMatTex(0);
- cube(B.x,y+H+.32f,B.z,W+.35f,.10f,D+.35f,.95f,.97f,1.0f);
+ drawListScaled(listCapsule,B.x,y+H+.36f,B.z,(W+.20f)*.5f,.20f,(D+.20f)*.5f,.97f,.98f,1.0f);
  useMatTex(texBrick);
  cube(B.x-W*.25f,y+H+.80f,B.z-D*.15f,.90f,1.0f,.90f,.62f,.36f,.30f,TEX_A);
  useMatTex(0);
@@ -970,9 +970,9 @@ static void drawShop(const CityBlock&B,int index){
  useMatTex(texStone);
  cube(B.x,y+.36f,B.z,W+.28f,.72f,D+.28f,.48f,.47f,.46f,TEX_A);
  useMatTex(texRoof);
- cube(B.x,y+H+.14f,B.z,W+.52f,.28f,D+.52f,.34f,.35f,.39f,TEX_A);
+ cube(B.x,y+H+.14f,B.z,W+.52f,.28f,D+.52f,.70f,.46f,.46f,TEX_A);
  useMatTex(0);
- cube(B.x,y+H+.31f,B.z,W+.32f,.10f,D+.32f,.95f,.97f,1.0f);
+ drawListScaled(listCapsule,B.x,y+H+.34f,B.z,(W+.10f)*.5f,.19f,(D+.10f)*.5f,.97f,.98f,1.0f);
  for(int edge=-1;edge<=1;edge+=2)
   cube(B.x+edge*(W*.5f-.06f),y+H*.5f,fz+.04f,.24f,H,.14f,.92f,.87f,.76f);
  // Large warm glowing display windows & timber storefront frame.
@@ -1363,32 +1363,32 @@ static void drawWasteProps(){
  // Public litter bins: battered dark metal bodies, open rims and snow-dusted lids.
  const float binPts[9][2]={{-22,7},{-10,9},{5,10},{20,8},{-29,-20},{-17,-22},{-3,-20},{12,-21},{28,-17}};
  for(int i=0;i<9;++i){float x=binPts[i][0],z=binPts[i][1],y=snowSurface(x,z);
-  cube(x,y+.48f,z,.72f,.92f,.68f,.19f,.22f,.22f);
-  cube(x,y+.96f,z,.82f,.12f,.76f,.12f,.14f,.14f);
-  cube(x,y+.99f,z-.02f,.42f,.035f,.12f,.055f,.065f,.065f);
+  cube(x,y+.48f,z,.72f,.92f,.68f,.62f,.82f,.74f);
+  cube(x,y+.96f,z,.82f,.12f,.76f,.95f,.97f,1.0f);
+  cube(x,y+.99f,z-.02f,.42f,.035f,.12f,.45f,.62f,.56f);
   cube(x,y+.22f,z+.345f,.38f,.12f,.025f,.38f,.39f,.35f);
  }
  // Communal refuse area beside the apartment blocks: concrete pad, fence and dumpsters.
  for(int i=0;i<3;++i){float x=-8.0f+i*16.0f,z=-8.5f,y=snowSurface(x,z);
-  cube(x,y+.09f,z,7.8f,.18f,5.2f,.34f,.35f,.34f);
-  cube(x-3.8f,y+1.05f,z, .16f,2.1f,5.2f,.24f,.25f,.24f);
-  cube(x,y+1.05f,z-2.55f,7.8f,2.1f,.16f,.24f,.25f,.24f);
-  for(int side=-1;side<=1;side+=2)cube(x+side*3.8f,y+1.05f,z, .16f,2.1f,5.2f,.24f,.25f,.24f);
+  cube(x,y+.09f,z,7.8f,.18f,5.2f,.90f,.91f,.95f);
+  cube(x-3.8f,y+.62f,z, .16f,1.25f,5.2f,.80f,.66f,.52f);
+  cube(x,y+.62f,z-2.55f,7.8f,2.1f,.16f,.80f,.66f,.52f);
+  for(int side=-1;side<=1;side+=2)cube(x+side*3.8f,y+.62f,z, .16f,1.25f,5.2f,.80f,.66f,.52f);
   for(int d=0;d<2;++d){float bx=x-1.65f+d*3.25f;
-   cube(bx,y+.92f,z,2.45f,1.72f,2.25f,.20f,.25f,.24f);
-   cube(bx,y+1.82f,z,2.55f,.16f,2.35f,.13f,.17f,.16f);
-   cube(bx,y+1.0f,z+1.14f,.72f,.54f,.045f,.09f,.12f,.11f);
-   for(int q=-1;q<=1;++q)cube(bx+q*.78f,y+.24f,z+1.16f,.09f,.30f,.04f,.12f,.15f,.14f);
+   cube(bx,y+.92f,z,2.45f,1.72f,2.25f,.56f,.74f,.90f);
+   cube(bx,y+1.82f,z,2.55f,.16f,2.35f,.95f,.97f,1.0f);
+   cube(bx,y+1.0f,z+1.14f,.72f,.54f,.045f,.40f,.55f,.72f);
+   for(int q=-1;q<=1;++q)cube(bx+q*.78f,y+.24f,z+1.16f,.09f,.30f,.04f,.40f,.55f,.72f);
   }
   // Loose bags and flattened cardboard near the enclosure, never arranged too neatly.
-  facetedBall(x-3.1f,y+.32f,z+2.0f,.38f,.32f,.34f,.12f,.14f,.13f);
-  facetedBall(x+3.0f,y+.28f,z+1.8f,.32f,.28f,.30f,.16f,.15f,.13f);
+  facetedBall(x-3.1f,y+.32f,z+2.0f,.38f,.32f,.34f,.74f,.60f,.78f);
+  facetedBall(x+3.0f,y+.28f,z+1.8f,.32f,.28f,.30f,.86f,.76f,.62f);
   cube(x+2.7f,y+.10f,z+2.45f,.85f,.12f,.62f,.39f,.31f,.22f);
  }
  // A few scraps caught along curbs and beside benches.
  for(int i=0;i<14;++i){float x=-30.0f+i*4.4f,z=(i%2)?12.0f:-25.0f,y=snowSurface(x,z);
-  if(i%3==0)facetedBall(x,y+.07f,z,.12f,.07f,.10f,.42f,.40f,.34f);
-  else cube(x,y+.045f,z,.22f,.07f,.16f,.34f,.32f,.27f);
+  if(i%3==0)facetedBall(x,y+.07f,z,.12f,.07f,.10f,.80f,.74f,.84f);
+  else cube(x,y+.045f,z,.22f,.07f,.16f,.82f,.76f,.66f);
  }
 }
 static void drawApartmentEntries(){
@@ -1522,16 +1522,16 @@ static void buildWorld(){
   float x=-E+ix*st,z=-E+iz*st;
   float c=HT(iz,ix),xm=HT(iz,std::max(0,ix-1)),xp=HT(iz,std::min(C,ix+1)),zm=HT(std::max(0,iz-1),ix),zp=HT(std::min(C,iz+1),ix);
   float lap=(xm+xp+zm+zp-4*c)/(st*st);
-  float ao=std::clamp(lap*2.2f,-.10f,.22f);
+  float ao=std::clamp(lap*1.1f,-.03f,.09f);
   float edgeNoise=.10f*std::sin(x*.73f+z*.41f)*std::sin(z*.57f-x*.29f);float pd=pathDist(x,z);float pm=1.0f-sstep(1.28f+edgeNoise,2.75f+edgeNoise,pd);
   float rd=1.0f-sstep(3.0f,4.8f,roadDist(x,z));
   float blob=0;
   for(int ti=0;ti<treeCount;++ti){const TreeInfo&t=trees[ti];float dx=x-t.x,dz=z-t.z,d=std::sqrt(dx*dx+dz*dz);blob=std::max(blob,1.0f-sstep(.5f*t.s,1.9f*t.s,d));}
   for(int i=0;i<NH;++i){float dx=x-houses[i].x,dz=z-houses[i].z;float d=std::sqrt(dx*dx+dz*dz);blob=std::max(blob,.9f*(1.0f-sstep(houses[i].w*.5f,houses[i].w*.5f+2.2f,d)));}
   float dark=std::clamp(ao+blob*.20f,0.0f,.40f);
-  float r=.80f,g=.85f,b=.93f;
-  r=r+(.79f-r)*pm;g=g+(.76f-g)*pm;b=b+(.72f-b)*pm;                 // broad, softly irregular packed-snow footpaths
-  r=r+(.49f-r)*rd;g=g+(.53f-g)*rd;b=b+(.59f-b)*rd;                 // broad, cold asphalt under thin snow
+  float r=.935f,g=.955f,b=.99f;
+  r=r+(.95f-r)*pm;g=g+(.91f-g)*pm;b=b+(.87f-b)*pm;                 // broad, softly irregular packed-snow footpaths
+  r=r+(.84f-r)*rd*.85f;g=g+(.86f-g)*rd*.85f;b=b+(.93f-b)*rd*.85f;                 // broad, cold asphalt under thin snow
   float k=1.0f-dark;
   CL(iz,ix)[0]=r*(k-dark*.15f);CL(iz,ix)[1]=g*(k-dark*.05f);CL(iz,ix)[2]=b*(k+dark*.06f);
  }
@@ -1672,11 +1672,13 @@ static DZ_NOINLINE void drawCharacterPaw(float r,float g,float b,bool hiDetail){
 static void drawAcEyes(float eyeX,float eyeY,float eyeZ,float eyeOpen,bool hiDetail){
  GLuint sph=hiDetail?listSphereHi:listSphereLo;
  for(int side=-1;side<=1;side+=2){
-  drawListScaled(sph,side*eyeX,eyeY,eyeZ,.047f,.070f*eyeOpen,.027f,.105f,.075f,.060f);
-  drawListScaled(sph,side*eyeX,eyeY-.003f,eyeZ-.010f,.039f,.061f*eyeOpen,.024f,.035f,.025f,.022f);
-  if(hiDetail&&eyeOpen>.4f){
-   drawListScaled(sph,side*eyeX-.012f,eyeY+.025f,eyeZ-.032f,.012f,.016f,.008f,.99f,.98f,.91f);
-   drawListScaled(sph,side*eyeX+.010f,eyeY-.018f,eyeZ-.030f,.005f,.007f,.005f,.83f,.80f,.73f);
+  const float ex=side*eyeX*1.06f,ey=eyeY+.012f;
+  drawListScaled(sph,ex,ey,eyeZ,.066f,.098f*eyeOpen,.030f,.10f,.07f,.07f);
+  drawListScaled(sph,ex,ey-.004f,eyeZ-.012f,.056f,.086f*eyeOpen,.026f,.17f,.10f,.08f);
+  if(eyeOpen>.4f){
+   drawListScaled(sph,ex,ey-.030f,eyeZ-.022f,.044f,.040f,.014f,.34f,.20f,.14f);
+   drawListScaled(sph,ex-.017f*side,ey+.034f,eyeZ-.034f,.022f,.028f,.012f,1.0f,1.0f,.96f);
+   if(hiDetail)drawListScaled(sph,ex+.019f*side,ey-.026f,eyeZ-.033f,.010f,.012f,.008f,.95f,.96f,1.0f);
   }
  }
 }
@@ -1713,7 +1715,7 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
   glRotatef(68.0f*bagPose,0,1,0);glRotatef(15.0f*bagPose,1,0,0);
   drawBackpackMesh(hiDetail);glPopMatrix();
  }
- glPushMatrix();glTranslatef(0,1.475f,-.026f);glRotatef(bodyPitch*.22f+idleNod,1,0,0);glRotatef(idleLook,0,1,0);
+ glPushMatrix();glTranslatef(0,1.475f,-.026f);glRotatef(bodyPitch*.22f+idleNod+15.0f,1,0,0);glRotatef(idleLook,0,1,0);
  drawListScaled(listAcHead,0,0,0,hx,hy,hz,headR,headG,headB);
  if(bear){
   for(int side=-1;side<=1;side+=2){
@@ -1769,7 +1771,7 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
    glPopMatrix();
   }
   for(int side=-1;side<=1;side+=2)
-   drawListScaled(sph,side*.270f,-.118f,-.355f,.058f,.038f,.018f,.97f,.65f,.62f);
+   drawListScaled(sph,side*.285f,-.105f,-.352f,.078f,.050f,.020f,1.0f,.60f,.62f);
  }
  drawAcEyes(bear?.170f:(bunny?.157f:.164f),.052f,-.426f,eyeOpen,hiDetail);
  if(cat&&hiDetail){
@@ -1926,154 +1928,207 @@ static void drawFlakes(){
 }
 
 // ---------------------------------------------------------------- shaders
-static const char* LIT_VS=
-"#version 120\n"
-"uniform mat4 uLight;\n"
-"varying vec4 vShadow,vColor;\n"
-"varying vec3 vNormal,vPos,vWorld;\n"
-"varying vec2 vUV;\n"
-"void main(){\n"
-" vec4 vp=gl_ModelViewMatrix*gl_Vertex;\n"
-" vec3 nv=gl_NormalMatrix*gl_Normal;\n"
-" vNormal=nv;vPos=vp.xyz;vWorld=gl_Vertex.xyz;\n"
-" vColor=gl_Color;vUV=gl_MultiTexCoord0.st;\n"
-" vShadow=uLight*vec4(vp.xyz+normalize(nv+vec3(0.0,0.0001,0.0))*0.06,1.0);\n"
-" gl_Position=ftransform();\n"
-"}\n";
+static const char* LIT_VS=R"GLSL(#version 120
+uniform mat4 uLight;
+varying vec4 vShadow,vColor;
+varying vec3 vNormal,vPos,vWorld;
+varying vec2 vUV;
+void main(){
+ vec4 vp=gl_ModelViewMatrix*gl_Vertex;
+ vec3 nv=gl_NormalMatrix*gl_Normal;
+ vNormal=nv;vPos=vp.xyz;vWorld=gl_Vertex.xyz;
+ vColor=gl_Color;vUV=gl_MultiTexCoord0.st;
+ vShadow=uLight*vec4(vp.xyz+normalize(nv+vec3(0.0,0.0001,0.0))*0.07,1.0);
+ gl_Position=ftransform();
+}
+)GLSL";
 
-static const char* LIT_FS=
-"#version 120\n"
-"uniform sampler2D uShadow,uAlbedo;\n"
-"uniform int uMode,uUseShadow;\n"
-"uniform vec3 uLightDir,uUp,uFogCol;\n"
-"uniform float uFogDen,uTime,uShadowTexel,uDaylight;\n"
-"uniform vec3 uLampPos[8],uLampCol[8];\n"
-"varying vec4 vShadow,vColor;\n"
-"varying vec3 vNormal,vPos,vWorld;\n"
-"varying vec2 vUV;\n"
-"float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\n"
-"float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}\n"
-"void main(){\n"
-" vec3 n=normalize(vNormal+vec3(0.0,0.0001,0.0));\n"
-" float dist=length(vPos);\n"
-" vec3 col;\n"
-" float emis=vColor.a<0.95?(1.0-vColor.a):0.0;\n"
-" if(uMode==2){col=vColor.rgb;emis=0.15;}\n"
-" else{\n"
-"  vec3 l=normalize(uLightDir);\n"
-"  float ndl=dot(n,l);\n"
-"  float lit=1.0;\n"
-"  if(uUseShadow==1){\n"
-"   vec3 q=vShadow.xyz/vShadow.w*0.5+0.5;\n"
-"   if(q.x>0.0&&q.x<1.0&&q.y>0.0&&q.y<1.0&&q.z>0.0&&q.z<1.0){\n"
-"    float bias=0.0014+0.0024*(1.0-clamp(ndl,0.0,1.0));\n"
-"    float s=0.0;\n"
-"    for(int ix=-1;ix<=1;++ix)for(int iy=-1;iy<=1;++iy)\n"
-"     s+=(q.z-bias<=texture2D(uShadow,q.xy+vec2(float(ix),float(iy))*uShadowTexel*1.15).r)?1.0:0.0;\n"
-"    lit=s/9.0;\n"
-"    float edge=min(min(q.x,1.0-q.x),min(q.y,1.0-q.y));\n"
-"    lit=mix(1.0,lit,smoothstep(0.0,0.06,edge));\n"
-"   }\n"
-"  }\n"
-"  float wrap=clamp((ndl+0.28)/1.28,0.0,1.0);\n"
-"  vec3 light;\n"
-"  if(uUseShadow==1){\n"
-"   vec3 sunCol=vec3(1.0,0.88,0.74)*0.82*uDaylight;\n"
-"   vec3 skyAmb=mix(vec3(0.30,0.34,0.48),vec3(0.46,0.56,0.78),dot(n,uUp)*0.5+0.5);\n"
-"   vec3 nightAmb=mix(vec3(0.08,0.10,0.16),vec3(0.14,0.18,0.28),dot(n,uUp)*0.5+0.5);\n"
-"   vec3 amb=mix(nightAmb,skyAmb,uDaylight);\n"
-"   light=amb+sunCol*wrap*lit;\n"
-"   for(int i=0;i<8;++i){\n"
-"    vec3 d=uLampPos[i]-vPos;float r=length(d);\n"
-"    float at=1.0/(1.0+r*r*0.20)*(1.0-smoothstep(6.5,13.0,r));\n"
-"    light+=uLampCol[i]*at*(dot(n,d/max(r,0.001))*0.5+0.5)*2.2;\n"
-"   }\n"
-"  }else{\n"
-"   vec3 skyAmb=mix(vec3(0.38,0.35,0.34),vec3(0.54,0.52,0.50),dot(n,uUp)*0.5+0.5);\n"
-"   light=skyAmb+vec3(0.68,0.62,0.54)*wrap;\n"
-"  }\n"
-"  vec3 viewDir=normalize(-vPos);\n"
-"  float rim=pow(1.0-max(dot(n,viewDir),0.0),3.2);\n"
-"  light+=vec3(0.24,0.26,0.34)*rim*(uUseShadow==1?(0.25+0.75*uDaylight):0.45);\n"
-"  vec3 base=vColor.rgb;\n"
-"  if(vColor.a>0.980&&vColor.a<0.997)base*=texture2D(uAlbedo,vUV).rgb;\n"
-"  if(uMode==1){\n"
-"   float isSnow=smoothstep(0.66,0.80,vColor.b)*smoothstep(0.03,0.10,vColor.b-vColor.r);\n"
-"   vec2 gp=vWorld.xz*1.15;vec2 gi=floor(gp);float row=mod(gi.y,2.0);\n"
-"   vec2 gf=vec2(fract(gp.x+row*0.5),fract(gp.y))-0.5;\n"
-"   float tri=max(abs(gf.x)*1.45+gf.y*0.85,-gf.y*1.25);\n"
-"   float motif=1.0-smoothstep(0.16,0.21,tri);\n"
-"   float m=vnoise(vWorld.xz*0.9)*0.6+vnoise(vWorld.xz*3.4)*0.4;\n"
-"   base*=vec3(0.96,0.97,0.99)+vec3(0.05,0.04,0.03)*m;\n"
-"   base=mix(base,base*vec3(1.05,1.06,1.08),motif*0.55*isSnow);\n"
-"  }\n"
-"  col=base*light;\n"
-"  if(uMode==1){\n"
-"   float isSnow=smoothstep(0.66,0.80,vColor.b)*smoothstep(0.03,0.10,vColor.b-vColor.r);\n"
-"   vec2 cell=floor(vWorld.xz*6.5);float h=hash(cell);\n"
-"   float tw=step(0.993,h)*0.45*(0.35+0.65*lit)*isSnow;\n"
-"   col+=vec3(0.86,0.93,1.0)*tw*0.55;\n"
-"   emis=tw*0.16;\n"
-"  }\n"
-"  col=mix(col,vColor.rgb*1.28,emis);\n"
-" }\n"
-" if(uFogDen>0.0){float f=1.0-exp(-pow(dist*uFogDen,2.0));col=mix(col,uFogCol,f);emis*=(1.0-f);}\n"
-" gl_FragColor=vec4(col,emis);\n"
-"}\n";
+// Animal-Crossing style lighting: bright pastel hemisphere light, soft sun ramp, lavender shadows,
+// warm lamp glow at night, soft PCF shadows and a gentle fresnel glow on silhouettes.
+static const char* LIT_FS=R"GLSL(#version 120
+uniform sampler2D uShadow,uAlbedo;
+uniform int uMode,uUseShadow;
+uniform vec3 uLightDir,uUp,uFogCol;
+uniform float uFogDen,uTime,uShadowTexel,uDaylight;
+uniform vec3 uLampPos[8],uLampCol[8];
+varying vec4 vShadow,vColor;
+varying vec3 vNormal,vPos,vWorld;
+varying vec2 vUV;
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+float shadowTerm(float ndl){
+ vec3 q=vShadow.xyz/vShadow.w*0.5+0.5;
+ if(q.x<=0.0||q.x>=1.0||q.y<=0.0||q.y>=1.0||q.z>=1.0)return 1.0;
+ float bias=0.0016+0.0026*(1.0-clamp(ndl,0.0,1.0));
+ float ang=hash(gl_FragCoord.xy)*6.2831853;
+ float ca=cos(ang),sa=sin(ang);
+ float s=0.0;
+ for(int i=0;i<12;++i){
+  float r=sqrt((float(i)+0.5)/12.0);
+  float a=float(i)*2.39996;
+  vec2 d=vec2(cos(a),sin(a))*r;
+  vec2 o=vec2(d.x*ca-d.y*sa,d.x*sa+d.y*ca)*uShadowTexel*2.6;
+  s+=(q.z-bias<=texture2D(uShadow,q.xy+o).r)?1.0:0.0;
+ }
+ s/=12.0;
+ float edge=min(min(q.x,1.0-q.x),min(q.y,1.0-q.y));
+ return mix(1.0,s,smoothstep(0.0,0.07,edge));
+}
+void main(){
+ vec3 n=normalize(vNormal+vec3(0.0,0.0001,0.0));
+ float dist=length(vPos);
+ vec3 col;
+ float emis=vColor.a<0.95?(1.0-vColor.a):0.0;
+ if(uMode==2){col=vColor.rgb;emis=0.25;}
+ else{
+  float day=uDaylight;
+  vec3 l=normalize(uLightDir);
+  float ndl=dot(n,l);
+  float lit=1.0;
+  if(uUseShadow==1)lit=shadowTerm(ndl);
+  float up=dot(n,uUp)*0.5+0.5;
+  float wrap=clamp((ndl+0.30)/1.30,0.0,1.0);
+  float ramp=mix(wrap,smoothstep(0.02,0.62,ndl),0.45);
+  // hemisphere: pale periwinkle sky from above, rosy snow bounce from below
+  vec3 skyTop=mix(vec3(0.34,0.38,0.66),vec3(0.86,0.90,1.00),day);
+  vec3 bounce=mix(vec3(0.20,0.18,0.32),vec3(0.90,0.84,0.94),day);
+  vec3 amb=mix(bounce,skyTop,up)*mix(0.66,0.76,day);
+  vec3 sunCol=mix(vec3(0.30,0.34,0.62),vec3(1.00,0.94,0.82),day)*mix(0.26,0.33,day);
+  vec3 light=amb+sunCol*ramp*lit;
+  // shadows become soft lavender instead of dead grey
+  light+=vec3(0.08,0.05,0.13)*(1.0-ramp*lit)*(0.4+0.6*day);
+  for(int i=0;i<8;++i){
+   vec3 d=uLampPos[i]-vPos;float r=length(d);
+   float at=1.0/(1.0+r*r*0.16)*(1.0-smoothstep(7.0,14.0,r));
+   light+=uLampCol[i]*at*(dot(n,d/max(r,0.001))*0.5+0.5)*(0.55+2.0*(1.0-day));
+  }
+  vec3 viewDir=normalize(-vPos);
+  float fres=pow(1.0-max(dot(n,viewDir),0.0),2.6);
+  light+=mix(vec3(0.10,0.12,0.22),vec3(0.20,0.24,0.34),day)*fres*(0.35+0.65*up);
+  vec3 base=vColor.rgb;
+  if(vColor.a>0.980&&vColor.a<0.997)base*=texture2D(uAlbedo,vUV).rgb;
+  if(uMode==1){
+   // soft drifts: pale blue in the hollows, creamy white on the crests
+   float m=vnoise(vWorld.xz*0.22)*0.5+vnoise(vWorld.xz*0.85+4.0)*0.32+vnoise(vWorld.xz*2.6)*0.18;
+   base*=mix(vec3(0.90,0.94,1.00),vec3(1.0,0.995,0.985),smoothstep(0.25,0.75,m));
+  }
+  col=base*light;
+  if(uMode==1){
+   vec2 cell=floor(vWorld.xz*7.5);float h=hash(cell);
+   float tw=step(0.992,h)*(0.55+0.45*sin(uTime*2.4+h*80.0))*(0.35+0.65*lit)*day;
+   col+=vec3(1.0,0.97,0.92)*tw*0.55;
+   emis=tw*0.18;
+  }
+  col=mix(col,vColor.rgb*1.30,emis);
+ }
+ if(uFogDen>0.0){float f=1.0-exp(-pow(dist*uFogDen,2.0));col=mix(col,uFogCol,f);emis*=(1.0-f);}
+ gl_FragColor=vec4(col,emis);
+}
+)GLSL";
 
-static const char* SKY_FS=
-"#version 120\n"
-"uniform vec3 uR,uU,uF,uSun,uFogCol;\n"
-"uniform vec2 uTan;\n"
-"uniform float uTime,uDaylight;\n"
-"varying vec2 vN;\n"
-"float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\n"
-"float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}\n"
-"void main(){\n"
-" vec3 r=normalize(uF+vN.x*uTan.x*uR+vN.y*uTan.y*uU);\n"
-" float e=r.y;\n"
-" vec3 nightSky=mix(uFogCol,vec3(0.14,0.17,0.32),smoothstep(0.0,0.25,e));\n"
-" nightSky=mix(nightSky,vec3(0.06,0.08,0.18),smoothstep(0.20,0.85,e));\n"
-" float s=max(dot(r,uSun),0.0);\n"
-" nightSky+=vec3(0.95,0.52,0.34)*(pow(s,6.0)*0.16+pow(s,48.0)*0.14)*(1.0-uDaylight*0.5);\n"
-" vec2 g=vec2(atan(r.z,r.x)*70.0,e*140.0);vec2 c=floor(g);\n"
-" float st=step(0.993,hash(c))*smoothstep(0.25,0.65,e)*(0.6+0.4*sin(uTime*3.0+hash(c+3.0)*50.0))*(1.0-uDaylight);\n"
-" nightSky+=vec3(st);\n"
-" vec3 daySky=mix(vec3(0.76,0.86,0.96),vec3(0.32,0.56,0.88),smoothstep(0.0,0.75,e));\n"
-" daySky+=vec3(1.0,0.93,0.76)*(pow(s,16.0)*0.12+smoothstep(0.996,0.999,s)*0.55);\n"
-" if(e>0.03){\n"
-"  vec2 cp=r.xz/(e+0.12)*1.6+vec2(uTime*0.012,uTime*0.004);\n"
-"  float cl=vnoise(cp)*0.65+vnoise(cp*2.3+3.1)*0.35;\n"
-"  float cm=smoothstep(0.54,0.78,cl)*smoothstep(0.03,0.22,e)*uDaylight;\n"
-"  daySky=mix(daySky,vec3(0.98,0.98,1.0),cm*0.55);\n"
-" }\n"
-" vec3 sky=mix(nightSky,daySky,uDaylight);\n"
-" gl_FragColor=vec4(sky,0.0);\n"
-"}\n";
+static const char* SKY_FS=R"GLSL(#version 120
+uniform vec3 uR,uU,uF,uSun,uFogCol;
+uniform vec2 uTan;
+uniform float uTime,uDaylight;
+varying vec2 vN;
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){return vnoise(p)*0.55+vnoise(p*2.07+3.1)*0.30+vnoise(p*4.3+7.7)*0.15;}
+void main(){
+ vec3 r=normalize(uF+vN.x*uTan.x*uR+vN.y*uTan.y*uU);
+ float e=r.y;
+ float s=max(dot(r,uSun),0.0);
+ // night: deep indigo with a soft moon glow and twinkling stars
+ vec3 night=mix(uFogCol,vec3(0.14,0.16,0.34),smoothstep(0.0,0.30,e));
+ night=mix(night,vec3(0.07,0.08,0.20),smoothstep(0.20,0.85,e));
+ night+=vec3(0.95,0.60,0.50)*(pow(s,8.0)*0.14+pow(s,60.0)*0.10)*(1.0-uDaylight*0.5);
+ vec2 g=vec2(atan(r.z,r.x)*60.0,e*120.0);vec2 c=floor(g);
+ float st=step(0.99,hash(c))*smoothstep(0.25,0.65,e)*(0.6+0.4*sin(uTime*3.0+hash(c+3.0)*50.0))*(1.0-uDaylight);
+ night+=vec3(st);
+ // day: powder blue zenith melting into a creamy peach horizon (storybook winter sky)
+ vec3 zen=vec3(0.50,0.70,0.97),mid=vec3(0.74,0.86,0.99),hor=vec3(0.97,0.93,0.96);
+ vec3 day=mix(hor,mid,smoothstep(0.0,0.22,e));
+ day=mix(day,zen,smoothstep(0.18,0.95,e));
+ day+=vec3(1.0,0.82,0.62)*(pow(s,6.0)*0.20+pow(s,32.0)*0.18)*(1.0-smoothstep(0.1,0.6,e)*0.5);
+ day+=vec3(1.0,0.97,0.86)*smoothstep(0.9965,0.9985,s)*0.8;
+ if(e>0.02){
+  vec2 cp=r.xz/(e+0.10)*1.35+vec2(uTime*0.010,uTime*0.003);
+  float d=fbm(cp);
+  float cl=smoothstep(0.50,0.66,d);
+  float under=smoothstep(0.50,0.80,fbm(cp+vec2(0.0,0.22)));
+  vec3 cloud=mix(vec3(1.0,0.99,1.0),vec3(0.84,0.88,0.99),clamp(under-cl*0.2,0.0,1.0)*0.9);
+  cloud+=vec3(1.0,0.86,0.70)*pow(s,6.0)*0.25;
+  day=mix(day,cloud,cl*smoothstep(0.02,0.18,e)*0.92);
+ }
+ vec3 sky=mix(night,day,uDaylight);
+ gl_FragColor=vec4(sky,0.0);
+}
+)GLSL";
 
-static const char* POST_FS=
-"#version 120\n"
-"uniform sampler2D uTex;\n"
-"uniform vec2 uRes;\n"
-"uniform float uTime;\n"
-"varying vec2 vUV;\n"
-"void main(){\n"
-" vec2 uv=(uRes.y<600.0)?(floor(vUV*uRes)+0.5)/uRes:vUV;\n"
-" vec3 col=texture2D(uTex,uv).rgb;\n"
-" vec3 bl=vec3(0.0);float tw=0.0;\n"
-" for(int i=0;i<8;++i){\n"
-"  float a=float(i)*2.39996;float r=sqrt((float(i)+0.5)/8.0)*8.0;\n"
-"  vec4 s=texture2D(uTex,vUV+vec2(cos(a),sin(a))*r/uRes);\n"
-"  float w=1.0-r/9.0;bl+=s.rgb*s.a*w;tw+=w;\n"
-" }\n"
-" col=clamp(col+bl/tw*1.05,0.0,1.0);\n"
-" float l=dot(col,vec3(0.299,0.587,0.114));\n"
-" col=mix(vec3(l),col,1.16);\n"
-" col=mix(col,col*col*(3.0-2.0*col),0.22);\n"
-" vec2 p=vUV-0.5;\n"
-" col*=1.0-dot(p,p)*0.22;\n"
-" gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);\n"
-"}\n";
+// Post: FXAA, tilt-shift "miniature" depth of field, soft bloom, dreamy colour grade.
+static const char* POST_FS=R"GLSL(#version 120
+uniform sampler2D uTex;
+uniform vec2 uRes;
+uniform float uTime;
+varying vec2 vUV;
+float luma(vec3 c){return dot(c,vec3(0.299,0.587,0.114));}
+vec3 fxaa(vec2 uv,vec2 px){
+ vec3 rgbM=texture2D(uTex,uv).rgb;
+ vec3 rgbNW=texture2D(uTex,uv+vec2(-1.0,-1.0)*px).rgb;
+ vec3 rgbNE=texture2D(uTex,uv+vec2(1.0,-1.0)*px).rgb;
+ vec3 rgbSW=texture2D(uTex,uv+vec2(-1.0,1.0)*px).rgb;
+ vec3 rgbSE=texture2D(uTex,uv+vec2(1.0,1.0)*px).rgb;
+ float lM=luma(rgbM),lNW=luma(rgbNW),lNE=luma(rgbNE),lSW=luma(rgbSW),lSE=luma(rgbSE);
+ float lMin=min(lM,min(min(lNW,lNE),min(lSW,lSE))),lMax=max(lM,max(max(lNW,lNE),max(lSW,lSE)));
+ vec2 dir=vec2(-((lNW+lNE)-(lSW+lSE)),((lNW+lSW)-(lNE+lSE)));
+ float dr=max((lNW+lNE+lSW+lSE)*0.25*0.125,1.0/128.0);
+ float rcp=1.0/(min(abs(dir.x),abs(dir.y))+dr);
+ dir=clamp(dir*rcp,-8.0,8.0)*px;
+ vec3 a=0.5*(texture2D(uTex,uv+dir*(1.0/3.0-0.5)).rgb+texture2D(uTex,uv+dir*(2.0/3.0-0.5)).rgb);
+ vec3 b=a*0.5+0.25*(texture2D(uTex,uv+dir*-0.5).rgb+texture2D(uTex,uv+dir*0.5).rgb);
+ float lb=luma(b);
+ return (lb<lMin||lb>lMax)?a:b;
+}
+void main(){
+ vec2 uv=(uRes.y<600.0)?(floor(vUV*uRes)+0.5)/uRes:vUV;
+ vec2 px=1.0/uRes;
+ float sc=uRes.y/720.0;
+ vec3 col=(uRes.y<600.0)?texture2D(uTex,uv).rgb:fxaa(uv,px);
+ // tilt-shift: sharp band slightly above centre, soft blur toward top and bottom edges
+ float ty=abs(vUV.y-0.46);
+ float blur=smoothstep(0.26,0.60,ty);
+ if(blur>0.01){
+  vec3 acc=col;float wsum=1.0;
+  for(int i=0;i<12;++i){
+   float a=float(i)*2.39996;float r=sqrt((float(i)+0.5)/12.0);
+   vec2 o=vec2(cos(a),sin(a))*r*blur*7.0*sc*px;
+   acc+=texture2D(uTex,uv+o).rgb;wsum+=1.0;
+  }
+  col=mix(col,acc/wsum,smoothstep(0.0,0.5,blur));
+ }
+ // soft glow from emissive alpha + bright snow highlights
+ vec3 bl=vec3(0.0);float tw=0.0;
+ for(int i=0;i<12;++i){
+  float a=float(i)*2.39996;float r=sqrt((float(i)+0.5)/12.0)*10.0*sc;
+  vec4 s=texture2D(uTex,vUV+vec2(cos(a),sin(a))*r*px);
+  float hi=max(luma(s.rgb)-0.95,0.0)*1.6;
+  float w=1.0-r/(11.0*sc);
+  bl+=(s.rgb*(s.a*1.1+hi))*w;tw+=w;
+ }
+ col+=bl/tw*0.80;
+ // grade: gentle filmic S-curve, rich-but-soft saturation, rosy highlights / periwinkle shadows
+ col=clamp(col,0.0,1.4);
+ col=col/(1.0+0.12*col*col)*1.06;
+ float l=luma(col);
+ col=mix(vec3(l),col,1.14);
+ col=mix(col,col*col*(3.0-2.0*col),0.16);
+ col+=vec3(0.020,0.008,0.030)*(1.0-smoothstep(0.0,0.55,l));
+ col*=mix(vec3(1.0),vec3(1.03,1.0,0.97),smoothstep(0.55,1.0,l));
+ vec2 p=vUV-0.5;
+ col*=1.0-dot(p,p)*0.28;
+ gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
+}
+)GLSL";
 
 static const char* DEPTH_VS="#version 120\nuniform mat4 uLight; void main(){ gl_Position=uLight*gl_ModelViewMatrix*gl_Vertex; }";
 static const char* DEPTH_FS="#version 120\nvoid main(){ }";
@@ -2085,9 +2140,9 @@ static GLuint shadowFbo=0,shadowTex=0,rtFbo=0,rtColor=0,rtDepth=0;
 static GLuint progLit=0,progDepth=0,progSky=0,progPost=0;
 static int rtW=0,rtH=0,pixMode=3;static const int pixModes[]={270,360,540,0};
 static bool fancy=false;
-static constexpr int SHADOW_SIZE=1024;static const float SHADOW_HALF=22.0f;
+static constexpr int SHADOW_SIZE=2048;static const float SHADOW_HALF=26.0f;static bool shadowsOn=true;
 static float sunX=-.62f,sunY=.46f,sunZ=.30f;
-static float FOG_COL[3]={.52f,.64f,.80f};
+static float FOG_COL[3]={.80f,.88f,.97f};
 
 static void matMul(const GLfloat*a,const GLfloat*b,GLfloat*r){
  for(int c=0;c<4;++c)for(int row=0;row<4;++row){r[c*4+row]=0;for(int k=0;k<4;++k)r[c*4+row]+=a[k*4+row]*b[c*4+k];}
@@ -2455,6 +2510,12 @@ static void render(){
  glViewport(0,0,SHADOW_SIZE,SHADOW_SIZE);
  glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);glDisable(GL_BLEND);
  glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);glClearDepth(1.0);glClear(GL_DEPTH_BUFFER_BIT);
+ if(shadowsOn){
+  pUseProgram(progDepth);pUniformMatrix4fv(pGetUniformLocation(progDepth,"uLight"),1,GL_FALSE,lightVP);
+  glMatrixMode(GL_MODELVIEW);glLoadIdentity();
+  glCallList(listWorld);drawCharacters();
+  pUseProgram(0);
+ }
  glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
 // ---- main pass into the low-res target
  pBindFramebuffer(K_FB,rtFbo);glViewport(0,0,rtW,rtH);glClearColor(FOG_COL[0],FOG_COL[1],FOG_COL[2],0);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
@@ -2484,7 +2545,7 @@ static void render(){
  pUniform3f(pGetUniformLocation(progLit,"uLightDir"),ld[0],ld[1],ld[2]);pUniform3f(pGetUniformLocation(progLit,"uUp"),uv[0],uv[1],uv[2]);
  pUniform3f(pGetUniformLocation(progLit,"uFogCol"),FOG_COL[0],FOG_COL[1],FOG_COL[2]);
  pUniform1f(pGetUniformLocation(progLit,"uDaylight"),daylight);
- pUniform1f(pGetUniformLocation(progLit,"uFogDen"),.034f);pUniform1f(pGetUniformLocation(progLit,"uTime"),gTime);
+ pUniform1i(pGetUniformLocation(progLit,"uUseShadow"),shadowsOn?1:0);pUniform1f(pGetUniformLocation(progLit,"uFogDen"),.018f);pUniform1f(pGetUniformLocation(progLit,"uTime"),gTime);
  pUniform1f(pGetUniformLocation(progLit,"uShadowTexel"),1.0f/SHADOW_SIZE);pUniform1i(pGetUniformLocation(progLit,"uShadow"),0);pUniform1i(pGetUniformLocation(progLit,"uAlbedo"),1);
  // nearest 8 lights, converted to view space
  {
@@ -2540,7 +2601,7 @@ static void updateDayLighting(){
  sunY=std::sin(a);sunX=-.78f*std::cos(a);sunZ=.34f;
  daylight=sstep(-.16f,.20f,sunY);
  float night=1.0f-daylight;
- FOG_COL[0]=.42f*daylight+.055f*night;FOG_COL[1]=.49f*daylight+.065f*night;FOG_COL[2]=.60f*daylight+.12f*night;
+ FOG_COL[0]=.80f*daylight+.09f*night;FOG_COL[1]=.88f*daylight+.10f*night;FOG_COL[2]=.97f*daylight+.22f*night;
 }
 static void update(float dt){
  dt=std::clamp(dt,0.0f,.05f);gTime+=dt;
@@ -2720,6 +2781,7 @@ static LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l){
   if(w<256)keys[w]=true;
   if(!interiorActive){if(w=='1')playerSpecies=SPECIES_CAT;if(w=='2')playerSpecies=SPECIES_BEAR;if(w=='3')playerSpecies=SPECIES_BUNNY;}
   if(w=='P')pixMode=(pixMode+1)%4;              // cycle internal resolution: 270 / 360 / 540 / native
+  if(w=='O')shadowsOn=!shadowsOn;                // toggle soft shadows
   if(w==VK_ESCAPE)running=false;
   return 0;
  case WM_KEYUP:if(w<256)keys[w]=false;return 0;
