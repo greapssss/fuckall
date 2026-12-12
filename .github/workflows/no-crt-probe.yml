@@ -1,0 +1,129 @@
+name: No-CRT x86 probe
+
+on:
+  push:
+    branches: ['experiment/size-techniques']
+    paths:
+      - "deadzone/**"
+      - ".github/workflows/no-crt-probe.yml"
+  workflow_dispatch:
+
+jobs:
+  no-crt:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate plain and compacted no-CRT sources
+        shell: pwsh
+        run: |
+          python deadzone/tools/make_nocrt_candidate.py deadzone/main.cpp deadzone/main.nocrt.cpp
+          if ($LASTEXITCODE -ne 0) { throw 'Plain no-CRT source generation failed' }
+          python deadzone/tools/static_primitive_bytecode.py deadzone/main.cpp deadzone/main.static-primitives.cpp
+          if ($LASTEXITCODE -ne 0) { throw 'Static primitive bytecode generation failed' }
+          python deadzone/tools/make_nocrt_candidate.py deadzone/main.static-primitives.cpp deadzone/main.static-primitives.nocrt.cpp
+          if ($LASTEXITCODE -ne 0) { throw 'Compacted no-CRT source generation failed' }
+          python deadzone/tools/make_nocrt_candidate.py deadzone/main.static-primitives.cpp deadzone/main.static-primitives.nocrt-ltcg.cpp --split-runtime
+          if ($LASTEXITCODE -ne 0) { throw 'Split-runtime LTCG source generation failed' }
+      - name: Configure plain no-CRT x86 build
+        shell: pwsh
+        run: |
+          cmake -S deadzone -B build-nocrt -A Win32 -DDEADZONE_NOCRT=ON "-DDEADZONE_SOURCE:FILEPATH=main.nocrt.cpp" -DCMAKE_BUILD_TYPE=Release
+          if ($LASTEXITCODE -ne 0) { throw 'Plain no-CRT candidate configure failed' }
+      - name: Verify no-CRT compile/link settings
+        shell: pwsh
+        run: |
+          Select-String -Path build-nocrt/DEADZONE.vcxproj -Pattern 'RuntimeLibrary|AdditionalOptions|AdditionalDependencies'
+      - name: Build plain no-CRT candidate
+        shell: pwsh
+        run: |
+          cmake --build build-nocrt --config Release --parallel --verbose
+          if ($LASTEXITCODE -ne 0) { throw 'Plain no-CRT candidate build failed' }
+      - name: Configure geometry-compacted no-CRT x86 build
+        shell: pwsh
+        run: |
+          cmake -S deadzone -B build-nocrt-geom -A Win32 -DDEADZONE_NOCRT=ON "-DDEADZONE_SOURCE:FILEPATH=main.static-primitives.nocrt.cpp" -DCMAKE_BUILD_TYPE=Release
+          if ($LASTEXITCODE -ne 0) { throw 'Compacted no-CRT candidate configure failed' }
+      - name: Build geometry-compacted no-CRT candidate
+        shell: pwsh
+        run: |
+          cmake --build build-nocrt-geom --config Release --parallel --verbose
+          if ($LASTEXITCODE -ne 0) { throw 'Compacted no-CRT candidate build failed' }
+      - name: Try split-runtime LTCG no-CRT candidate
+        id: ltcg-probe
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          cmake -S deadzone -B build-nocrt-ltcg -A Win32 -DDEADZONE_NOCRT=ON -DDEADZONE_NOCRT_LTCG=ON "-DDEADZONE_SOURCE:FILEPATH=main.static-primitives.nocrt-ltcg.cpp" -DCMAKE_BUILD_TYPE=Release
+          if ($LASTEXITCODE -ne 0) { throw 'Split-runtime LTCG configure failed' }
+          cmake --build build-nocrt-ltcg --config Release --parallel --verbose
+          if ($LASTEXITCODE -ne 0) { throw 'Split-runtime LTCG build failed' }
+      - name: Report sizes and inspect PE imports
+        shell: pwsh
+        run: |
+          $vsRoot = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+          $vswhere = Join-Path $vsRoot 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vsPath = & $vswhere -latest -products '*' -property installationPath
+          if (-not $vsPath) { throw 'Could not locate Visual Studio installation' }
+          $msvcRoot = Join-Path $vsPath 'VC\Tools\MSVC'
+          $dumpbinItem = Get-ChildItem $msvcRoot -Filter dumpbin.exe -Recurse |
+            Where-Object { $_.FullName -like '*\Hostx64\x86\dumpbin.exe' } |
+            Select-Object -First 1
+          if (-not $dumpbinItem) { throw 'Could not locate x86 dumpbin.exe' }
+          $plain = Get-Item build-nocrt/Release/DEADZONE.exe
+          $compact = Get-Item build-nocrt-geom/Release/DEADZONE.exe
+          Write-Host ("Plain no-CRT: {0:N0} bytes ({1:N2} KiB)" -f $plain.Length, ($plain.Length / 1KB))
+          Write-Host ("Geometry + no-CRT: {0:N0} bytes ({1:N2} KiB)" -f $compact.Length, ($compact.Length / 1KB))
+          Write-Host ("Geometry saving: {0:N0} bytes" -f ($plain.Length - $compact.Length))
+          $candidates = @($plain.FullName,$compact.FullName)
+          $ltcgPath = 'build-nocrt-ltcg/Release/DEADZONE.exe'
+          if (Test-Path $ltcgPath) {
+            $ltcg = Get-Item $ltcgPath
+            Write-Host ("Geometry + no-CRT + LTCG: {0:N0} bytes ({1:N2} KiB)" -f $ltcg.Length, ($ltcg.Length / 1KB))
+            Write-Host ("LTCG saving vs no-LTCG geometry: {0:N0} bytes" -f ($compact.Length - $ltcg.Length))
+            $candidates += $ltcg.FullName
+          } else {
+            Write-Warning 'Split-runtime LTCG candidate did not build; non-LTCG control builds remain valid.'
+          }
+          foreach ($candidate in $candidates) {
+            Write-Host ("--- Imports: {0} ---" -f $candidate)
+            $imports = & $dumpbinItem.FullName /imports $candidate
+            if ($LASTEXITCODE -ne 0) { throw 'dumpbin import inspection failed' }
+            $imports
+            if (($imports -join [Environment]::NewLine) -match '(?i)VCRUNTIME|MSVCRT|api-ms-win-crt|ucrtbase') {
+              throw "CRT DLL imports remain in $candidate"
+            }
+          }
+          & $dumpbinItem.FullName /headers $compact.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'dumpbin header inspection failed' }
+      - name: Pack CRT-free LTCG executable with UPX
+        if: ${{ success() && hashFiles('build-nocrt-ltcg/Release/DEADZONE.exe') != '' }}
+        shell: pwsh
+        run: |
+          $release = Invoke-RestMethod https://api.github.com/repos/upx/upx/releases/latest
+          $asset = $release.assets | Where-Object { $_.name -match 'win64.*\.zip$' } | Select-Object -First 1
+          if (-not $asset) { throw 'Official UPX win64 release asset not found' }
+          Invoke-WebRequest $asset.browser_download_url -OutFile upx.zip
+          Expand-Archive upx.zip -DestinationPath upx -Force
+          $upxExe = Get-ChildItem upx -Filter upx.exe -Recurse | Select-Object -First 1
+          if (-not $upxExe) { throw 'UPX executable missing from archive' }
+          Copy-Item build-nocrt-ltcg/Release/DEADZONE.exe build-nocrt-ltcg/Release/DEADZONE-no-crt-packed.exe
+          & $upxExe.FullName --best --lzma build-nocrt-ltcg/Release/DEADZONE-no-crt-packed.exe
+          if ($LASTEXITCODE -ne 0) { throw 'UPX compression failed' }
+          & $upxExe.FullName -t build-nocrt-ltcg/Release/DEADZONE-no-crt-packed.exe
+          if ($LASTEXITCODE -ne 0) { throw 'UPX integrity test failed' }
+          $plain = (Get-Item build-nocrt-ltcg/Release/DEADZONE.exe).Length
+          $packed = (Get-Item build-nocrt-ltcg/Release/DEADZONE-no-crt-packed.exe).Length
+          Write-Host ("No-CRT LTCG: {0:N0} bytes; UPX: {1:N0} bytes; saved: {2:N0} bytes ({3:N1}%)" -f $plain,$packed,($plain-$packed),(100.0*($plain-$packed)/$plain))
+      - name: Upload no-CRT candidates
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEADZONE-no-crt-probes
+          path: |
+            build-nocrt/Release/DEADZONE.exe
+            build-nocrt/DEADZONE.map
+            build-nocrt-geom/Release/DEADZONE.exe
+            build-nocrt-geom/DEADZONE.map
+            build-nocrt-ltcg/Release/DEADZONE.exe
+            build-nocrt-ltcg/Release/DEADZONE-no-crt-packed.exe
+            build-nocrt-ltcg/DEADZONE.map
+          if-no-files-found: warn
