@@ -610,10 +610,11 @@ static void buildCharacterMeshes(){
  };
  listSphereHi=makeParamList(16,24,sphereFn);
  listSphereLo=makeParamList(10,14,sphereFn);
- // Dense tapered fur blades, evenly distributed without UV seams.
+ // Short, broad overlapping fur locks. Their bases sit almost on the coat;
+ // the low profile reads as plush fur rather than long detached needles.
  listFurShell=glGenLists(1);glNewList(listFurShell,GL_COMPILE);glBegin(GL_TRIANGLES);
  {
-  const int strands=6200;const float golden=2.39996323f;unsigned int seed=0x6d2b79f5u;
+  const int strands=2600;const float golden=2.39996323f;unsigned int seed=0x6d2b79f5u;
   auto rnd=[&](){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;return float(seed&0x00ffffffu)/16777215.0f;};
   for(int i=0;i<strands;++i){
    float y=1.0f-2.0f*(float(i)+.5f)/float(strands),a=golden*float(i),rr=std::sqrt(std::max(0.0f,1.0f-y*y));
@@ -621,11 +622,12 @@ static void buildCharacterMeshes(){
    if(tl<.001f){tx=1.0f;tz=0.0f;tl=1.0f;}tx/=tl;tz/=tl;
    float fx=-nx*y,fy=1.0f-y*y,fz=-nz*y,fl=std::sqrt(fx*fx+fy*fy+fz*fz);
    if(fl>.001f){fx/=fl;fy/=fl;fz/=fl;}else{fx=tx;fy=0.0f;fz=tz;}
-   float len=.026f+.022f*rnd(),width=.0045f+.0035f*rnd(),bend=.16f+.15f*rnd();
-   float px=nx*1.003f,py=y*1.003f,pz=nz*1.003f;
-   glNormal3f(nx*.82f-tx*.18f,y*.82f,nz*.82f-tz*.18f);glVertex3f(px-tx*width,py,pz-tz*width);
-   glNormal3f(nx*.82f+tx*.18f,y*.82f,nz*.82f+tz*.18f);glVertex3f(px+tx*width,py,pz+tz*width);
-   glNormal3f(nx,y,nz);glVertex3f(px+nx*len+fx*len*bend,py+y*len+fy*len*bend,pz+nz*len+fz*len*bend);
+   float len=.012f+.010f*rnd(),width=.010f+.007f*rnd(),bend=.08f+.10f*rnd();
+   float px=nx*1.0006f,py=y*1.0006f,pz=nz*1.0006f;
+   float tipx=px+nx*len+fx*len*bend,tipy=py+y*len+fy*len*bend,tipz=pz+nz*len+fz*len*bend;
+   glNormal3f(nx,y,nz);glVertex3f(px-tx*width,py,pz-tz*width);
+   glNormal3f(nx,y,nz);glVertex3f(px+tx*width,py,pz+tz*width);
+   glNormal3f(nx,y,nz);glVertex3f(tipx,tipy,tipz);
   }
  }
  glEnd();glEndList();
@@ -1759,7 +1761,7 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  }
  glPushMatrix();glTranslatef(0,1.475f,-.026f);glRotatef(bodyPitch*.22f+idleNod+15.0f,1,0,0);glRotatef(idleLook,0,1,0);
  drawListScaled(headMesh,0,0,0,hx,hy,hz,headR,headG,headB,.965f);
-  if(hiDetail)drawListScaled(listFurShell,0,0,0,hx*1.012f,hy*1.012f,hz*1.012f,headR,headG,headB);
+  if(hiDetail&&!renderingShadowPass)drawListScaled(listFurShell,0,0,0,hx,hy,hz,headR,headG,headB);
  if(bear){
   for(int side=-1;side<=1;side+=2){
    drawListScaled(sph,side*.325f,.385f,-.005f,.088f,.088f,.075f,furR*.94f,furG*.94f,furB*.94f,.965f);
@@ -2007,10 +2009,6 @@ uniform vec3 uLampPos[8],uLampCol[8];
 varying vec4 vShadow,vColor;
 varying vec3 vNormal,vPos,vWorld,vFurCoord,vFurT,vFurB,vFurNObj;
 varying vec2 vUV;
-float furHeight(vec3 p){
- float flow=p.y*148.0+p.x*31.0+sin(p.z*34.0+p.x*8.0)*1.15;
- return sin(flow)*0.0017+sin(flow*2.13+p.z*42.0)*0.00048+sin(p.x*63.0+sin(p.y*39.0+p.z*17.0))*0.00028;
-}
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 float shadowTerm(float ndl){
@@ -2034,15 +2032,6 @@ float shadowTerm(float ndl){
 }
 void main(){
  vec3 n=normalize(vNormal+vec3(0.0,0.0001,0.0));
-  bool fur=vColor.a>0.955&&vColor.a<0.975;
-  if(fur){
-   float e=0.006;
-   vec3 ot=normalize(cross(vFurNObj,abs(vFurNObj.y)<0.90?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0)));
-   vec3 ob=normalize(cross(vFurNObj,ot));
-   float dhT=(furHeight(vFurCoord+ot*e)-furHeight(vFurCoord-ot*e))/(2.0*e);
-   float dhB=(furHeight(vFurCoord+ob*e)-furHeight(vFurCoord-ob*e))/(2.0*e);
-   n=normalize(n-(dhT*vFurT+dhB*vFurB)*0.34);
-  }
  float dist=length(vPos);
  vec3 col;
  float emis=vColor.a<0.95?(1.0-vColor.a):0.0;
@@ -2214,7 +2203,7 @@ static const char* POST_VS="#version 120\nvarying vec2 vUV; void main(){ gl_Posi
 static GLuint shadowFbo=0,shadowTex=0,rtFbo=0,rtColor=0,rtDepth=0;
 static GLuint progLit=0,progDepth=0,progSky=0,progPost=0;
 static int rtW=0,rtH=0,pixMode=3;static const int pixModes[]={270,360,540,0};
-static bool fancy=false;
+static bool fancy=false;static bool renderingShadowPass=false;
 static constexpr int SHADOW_SIZE=2048;static const float SHADOW_HALF=26.0f;static bool shadowsOn=true;
 static float sunX=-.62f,sunY=.46f,sunZ=.30f;
 static float FOG_COL[3]={.80f,.88f,.97f};
@@ -2606,7 +2595,7 @@ static void render(){
  if(shadowsOn){
   pUseProgram(progDepth);pUniformMatrix4fv(pGetUniformLocation(progDepth,"uLight"),1,GL_FALSE,lightVP);
   glMatrixMode(GL_MODELVIEW);glLoadIdentity();
-  glCallList(listWorld);drawCharacters();
+  glCallList(listWorld);renderingShadowPass=true;drawCharacters();renderingShadowPass=false;
   pUseProgram(0);
  }
  glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
