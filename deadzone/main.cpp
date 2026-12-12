@@ -772,10 +772,10 @@ static void facetedBall(float x,float y,float z,float sx,float sy,float sz,float
 struct TreeInfo{float x,z,s;};
 static TreeInfo trees[210];
 static int treeCount=0;
-static float lightsW[13*6]; // x,y,z,r,g,b per light (world)
+static float lightsW[24*6]; // x,y,z,r,g,b per light (world)
 static int lightCount=0;
 static void addWorldLight(float x,float y,float z,float r,float g,float b){
- if(lightCount>=13)return;
+ if(lightCount>=24)return;
  float*L=&lightsW[lightCount++*6];L[0]=x;L[1]=y;L[2]=z;L[3]=r;L[4]=g;L[5]=b;
 }
 
@@ -1026,6 +1026,7 @@ static void drawShop(const CityBlock&B,int index){
   float lx=B.x+side*(W*.46f);
   cube(lx,y+2.65f,fz+.18f,.06f,.06f,.26f,.18f,.20f,.22f);
   cube(lx,y+2.42f,fz+.28f,.18f,.28f,.18f,1.0f,.76f,.38f,.10f);
+  addWorldLight(lx,y+2.42f,fz+.28f,.92f,.62f,.34f);
   cube(lx,y+2.58f,fz+.28f,.24f,.06f,.24f,.18f,.20f,.22f);
  }
  // Shop-specific sculpted rooftop emblems & exterior furniture/props.
@@ -1980,7 +1981,7 @@ float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
 float shadowTerm(float ndl){
  vec3 q=vShadow.xyz/vShadow.w*0.5+0.5;
  if(q.x<=0.0||q.x>=1.0||q.y<=0.0||q.y>=1.0||q.z>=1.0)return 1.0;
- float bias=0.0016+0.0026*(1.0-clamp(ndl,0.0,1.0));
+ float bias=0.0015+0.0024*(1.0-clamp(ndl,0.0,1.0));
  // Fixed Poisson orientation avoids per-pixel rotation noise and shimmer.
  const float ca=0.9238795,sa=0.3826834;
  float s=0.0;
@@ -1989,7 +1990,7 @@ float shadowTerm(float ndl){
   float r=sqrt((float(i)+0.5)/8.0);
   float a=float(i)*2.39996;
   vec2 d=vec2(cos(a),sin(a))*r;
-  vec2 o=vec2(d.x*ca-d.y*sa,d.x*sa+d.y*ca)*uShadowTexel*2.8;
+  vec2 o=vec2(d.x*ca-d.y*sa,d.x*sa+d.y*ca)*uShadowTexel*3.05;
   s+=(q.z-bias<=texture2D(uShadow,q.xy+o).r)?1.0:0.0;
  }
  s*=0.125;
@@ -2025,7 +2026,7 @@ void main(){
   float ramp=mix(wrap,smoothstep(0.02,0.62,ndl),0.45);
   // hemisphere: pale periwinkle sky from above, rosy snow bounce from below
   vec3 skyTop=mix(vec3(0.34,0.38,0.66),vec3(0.86,0.90,1.00),day);
-  vec3 bounce=mix(vec3(0.20,0.18,0.32),vec3(0.90,0.84,0.94),day);
+  vec3 bounce=mix(vec3(0.22,0.20,0.36),vec3(0.92,0.87,0.97),day);
   vec3 amb=mix(bounce,skyTop,smoothstep(0.02,0.98,up))*mix(0.62,0.70,day);
   // Cheap hemisphere cavity approximation: undersides and tight folds receive less ambient fill.
   float cavity=1.0-0.13*pow(1.0-up,2.0);
@@ -2033,7 +2034,7 @@ void main(){
   vec3 sunCol=mix(vec3(0.30,0.34,0.62),vec3(1.00,0.94,0.82),day)*mix(0.29,0.40,day);
   vec3 light=amb+sunCol*ramp*lit;
   // shadows become soft lavender instead of dead grey
-  light+=vec3(0.09,0.065,0.15)*(1.0-ramp*lit)*(0.4+0.6*day);
+  light+=vec3(0.105,0.080,0.18)*(1.0-ramp*lit)*(0.4+0.6*day);
   for(int i=0;i<8;++i){
    vec3 d=uLampPos[i]-vPos;float r=length(d);
    float at=1.0/(1.0+r*r*0.16)*(1.0-smoothstep(7.0,14.0,r));
@@ -2179,11 +2180,11 @@ void main(){
  for(int i=0;i<12;++i){
   float ang=float(i)*2.39996;float rad=sqrt((float(i)+0.5)/12.0)*10.0*sc;
   vec4 sampleCol=texture2D(uTex,vUV+vec2(cos(ang),sin(ang))*rad*px);
-  float hi=max(luma(sampleCol.rgb)-0.95,0.0)*1.6;
+  float hi=max(luma(sampleCol.rgb)-0.93,0.0)*1.45;
   float weight=1.0-rad/(11.0*sc);
   bloom+=(sampleCol.rgb*(sampleCol.a*1.1+hi))*weight;total+=weight;
  }
- col+=bloom/max(total,0.001)*0.72;
+ col+=bloom/max(total,0.001)*0.78;
  // Stronger PS1-era grade: warm mids, cool shadows, denser contrast and restrained chroma.
  col=max(col,vec3(0.0));
  col=col/(1.0+0.18*col*col)*1.10;
@@ -2619,11 +2620,11 @@ static void render(){
  pUniform3f(pGetUniformLocation(progLit,"uLightDir"),ld[0],ld[1],ld[2]);pUniform3f(pGetUniformLocation(progLit,"uUp"),uv[0],uv[1],uv[2]);
  pUniform3f(pGetUniformLocation(progLit,"uFogCol"),FOG_COL[0],FOG_COL[1],FOG_COL[2]);
  pUniform1f(pGetUniformLocation(progLit,"uDaylight"),daylight);
- pUniform1i(pGetUniformLocation(progLit,"uUseShadow"),shadowsOn?1:0);pUniform1f(pGetUniformLocation(progLit,"uFogDen"),.018f);pUniform1f(pGetUniformLocation(progLit,"uTime"),gTime);
+ pUniform1i(pGetUniformLocation(progLit,"uUseShadow"),shadowsOn?1:0);pUniform1f(pGetUniformLocation(progLit,"uFogDen"),.0165f+.0055f*(1.0f-daylight));pUniform1f(pGetUniformLocation(progLit,"uTime"),gTime);
  pUniform1f(pGetUniformLocation(progLit,"uShadowTexel"),1.0f/SHADOW_SIZE);pUniform1i(pGetUniformLocation(progLit,"uShadow"),0);pUniform1i(pGetUniformLocation(progLit,"uAlbedo"),1);
  // nearest 8 lights, converted to view space
  {
-  int n=lightCount;bool used[13]={};float lp[24]{},lc[24]{};
+  int n=lightCount;bool used[24]={};float lp[24]{},lc[24]{};
   for(int k=0;k<8&&k<n;++k){
    int best=-1;float bestD=1.0e30f;
    for(int i=0;i<n;++i)if(!used[i]){float dx=lightsW[i*6]-camX,dz=lightsW[i*6+2]-camZ,d2=dx*dx+dz*dz;if(d2<bestD){bestD=d2;best=i;}}
