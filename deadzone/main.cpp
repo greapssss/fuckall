@@ -324,8 +324,8 @@ static float terrainHeight(float x,float z){
  return 0.12f+(h-0.12f)*w;
 }
 static float snowDepth(float x,float z){
- float broad=0.47f+0.055f*std::sin(x*.24f+std::sin(z*.16f))*std::cos(z*.21f-x*.09f);
- float ripples=0.018f*std::sin(x*.51f+z*.29f)*std::cos(z*.43f-x*.21f);
+ float broad=0.47f+0.028f*std::sin(x*.20f+std::sin(z*.14f))*std::cos(z*.18f-x*.08f);
+ float ripples=0.006f*std::sin(x*.38f+z*.22f)*std::cos(z*.31f-x*.16f);
  float d=std::max(0.40f,broad+ripples);
  float edge=.08f*std::sin(x*.73f+z*.41f)*std::sin(z*.57f-x*.29f);return d-0.11f*(1.0f-sstep(1.05f+edge,2.55f+edge,pathDist(x,z)));
 }
@@ -2003,18 +2003,6 @@ float shadowTerm(float ndl){
 }
 void main(){
  vec3 n=normalize(vNormal+vec3(0.0,0.0001,0.0));
- // Alpha 0.965 marks the prototype bear/cat fur material; no extra texture or geometry.
- if(vColor.a>0.955&&vColor.a<0.975){
-  vec2 fp=vWorld.xz;
-  float fibers=sin(vWorld.y*34.0+vWorld.x*7.0+vWorld.z*5.0+sin(fp.x*9.0+fp.y*7.0)*1.6);
-  float clump=vnoise(fp*18.0+vWorld.y*3.0);
-  float furHeight=fibers*0.010+ (clump-0.5)*0.009;
-  vec3 dp1=dFdx(vPos),dp2=dFdy(vPos);
-  float dh1=dFdx(furHeight),dh2=dFdy(furHeight);
-  vec3 r1=cross(dp2,n),r2=cross(n,dp1);
-  float det=dot(dp1,r1);
-  if(abs(det)>0.00001)n=normalize(n-(dh1*r1+dh2*r2)/det*0.16);
- }
  float dist=length(vPos);
  vec3 col;
  float emis=vColor.a<0.95?(1.0-vColor.a):0.0;
@@ -2052,13 +2040,6 @@ void main(){
   float fres=pow(1.0-max(dot(n,viewDir),0.0),2.6);
   light+=mix(vec3(0.12,0.14,0.25),vec3(0.24,0.28,0.38),day)*fres*(0.40+0.60*up);
   vec3 base=vColor.rgb;
-  if(vColor.a>0.955&&vColor.a<0.975){
-   vec2 fp=vWorld.xz;
-   float fibers=sin(vWorld.y*34.0+vWorld.x*7.0+vWorld.z*5.0+sin(fp.x*9.0+fp.y*7.0)*1.6);
-   float clump=vnoise(fp*18.0+vWorld.y*3.0);
-   float furTone=0.985+fibers*0.018+(clump-0.5)*0.035;
-   base*=furTone;
-  }
   if(vColor.a>0.980&&vColor.a<0.997)base*=texture2D(uAlbedo,vUV).rgb;
   if(uMode==0&&vWorld.y>2.15){
    float capNoise=vnoise(vWorld.xz*1.9+vec2(2.7,8.1));
@@ -2066,13 +2047,13 @@ void main(){
    base=mix(base,vec3(0.91,0.96,1.0),cap*0.82);
   }
   if(uMode==0){
-   float variation=vnoise(vWorld.xz*0.63+vec2(13.2,4.7));
-   base*=mix(0.975,1.025,variation);
+   float variation=vnoise(vWorld.xz*0.42+vec2(13.2,4.7));
+   base*=mix(0.992,1.008,variation);
   }
   if(uMode==1){
    // soft drifts: pale blue in the hollows, creamy white on the crests
-   float m=vnoise(vWorld.xz*0.22)*0.5+vnoise(vWorld.xz*0.85+4.0)*0.32+vnoise(vWorld.xz*2.6)*0.18;
-   base*=mix(vec3(0.90,0.94,1.00),vec3(1.0,0.995,0.985),smoothstep(0.25,0.75,m));
+   float m=vnoise(vWorld.xz*0.20)*0.72+vnoise(vWorld.xz*0.58+4.0)*0.28;
+   base*=mix(vec3(0.965,0.978,1.00),vec3(1.0,0.998,0.992),smoothstep(0.22,0.78,m));
   }
   col=base*light;
   if(uMode==1){
@@ -2169,23 +2150,16 @@ void main(){
   float weight=1.0-rad/(11.0*sc);
   bloom+=(sampleCol.rgb*(sampleCol.a*1.1+hi))*weight;total+=weight;
  }
- col+=bloom/max(total,0.001)*0.52;
+ col+=bloom/max(total,0.001)*0.30;
  // Stronger PS1-era grade: warm mids, cool shadows, denser contrast and restrained chroma.
  col=max(col,vec3(0.0));
- col=col/(1.0+0.22*col*col)*1.06;
- float lum=luma(col);
- col=mix(vec3(lum),col,1.08);
- col=mix(col,col*col*(3.0-2.0*col),0.08);
- col+=vec3(0.025,0.009,0.035)*(1.0-smoothstep(0.0,0.62,lum));
- col*=mix(vec3(0.97,0.99,1.04),vec3(1.055,1.015,0.965),smoothstep(0.12,0.88,lum));
- // Fine 6-bit colour steps retain a gentle retro texture without harsh banding.
- vec2 bp=mod(floor(vUV*uRes),4.0);
- float d=(mod(bp.x,2.0)*2.0+mod(bp.y,2.0)*4.0+mod(floor(bp.x/2.0),2.0)*8.0+mod(floor(bp.y/2.0),2.0)*1.0)/16.0-0.46875;
- col=floor(clamp(col,0.0,1.0)*63.0+d*0.28+0.5)/63.0;
- float grain=(hash12(floor(vUV*uRes)+floor(uTime*6.0))-0.5)/300.0;
- col+=grain;
- float scan=0.998+0.002*cos(vUV.y*uRes.y*3.14159);
- col*=scan*(1.0-dot(centered,centered)*0.14);
+ col=col/(1.0+0.14*col*col)*1.04;
+  float lum=luma(col);
+  col=mix(vec3(lum),col,1.045);
+  col+=vec3(0.012,0.008,0.020)*(1.0-smoothstep(0.0,0.68,lum));
+  col*=mix(vec3(0.985,0.995,1.015),vec3(1.035,1.012,0.985),smoothstep(0.12,0.88,lum));
+  // Preserve the low-resolution look without synthetic grain, scanlines or harsh dithering.
+  col*=1.0-dot(centered,centered)*0.055;
  gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
 }
 )GLSL";
