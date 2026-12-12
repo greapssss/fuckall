@@ -394,7 +394,7 @@ static void spike(float bx,float by,float bz,float dx,float dy,float dz,float le
 
  // Smooth procedural character & prop primitives (precompiled into GL display lists at startup
  // so per-frame rendering has zero CPU trig overhead and works on any OpenGL 1.1+ GPU).
-static GLuint listSphereHi=0,listSphereLo=0,listAcHead=0,listCatHead=0,listBearHead=0,listDogHead=0,listRaccoonHead=0,listSquirrelHead=0,listBunnyHead=0,listAcCoat=0,listCapsule=0,listAcEar=0,listTorus=0;
+static GLuint listSphereHi=0,listSphereLo=0,listFurShell=0,listAcHead=0;listCatHead=0,listBearHead=0,listDogHead=0,listRaccoonHead=0,listSquirrelHead=0,listBunnyHead=0,listAcCoat=0,listCapsule=0,listAcEar=0,listTorus=0;
 static GLuint listSquirrelTail=0,listCurvedTail=0,listAwning=0,listPuffFoliage=0,listPineSkirt=0,listSnowCap=0;
 static GLuint listPineTree=0,listRoundTree=0,listLamp=0,listBench=0,listMailbox=0,listSnowman=0,listCar=0;
 
@@ -610,6 +610,25 @@ static void buildCharacterMeshes(){
  };
  listSphereHi=makeParamList(16,24,sphereFn);
  listSphereLo=makeParamList(10,14,sphereFn);
+ // Dense tapered fur blades, evenly distributed without UV seams.
+ listFurShell=glGenLists(1);glNewList(listFurShell,GL_COMPILE);glBegin(GL_TRIANGLES);
+ {
+  const int strands=1900;const float golden=2.39996323f;unsigned int seed=0x6d2b79f5u;
+  auto rnd=[&](){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;return float(seed&0x00ffffffu)/16777215.0f;};
+  for(int i=0;i<strands;++i){
+   float y=1.0f-2.0f*(float(i)+.5f)/float(strands),a=golden*float(i),rr=std::sqrt(std::max(0.0f,1.0f-y*y));
+   float nx=rr*std::cos(a),nz=rr*std::sin(a),tx=-nz,tz=nx,tl=std::sqrt(tx*tx+tz*tz);
+   if(tl<.001f){tx=1.0f;tz=0.0f;tl=1.0f;}tx/=tl;tz/=tl;
+   float fx=-nx*y,fy=1.0f-y*y,fz=-nz*y,fl=std::sqrt(fx*fx+fy*fy+fz*fz);
+   if(fl>.001f){fx/=fl;fy/=fl;fz/=fl;}else{fx=tx;fy=0.0f;fz=tz;}
+   float len=.020f+.020f*rnd(),width=.0032f+.0030f*rnd(),bend=.18f+.16f*rnd();
+   float px=nx*1.003f,py=y*1.003f,pz=nz*1.003f;
+   glNormal3f(nx*.82f-tx*.18f,y*.82f,nz*.82f-tz*.18f);glVertex3f(px-tx*width,py,pz-tz*width);
+   glNormal3f(nx*.82f+tx*.18f,y*.82f,nz*.82f+tz*.18f);glVertex3f(px+tx*width,py,pz+tz*width);
+   glNormal3f(nx,y,nz);glVertex3f(px+nx*len+fx*len*bend,py+y*len+fy*len*bend,pz+nz*len+fz*len*bend);
+  }
+ }
+ glEnd();glEndList();
  // Animal Crossing sculpted chibi head: full soft cheeks, smooth dome, gently flattened face.
  listAcHead=makeParamList(18,28,[](float u,float v,float&x,float&y,float&z){
   float su=std::sin(u),cy=std::cos(u),sv=std::sin(v),cv=std::cos(v);
@@ -1731,14 +1750,16 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  glPushMatrix();glTranslatef(x,interiorActive?.065f:terrainHeight(x,z)+.065f,z);glRotatef(yaw*180.0f/PI,0,1,0);
  glPushMatrix();glTranslatef(0,bounce+breath,0);glRotatef(-bodyPitch,1,0,0);glRotatef(bodySway,0,0,1);
  drawOutfitTorso(ts,hiDetail,oc);
- drawListScaled(sph,0,1.055f*ts,-.012f,.205f*ts,.155f*ts,.180f*ts,furR,furG,furB,(bear||cat)?.965f:1.0f);
+ drawListScaled(sph,0,1.055f*ts,-.012f,.205f*ts,.155f*ts,.180f*ts,furR,furG,furB,.965f);
+  if(hiDetail)drawListScaled(listFurShell,0,1.055f*ts,-.012f,.208f*ts,.158f*ts,.183f*ts,furR,furG,furB);
  if(bagPose>=0.0f){
   glPushMatrix();glTranslatef(-.43f*bagPose,.82f,.315f-.19f*bagPose);
   glRotatef(68.0f*bagPose,0,1,0);glRotatef(15.0f*bagPose,1,0,0);
   drawBackpackMesh(hiDetail);glPopMatrix();
  }
  glPushMatrix();glTranslatef(0,1.475f,-.026f);glRotatef(bodyPitch*.22f+idleNod+15.0f,1,0,0);glRotatef(idleLook,0,1,0);
- drawListScaled(headMesh,0,0,0,hx,hy,hz,headR,headG,headB,(bear||cat)?.965f:1.0f);
+ drawListScaled(headMesh,0,0,0,hx,hy,hz,headR,headG,headB,.965f);
+  if(hiDetail)drawListScaled(listFurShell,0,0,0,hx*1.012f,hy*1.012f,hz*1.012f,headR,headG,headB);
  if(bear){
   for(int side=-1;side<=1;side+=2){
    drawListScaled(sph,side*.325f,.385f,-.005f,.088f,.088f,.075f,furR*.94f,furG*.94f,furB*.94f,.965f);
@@ -2054,6 +2075,7 @@ void main(){
   vec3 halfDir=normalize(l+viewDir);
   float sheen=pow(max(dot(n,halfDir),0.0),18.0)*mix(0.035,0.075,day)*ramp*lit;
   light+=sunCol*sheen;
+   if(fur){float strand=pow(max(dot(normalize(vFurT),halfDir),0.0),42.0);float rim=pow(1.0-max(dot(n,viewDir),0.0),3.0);light+=sunCol*(strand*0.12+rim*0.045);}
   float fres=pow(1.0-max(dot(n,viewDir),0.0),2.6);
   light+=mix(vec3(0.12,0.14,0.25),vec3(0.24,0.28,0.38),day)*fres*(0.40+0.60*up);
   vec3 base=vColor.rgb;
