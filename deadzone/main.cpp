@@ -2157,37 +2157,8 @@ void main(){
  vec2 uv=(uRes.y<600.0)?(floor(vUV*uRes)+0.5)/uRes:vUV;
  float sc=uRes.y/720.0;
  vec3 col=(uRes.y<600.0)?texture2D(uTex,uv).rgb:fxaa(uv,px);
- // Existing miniature-like depth softness, kept very restrained.
- float ty=abs(vUV.y-0.46);
- float blur=smoothstep(0.29,0.64,ty)*0.48;
- if(blur>0.01){
-  vec3 acc=col;float wsum=1.0;
-  for(int i=0;i<8;++i){
-   float ang=float(i)*2.39996;float rad=sqrt((float(i)+0.5)/8.0);
-   vec2 off=vec2(cos(ang),sin(ang))*rad*blur*5.0*sc*px;
-   acc+=texture2D(uTex,uv+off).rgb;wsum+=1.0;
-  }
-  col=mix(col,acc/wsum,smoothstep(0.0,0.5,blur));
- }
- // Very subtle radial lens softness in the outer corners, centre stays crisp.
+ // Keep the full frame in focus; FXAA handles edge smoothing without lens blur.
  vec2 centered=vUV-0.5;
- float edge=max(abs(centered.x),abs(centered.y));
- float corner=smoothstep(0.56,0.88,length(centered)*1.22)*0.28;
- if(corner>0.005){
-  vec2 radial=normalize(centered+vec2(0.00001))*px*(1.4+corner*2.0);
-  vec3 soft=texture2D(uTex,uv+radial).rgb+texture2D(uTex,uv-radial).rgb;
-  soft+=texture2D(uTex,uv+vec2(radial.y,-radial.x)).rgb;
-  soft+=texture2D(uTex,uv-vec2(radial.y,-radial.x)).rgb;
-  soft=(soft+col)/5.0;
-  col=mix(col,soft,corner);
- }
- // Chromatic aberration: only a tiny RGB split near the image boundary.
- float ca=smoothstep(0.43,0.82,length(centered))*1.15;
- vec2 caOff=normalize(centered+vec2(0.00001))*px*ca;
- vec3 split=col;
- split.r=texture2D(uTex,uv+caOff).r;
- split.b=texture2D(uTex,uv-caOff).b;
- col=mix(col,split,0.72);
  // Soft bloom from emissive alpha and bright snow highlights.
  vec3 bloom=vec3(0.0);float total=0.0;
  for(int i=0;i<12;++i){
@@ -2197,23 +2168,23 @@ void main(){
   float weight=1.0-rad/(11.0*sc);
   bloom+=(sampleCol.rgb*(sampleCol.a*1.1+hi))*weight;total+=weight;
  }
- col+=bloom/max(total,0.001)*0.78;
+ col+=bloom/max(total,0.001)*0.52;
  // Stronger PS1-era grade: warm mids, cool shadows, denser contrast and restrained chroma.
  col=max(col,vec3(0.0));
- col=col/(1.0+0.18*col*col)*1.10;
+ col=col/(1.0+0.22*col*col)*1.06;
  float lum=luma(col);
- col=mix(vec3(lum),col,1.18);
- col=mix(col,col*col*(3.0-2.0*col),0.20);
+ col=mix(vec3(lum),col,1.08);
+ col=mix(col,col*col*(3.0-2.0*col),0.08);
  col+=vec3(0.025,0.009,0.035)*(1.0-smoothstep(0.0,0.62,lum));
  col*=mix(vec3(0.97,0.99,1.04),vec3(1.055,1.015,0.965),smoothstep(0.12,0.88,lum));
- // 5-bit channel steps with ordered 4x4 dithering, especially visible in gradients.
+ // Fine 6-bit colour steps retain a gentle retro texture without harsh banding.
  vec2 bp=mod(floor(vUV*uRes),4.0);
  float d=(mod(bp.x,2.0)*2.0+mod(bp.y,2.0)*4.0+mod(floor(bp.x/2.0),2.0)*8.0+mod(floor(bp.y/2.0),2.0)*1.0)/16.0-0.46875;
- col=floor(clamp(col,0.0,1.0)*31.0+d+0.5)/31.0;
- float grain=(hash12(floor(vUV*uRes)+floor(uTime*6.0))-0.5)/150.0;
+ col=floor(clamp(col,0.0,1.0)*63.0+d*0.28+0.5)/63.0;
+ float grain=(hash12(floor(vUV*uRes)+floor(uTime*6.0))-0.5)/300.0;
  col+=grain;
- float scan=0.992+0.008*cos(vUV.y*uRes.y*3.14159);
- col*=scan*(1.0-dot(centered,centered)*0.40);
+ float scan=0.998+0.002*cos(vUV.y*uRes.y*3.14159);
+ col*=scan*(1.0-dot(centered,centered)*0.14);
  gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
 }
 )GLSL";
