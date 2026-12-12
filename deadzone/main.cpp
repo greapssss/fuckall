@@ -394,7 +394,7 @@ static void spike(float bx,float by,float bz,float dx,float dy,float dz,float le
 
  // Smooth procedural character & prop primitives (precompiled into GL display lists at startup
  // so per-frame rendering has zero CPU trig overhead and works on any OpenGL 1.1+ GPU).
-static GLuint listSphereHi=0,listSphereLo=0,listFurShell=0,listAcHead=0;listCatHead=0,listBearHead=0,listDogHead=0,listRaccoonHead=0,listSquirrelHead=0,listBunnyHead=0,listAcCoat=0,listCapsule=0,listAcEar=0,listTorus=0;
+static GLuint listSphereHi=0,listSphereLo=0,listFurShell=0,listAcHead=0,listCatHead=0,listBearHead=0,listDogHead=0,listRaccoonHead=0,listSquirrelHead=0,listBunnyHead=0,listAcCoat=0,listCapsule=0,listAcEar=0,listTorus=0;
 static GLuint listSquirrelTail=0,listCurvedTail=0,listAwning=0,listPuffFoliage=0,listPineSkirt=0,listSnowCap=0;
 static GLuint listPineTree=0,listRoundTree=0,listLamp=0,listBench=0,listMailbox=0,listSnowman=0,listCar=0;
 
