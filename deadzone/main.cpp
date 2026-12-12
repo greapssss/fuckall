@@ -895,8 +895,7 @@ static void drawHouse(int i){
  cube(W*.26f,top+rh*.7f+.4f,-D*.12f,.62f,1.55f,.62f,.66f,.36f,.30f,TEX_A);
  useMatTex(0);
  cube(W*.26f,top+rh*.7f+1.20f,-D*.12f,.76f,.14f,.76f,.95f,.97f,1.0f);
- drawListScaled(listSphereLo,W*.26f,top+rh*.7f+1.52f,-D*.12f,.16f,.14f,.16f,.92f,.94f,.98f);
- drawListScaled(listSphereLo,W*.26f+.10f,top+rh*.7f+1.82f,-D*.12f,.22f,.18f,.22f,.90f,.92f,.96f);
+ // The chimney smoke itself is animated in the frame render pass.
  // Front porch canopy + columns + paneled wood door + lantern.
  useMatTex(texWood);
  cube(0,B+.62f,D*.5f+.03f,1.02f,1.26f,.08f,.44f,.28f,.20f,TEX_A);
@@ -2170,7 +2169,7 @@ void main(){
  float st=step(0.99,hash(c))*smoothstep(0.25,0.65,e)*(0.6+0.4*sin(uTime*3.0+hash(c+3.0)*50.0))*(1.0-uDaylight);
  night+=vec3(st);
  // day: powder blue zenith melting into a creamy peach horizon (storybook winter sky)
- vec3 zen=vec3(0.50,0.70,0.97),mid=vec3(0.74,0.86,0.99),hor=vec3(0.97,0.93,0.96);
+ vec3 zen=vec3(0.50,0.70,0.97),mid=vec3(0.74,0.86,0.99),hor=vec3(1.00,0.82,0.87);
  vec3 day=mix(hor,mid,smoothstep(0.0,0.22,e));
  day=mix(day,zen,smoothstep(0.18,0.95,e));
  day+=vec3(1.0,0.82,0.62)*(pow(s,6.0)*0.20+pow(s,32.0)*0.18)*(1.0-smoothstep(0.1,0.6,e)*0.5);
@@ -2184,7 +2183,7 @@ void main(){
   cloud+=vec3(1.0,0.86,0.70)*pow(s,6.0)*0.25;
   day=mix(day,cloud,cl*smoothstep(0.02,0.18,e)*0.92);
  }
- day=mix(day,day*vec3(1.035,0.91,0.82),uWarmth*0.72);
+ day=mix(day,day*vec3(1.055,0.89,0.87),uWarmth*0.78);
  vec3 sky=mix(night,day,uDaylight);
  gl_FragColor=vec4(sky,0.0);
 }
@@ -2507,7 +2506,7 @@ static void drawChimneySmoke(){
  for(int i=0;i<NH;++i){
   const House&H=houses[i];float yaw=houseYaw(i),lx=H.w*.26f,lz=-H.d*.12f;
   float x=H.x+std::cos(yaw)*lx+std::sin(yaw)*lz,z=H.z-std::sin(yaw)*lx+std::cos(yaw)*lz;
-  float baseY=snowSurface(H.x,H.z)+.38f+H.h+1.38f;
+  float baseY=snowSurface(H.x,H.z)+.38f+H.h+1.65f*.70f+1.52f;
   for(int p=0;p<3;++p){
    float phase=std::fmod(gTime*.22f+float(i)*.39f+float(p)*.34f,1.0f);
    float drift=phase*(.20f+windStrength*.24f),ss=.075f+phase*.10f;
