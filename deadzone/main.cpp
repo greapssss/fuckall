@@ -1753,7 +1753,7 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  glPushMatrix();glTranslatef(0,bounce+breath,0);glRotatef(-bodyPitch,1,0,0);glRotatef(bodySway,0,0,1);
  drawOutfitTorso(ts,hiDetail,oc);
  drawListScaled(sph,0,1.055f*ts,-.012f,.205f*ts,.155f*ts,.180f*ts,furR,furG,furB,.965f);
-  if(hiDetail)drawListScaled(listFurShell,0,1.055f*ts,-.012f,.208f*ts,.158f*ts,.183f*ts,furR,furG,furB);
+  if(hiDetail&&!renderingShadowPass)drawListScaled(listFurShell,0,1.055f*ts,-.012f,.205f*ts,.155f*ts,.180f*ts,furR,furG,furB);
  if(bagPose>=0.0f){
   glPushMatrix();glTranslatef(-.43f*bagPose,.82f,.315f-.19f*bagPose);
   glRotatef(68.0f*bagPose,0,1,0);glRotatef(15.0f*bagPose,1,0,0);
