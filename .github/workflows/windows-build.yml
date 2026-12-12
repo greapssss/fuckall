@@ -2,7 +2,7 @@ name: Windows build
 
 on:
   push:
-    branches: [main]
+    branches: [main, experiment/model-artwork-repair]
     paths:
       - "deadzone/**"
       - ".github/workflows/windows-build.yml"
