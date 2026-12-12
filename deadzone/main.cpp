@@ -635,7 +635,7 @@ static void buildCharacterMeshes(){
   });
  };
  listCatHead=makeAnimalHead(.34f,.18f,.035f,.025f,.98f,1.04f);       // pointed, tapered jaw
- listBearHead=makeAnimalHead(.04f,.22f,.015f,.18f,1.10f,.94f);      // broad round bear skull
+ listBearHead=makeAnimalHead(.015f,.32f,.005f,.105f,1.20f,.96f);    // broad bear cranium, full cheeks, short muzzle
  listDogHead=makeAnimalHead(.12f,.10f,.025f,.36f,1.02f,1.02f);      // long projecting muzzle
  listRaccoonHead=makeAnimalHead(.18f,.27f,.025f,.14f,1.06f,.99f);   // broad cheek mask
  listSquirrelHead=makeAnimalHead(.27f,.30f,.045f,.06f,1.00f,1.07f);// high forehead, full cheeks
@@ -1723,8 +1723,8 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  const float furB=bear?.28f:(bunny?.80f:(raccoon?.44f:(squirrel?.24f:(dog?.38f:.40f))));
  const float headR=furR*1.025f,headG=furG*1.025f,headB=furB*1.025f;
  const float ts=bear?1.06f:(bunny?.99f:1.0f);
- const float hx=bear?.505f:(bunny?.475f:(dog?.505f:(cat?.475f:.495f)));
- const float hy=bear?.455f:(bunny?.475f:(dog?.465f:(cat?.510f:.475f)));
+ const float hx=bear?.535f:(bunny?.475f:(dog?.505f:(cat?.475f:.495f)));
+ const float hy=bear?.475f:(bunny?.475f:(dog?.465f:(cat?.510f:.475f)));
  const float hz=bear?.440f:(dog?.475f:(cat?.405f:.435f));
  const GLuint headMesh=cat?listCatHead:(bear?listBearHead:(dog?listDogHead:(raccoon?listRaccoonHead:(squirrel?listSquirrelHead:listBunnyHead))));
  glPushMatrix();glTranslatef(x,interiorActive?.065f:terrainHeight(x,z)+.065f,z);glRotatef(yaw*180.0f/PI,0,1,0);
@@ -1740,8 +1740,8 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  drawListScaled(headMesh,0,0,0,hx,hy,hz,headR,headG,headB);
  if(bear){
   for(int side=-1;side<=1;side+=2){
-   drawListScaled(sph,side*.315f,.345f,-.005f,.105f,.105f,.080f,furR*.94f,furG*.94f,furB*.94f);
-   if(hiDetail)drawListScaled(sph,side*.315f,.345f,-.075f,.058f,.058f,.022f,.91f,.70f,.56f);
+   drawListScaled(sph,side*.355f,.365f,-.005f,.078f,.080f,.068f,furR*.94f,furG*.94f,furB*.94f);
+   if(hiDetail)drawListScaled(sph,side*.355f,.365f,-.064f,.041f,.043f,.018f,.91f,.70f,.56f);
   }
  }else if(bunny){
   for(int side=-1;side<=1;side+=2){
@@ -1776,7 +1776,7 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  if(dog){
   drawListScaled(sph,0,-.155f,-.423f,.148f,.102f,.076f,.96f,.88f,.76f);
  }else if(bear||raccoon){
-  drawListScaled(sph,0,-.158f,-.421f,bear?.178f:.112f,bear?.105f:.088f,bear?.080f:.063f,.96f,.88f,.76f);
+  drawListScaled(sph,0,-.145f,-.421f,bear?.205f:.112f,bear?.122f:.088f,bear?.092f:.063f,.96f,.88f,.76f);
  }else{
   for(int side=-1;side<=1;side+=2)
    drawListScaled(sph,side*(squirrel?.070f:.052f),-.174f,-.426f,squirrel?.092f:.070f,squirrel?.073f:.052f,.045f,
@@ -2157,18 +2157,22 @@ void main(){
   bloom+=(sampleCol.rgb*(sampleCol.a*1.1+hi))*weight;total+=weight;
  }
  col+=bloom/max(total,0.001)*0.72;
- // Soft PSX-era colour response: gentle contrast, restrained saturation, fine ordered-looking dither.
- col=clamp(col,0.0,1.4);
- col=col/(1.0+0.12*col*col)*1.06;
+ // Stronger PS1-era grade: warm mids, cool shadows, denser contrast and restrained chroma.
+ col=max(col,vec3(0.0));
+ col=col/(1.0+0.18*col*col)*1.10;
  float lum=luma(col);
- col=mix(vec3(lum),col,1.09);
- col=mix(col,col*col*(3.0-2.0*col),0.13);
- col+=vec3(0.020,0.008,0.030)*(1.0-smoothstep(0.0,0.55,lum));
- col*=mix(vec3(1.0),vec3(1.03,1.0,0.97),smoothstep(0.55,1.0,lum));
- float dither=(hash12(floor(vUV*uRes)+floor(uTime*8.0))-0.5)/190.0;
- col+=dither;
- // Rounded lens vignette.
- col*=1.0-dot(centered,centered)*0.32;
+ col=mix(vec3(lum),col,1.18);
+ col=mix(col,col*col*(3.0-2.0*col),0.20);
+ col+=vec3(0.025,0.009,0.035)*(1.0-smoothstep(0.0,0.62,lum));
+ col*=mix(vec3(0.97,0.99,1.04),vec3(1.055,1.015,0.965),smoothstep(0.12,0.88,lum));
+ // 5-bit channel steps with ordered 4x4 dithering, especially visible in gradients.
+ vec2 bp=mod(floor(vUV*uRes),4.0);
+ float d=(mod(bp.x,2.0)*2.0+mod(bp.y,2.0)*4.0+mod(floor(bp.x/2.0),2.0)*8.0+mod(floor(bp.y/2.0),2.0)*1.0)/16.0-0.46875;
+ col=floor(clamp(col,0.0,1.0)*31.0+d+0.5)/31.0;
+ float grain=(hash12(floor(vUV*uRes)+floor(uTime*6.0))-0.5)/150.0;
+ col+=grain;
+ float scan=0.992+0.008*cos(vUV.y*uRes.y*3.14159);
+ col*=scan*(1.0-dot(centered,centered)*0.40);
  gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
 }
 )GLSL";
