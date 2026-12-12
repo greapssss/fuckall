@@ -1730,17 +1730,17 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  glPushMatrix();glTranslatef(x,interiorActive?.065f:terrainHeight(x,z)+.065f,z);glRotatef(yaw*180.0f/PI,0,1,0);
  glPushMatrix();glTranslatef(0,bounce+breath,0);glRotatef(-bodyPitch,1,0,0);glRotatef(bodySway,0,0,1);
  drawOutfitTorso(ts,hiDetail,oc);
- drawListScaled(sph,0,1.055f*ts,-.012f,.205f*ts,.155f*ts,.180f*ts,furR,furG,furB);
+ drawListScaled(sph,0,1.055f*ts,-.012f,.205f*ts,.155f*ts,.180f*ts,furR,furG,furB,(bear||cat)?.965f:1.0f);
  if(bagPose>=0.0f){
   glPushMatrix();glTranslatef(-.43f*bagPose,.82f,.315f-.19f*bagPose);
   glRotatef(68.0f*bagPose,0,1,0);glRotatef(15.0f*bagPose,1,0,0);
   drawBackpackMesh(hiDetail);glPopMatrix();
  }
  glPushMatrix();glTranslatef(0,1.475f,-.026f);glRotatef(bodyPitch*.22f+idleNod+15.0f,1,0,0);glRotatef(idleLook,0,1,0);
- drawListScaled(headMesh,0,0,0,hx,hy,hz,headR,headG,headB);
+ drawListScaled(headMesh,0,0,0,hx,hy,hz,headR,headG,headB,(bear||cat)?.965f:1.0f);
  if(bear){
   for(int side=-1;side<=1;side+=2){
-   drawListScaled(sph,side*.325f,.385f,-.005f,.088f,.088f,.075f,furR*.94f,furG*.94f,furB*.94f);
+   drawListScaled(sph,side*.325f,.385f,-.005f,.088f,.088f,.075f,furR*.94f,furG*.94f,furB*.94f,.965f);
    if(hiDetail)drawListScaled(sph,side*.325f,.385f,-.068f,.043f,.045f,.020f,.91f,.70f,.56f);
   }
  }else if(bunny){
@@ -1763,9 +1763,9 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
    glPushMatrix();glTranslatef(side*(cat?.292f:(raccoon?.305f:.315f)),cat?.355f:.305f,-.005f);
    glRotatef(float(side)*(cat?-12.0f:(raccoon?-25.0f:8.0f)),0,0,1);
    float ew=cat?.112f:(raccoon?.125f:.145f),eh=cat?.315f:(raccoon?.190f:.225f);
-   drawListScaled(listAcEar,0,0,0,ew,eh,ew*.78f,furR,furG,furB);
+   drawListScaled(listAcEar,0,0,0,ew,eh,ew*.78f,furR,furG,furB,cat?.965f:1.0f);
    if(hiDetail)drawListScaled(listAcEar,0,.018f,-ew*.36f,ew*.59f,eh*.70f,ew*.25f,
-                               cat?.96f:.94f,cat?.68f:.77f,cat?.70f:.60f);
+                               cat?.96f:.94f,cat?.68f:.77f,cat?.70f:.60f,1.0f);
    glPopMatrix();
   }
  }
@@ -1997,6 +1997,18 @@ float shadowTerm(float ndl){
 }
 void main(){
  vec3 n=normalize(vNormal+vec3(0.0,0.0001,0.0));
+ // Alpha 0.965 marks the prototype bear/cat fur material; no extra texture or geometry.
+ if(vColor.a>0.955&&vColor.a<0.975){
+  vec2 fp=vWorld.xz;
+  float fibers=sin(vWorld.y*34.0+vWorld.x*7.0+vWorld.z*5.0+sin(fp.x*9.0+fp.y*7.0)*1.6);
+  float clump=vnoise(fp*18.0+vWorld.y*3.0);
+  float furHeight=fibers*0.010+ (clump-0.5)*0.009;
+  vec3 dp1=dFdx(vPos),dp2=dFdy(vPos);
+  float dh1=dFdx(furHeight),dh2=dFdy(furHeight);
+  vec3 r1=cross(dp2,n),r2=cross(n,dp1);
+  float det=dot(dp1,r1);
+  if(abs(det)>0.00001)n=normalize(n-(dh1*r1+dh2*r2)/det*0.16);
+ }
  float dist=length(vPos);
  vec3 col;
  float emis=vColor.a<0.95?(1.0-vColor.a):0.0;
@@ -2027,6 +2039,13 @@ void main(){
   float fres=pow(1.0-max(dot(n,viewDir),0.0),2.6);
   light+=mix(vec3(0.10,0.12,0.22),vec3(0.20,0.24,0.34),day)*fres*(0.35+0.65*up);
   vec3 base=vColor.rgb;
+  if(vColor.a>0.955&&vColor.a<0.975){
+   vec2 fp=vWorld.xz;
+   float fibers=sin(vWorld.y*34.0+vWorld.x*7.0+vWorld.z*5.0+sin(fp.x*9.0+fp.y*7.0)*1.6);
+   float clump=vnoise(fp*18.0+vWorld.y*3.0);
+   float furTone=0.985+fibers*0.018+(clump-0.5)*0.035;
+   base*=furTone;
+  }
   if(vColor.a>0.980&&vColor.a<0.997)base*=texture2D(uAlbedo,vUV).rgb;
   if(uMode==1){
    // soft drifts: pale blue in the hollows, creamy white on the crests
