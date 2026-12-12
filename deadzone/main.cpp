@@ -38,7 +38,7 @@ static float interactionPromptAlpha=0.0f;
 static float controllerMoveX=0.0f,controllerMoveY=0.0f;
 static int width=1280,height=720;
 static float px=0,pz=2,camX=0,camZ=2,camVX=0,camVZ=0,camYaw=0,camYawT=0,facing=0,gTime=0;
-static float worldHour=13.5f,daylight=1.0f,sunWarm=0.0f;static int dayNumber=1;
+static float worldHour=16.8f,daylight=1.0f,sunWarm=0.0f;static int dayNumber=1;
 static bool wardrobeOpen=false,sleepActive=false,sleepSwitched=false;static float sleepTime=0.0f;
 static float cameraViewH=16.0f;               // mouse wheel zoom
 static float moveVX=0,moveVZ=0;
@@ -815,11 +815,11 @@ static void rock(float x,float z,float s){
 }
 static void bush(float x,float z,float s){
  float y=snowSurface(x,z);
- drawListScaled(listPuffFoliage,x,y+.26f*s,z,.56f*s,.44f*s,.54f*s,.18f,.42f,.30f);
- drawListScaled(listPuffFoliage,x-.28f*s,y+.22f*s,z+.14f*s,.38f*s,.34f*s,.38f*s,.21f,.46f,.33f);
- drawListScaled(listPuffFoliage,x+.26f*s,y+.23f*s,z-.10f*s,.36f*s,.32f*s,.36f*s,.17f,.39f,.28f);
+ drawListScaled(listPuffFoliage,x,y+.26f*s,z,.56f*s,.44f*s,.54f*s,.20f,.34f,.31f);
+ drawListScaled(listPuffFoliage,x-.28f*s,y+.22f*s,z+.14f*s,.38f*s,.34f*s,.38f*s,.22f,.38f,.34f);
+ drawListScaled(listPuffFoliage,x+.26f*s,y+.23f*s,z-.10f*s,.36f*s,.32f*s,.36f*s,.19f,.33f,.30f);
  drawListScaled(listPuffFoliage,x,y+.54f*s,z,.46f*s,.16f*s,.44f*s,.95f,.97f,1.0f);
- drawListScaled(listSphereLo,x+.18f*s,y+.36f*s,z+.32f*s,.055f*s,.055f*s,.055f*s,.88f,.20f,.22f);
+ drawListScaled(listSphereLo,x+.18f*s,y+.36f*s,z+.32f*s,.034f*s,.034f*s,.034f*s,.68f,.27f,.32f);
 }
 static void lamp(float x,float z){
  float y=snowSurface(x,z);
@@ -1571,8 +1571,8 @@ static void buildWorld(){
   for(int ti=0;ti<treeCount;++ti){const TreeInfo&t=trees[ti];float dx=x-t.x,dz=z-t.z,d=std::sqrt(dx*dx+dz*dz);blob=std::max(blob,1.0f-sstep(.5f*t.s,1.9f*t.s,d));}
   for(int i=0;i<NH;++i){float dx=x-houses[i].x,dz=z-houses[i].z;float d=std::sqrt(dx*dx+dz*dz);blob=std::max(blob,.9f*(1.0f-sstep(houses[i].w*.5f,houses[i].w*.5f+2.2f,d)));}
   float dark=std::clamp(ao+blob*.20f,0.0f,.40f);
-  float r=.935f,g=.955f,b=.99f;
-  r=r+(.95f-r)*pm;g=g+(.91f-g)*pm;b=b+(.87f-b)*pm;                 // broad, softly irregular packed-snow footpaths
+  float r=.865f,g=.902f,b=.961f;
+  r=r+(.78f-r)*pm;g=g+(.835f-g)*pm;b=b+(.925f-b)*pm;                 // broad, softly irregular packed-snow footpaths
   r=r+(.84f-r)*rd*.85f;g=g+(.86f-g)*rd*.85f;b=b+(.93f-b)*rd*.85f;                 // broad, cold asphalt under thin snow
   float k=1.0f-dark;
   CL(iz,ix)[0]=r*(k-dark*.15f);CL(iz,ix)[1]=g*(k-dark*.05f);CL(iz,ix)[2]=b*(k+dark*.06f);
@@ -1972,8 +1972,18 @@ static void updateFlakes(float dt){
  }
 }
 static void drawFlakes(){
- glPointSize(2.0f);glColor4f(.62f,.68f,.80f,1);glBegin(GL_POINTS);
- for(int i=0;i<NFLAKE;++i)glVertex3fv(flake[i]);glEnd();
+ glPushAttrib(GL_ENABLE_BIT|GL_COLOR_BUFFER_BIT|GL_POINT_BIT|GL_CURRENT_BIT|GL_DEPTH_BUFFER_BIT);
+ glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+ glEnable(GL_POINT_SMOOTH);glHint(GL_POINT_SMOOTH_HINT,GL_NICEST);glDepthMask(GL_FALSE);
+ for(int layer=0;layer<3;++layer){
+  glPointSize(layer==0?1.35f:(layer==1?2.15f:3.1f));
+  float a=layer==0?.48f:(layer==1?.66f:.78f);
+  glColor4f(.70f,.79f,.96f,a);
+  glBegin(GL_POINTS);
+  for(int i=layer;i<NFLAKE;i+=3)glVertex3fv(flake[i]);
+  glEnd();
+ }
+ glDepthMask(GL_TRUE);glPopAttrib();
 }
 
 // ---------------------------------------------------------------- shaders
@@ -2066,9 +2076,8 @@ void main(){
   vec3 halfDir=normalize(l+viewDir);
   float sheen=pow(max(dot(n,halfDir),0.0),18.0)*mix(0.035,0.075,day)*ramp*lit;
   light+=sunCol*sheen;
-   if(fur){float strand=pow(max(dot(normalize(vFurT),halfDir),0.0),42.0);float rim=pow(1.0-max(dot(n,viewDir),0.0),3.0);light+=sunCol*(strand*0.12+rim*0.045);}
   float fres=pow(1.0-max(dot(n,viewDir),0.0),2.6);
-  light+=mix(vec3(0.12,0.14,0.25),vec3(0.24,0.28,0.38),day)*fres*(0.40+0.60*up);
+  vec3 rimCol=mix(vec3(0.30,0.27,0.48),vec3(1.00,0.72,0.52),uWarmth);\n  light+=rimCol*fres*(0.42+0.72*up);
   vec3 base=vColor.rgb;
   if(vColor.a>0.980&&vColor.a<0.997)base*=texture2D(uAlbedo,vUV).rgb;
   if(uMode==0&&vWorld.y>2.15){
