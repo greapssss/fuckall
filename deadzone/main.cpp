@@ -1932,6 +1932,7 @@ static void drawSnowTrail(){
  }
  glDepthFunc(GL_LESS);
 }
+static float windX=0.0f,windZ=0.0f,windStrength=0.0f;
 static const int NFLAKE=460;static float flake[NFLAKE][3];static bool flakesInit=false;
 static void updateFlakes(float dt){
  windStrength=.30f+.48f*(.5f+.5f*std::sin(gTime*.19f)+.22f*std::sin(gTime*.071f+1.7f));
@@ -2202,7 +2203,6 @@ static bool fancy=false;
 static constexpr int SHADOW_SIZE=2048;static const float SHADOW_HALF=26.0f;static bool shadowsOn=true;
 static float sunX=-.62f,sunY=.46f,sunZ=.30f;
 static float FOG_COL[3]={.80f,.88f,.97f};
-static float windX=0.0f,windZ=0.0f,windStrength=0.0f;
 
 static void matMul(const GLfloat*a,const GLfloat*b,GLfloat*r){
  for(int c=0;c<4;++c)for(int row=0;row<4;++row){r[c*4+row]=0;for(int k=0;k<4;++k)r[c*4+row]+=a[k*4+row]*b[c*4+k];}
