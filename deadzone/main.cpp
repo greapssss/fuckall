@@ -2105,48 +2105,70 @@ vec3 fxaa(vec2 uv,vec2 px){
  float dr=max((lNW+lNE+lSW+lSE)*0.25*0.125,1.0/128.0);
  float rcp=1.0/(min(abs(dir.x),abs(dir.y))+dr);
  dir=clamp(dir*rcp,-8.0,8.0)*px;
- vec3 a=0.5*(texture2D(uTex,uv+dir*(1.0/3.0-0.5)).rgb+texture2D(uTex,uv+dir*(2.0/3.0-0.5)).rgb);
- vec3 b=a*0.5+0.25*(texture2D(uTex,uv+dir*-0.5).rgb+texture2D(uTex,uv+dir*0.5).rgb);
- float lb=luma(b);
- return (lb<lMin||lb>lMax)?a:b;
+ vec3 aa=0.5*(texture2D(uTex,uv+dir*(1.0/3.0-0.5)).rgb+texture2D(uTex,uv+dir*(2.0/3.0-0.5)).rgb);
+ vec3 bb=aa*0.5+0.25*(texture2D(uTex,uv+dir*-0.5).rgb+texture2D(uTex,uv+dir*0.5).rgb);
+ float lb=luma(bb);
+ return (lb<lMin||lb>lMax)?aa:bb;
 }
+float hash12(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 void main(){
- vec2 uv=(uRes.y<600.0)?(floor(vUV*uRes)+0.5)/uRes:vUV;
  vec2 px=1.0/uRes;
+ vec2 uv=(uRes.y<600.0)?(floor(vUV*uRes)+0.5)/uRes:vUV;
  float sc=uRes.y/720.0;
  vec3 col=(uRes.y<600.0)?texture2D(uTex,uv).rgb:fxaa(uv,px);
- // tilt-shift: sharp band slightly above centre, soft blur toward top and bottom edges
+ // Existing miniature-like depth softness, kept very restrained.
  float ty=abs(vUV.y-0.46);
- float blur=smoothstep(0.26,0.60,ty);
+ float blur=smoothstep(0.29,0.64,ty)*0.48;
  if(blur>0.01){
   vec3 acc=col;float wsum=1.0;
-  for(int i=0;i<12;++i){
-   float a=float(i)*2.39996;float r=sqrt((float(i)+0.5)/12.0);
-   vec2 o=vec2(cos(a),sin(a))*r*blur*7.0*sc*px;
-   acc+=texture2D(uTex,uv+o).rgb;wsum+=1.0;
+  for(int i=0;i<8;++i){
+   float ang=float(i)*2.39996;float rad=sqrt((float(i)+0.5)/8.0);
+   vec2 off=vec2(cos(ang),sin(ang))*rad*blur*5.0*sc*px;
+   acc+=texture2D(uTex,uv+off).rgb;wsum+=1.0;
   }
   col=mix(col,acc/wsum,smoothstep(0.0,0.5,blur));
  }
- // soft glow from emissive alpha + bright snow highlights
- vec3 bl=vec3(0.0);float tw=0.0;
- for(int i=0;i<12;++i){
-  float a=float(i)*2.39996;float r=sqrt((float(i)+0.5)/12.0)*10.0*sc;
-  vec4 s=texture2D(uTex,vUV+vec2(cos(a),sin(a))*r*px);
-  float hi=max(luma(s.rgb)-0.95,0.0)*1.6;
-  float w=1.0-r/(11.0*sc);
-  bl+=(s.rgb*(s.a*1.1+hi))*w;tw+=w;
+ // Very subtle radial lens softness in the outer corners, centre stays crisp.
+ vec2 centered=vUV-0.5;
+ float edge=max(abs(centered.x),abs(centered.y));
+ float corner=smoothstep(0.56,0.88,length(centered)*1.22)*0.28;
+ if(corner>0.005){
+  vec2 radial=normalize(centered+vec2(0.00001))*px*(1.4+corner*2.0);
+  vec3 soft=texture2D(uTex,uv+radial).rgb+texture2D(uTex,uv-radial).rgb;
+  soft+=texture2D(uTex,uv+vec2(radial.y,-radial.x)).rgb;
+  soft+=texture2D(uTex,uv-vec2(radial.y,-radial.x)).rgb;
+  soft=(soft+col)/5.0;
+  col=mix(col,soft,corner);
  }
- col+=bl/tw*0.80;
- // grade: gentle filmic S-curve, rich-but-soft saturation, rosy highlights / periwinkle shadows
+ // Chromatic aberration: only a tiny RGB split near the image boundary.
+ float ca=smoothstep(0.43,0.82,length(centered))*1.15;
+ vec2 caOff=normalize(centered+vec2(0.00001))*px*ca;
+ vec3 split=col;
+ split.r=texture2D(uTex,uv+caOff).r;
+ split.b=texture2D(uTex,uv-caOff).b;
+ col=mix(col,split,0.72);
+ // Soft bloom from emissive alpha and bright snow highlights.
+ vec3 bloom=vec3(0.0);float total=0.0;
+ for(int i=0;i<12;++i){
+  float ang=float(i)*2.39996;float rad=sqrt((float(i)+0.5)/12.0)*10.0*sc;
+  vec4 sampleCol=texture2D(uTex,vUV+vec2(cos(ang),sin(ang))*rad*px);
+  float hi=max(luma(sampleCol.rgb)-0.95,0.0)*1.6;
+  float weight=1.0-rad/(11.0*sc);
+  bloom+=(sampleCol.rgb*(sampleCol.a*1.1+hi))*weight;total+=weight;
+ }
+ col+=bloom/max(total,0.001)*0.72;
+ // Soft PSX-era colour response: gentle contrast, restrained saturation, fine ordered-looking dither.
  col=clamp(col,0.0,1.4);
  col=col/(1.0+0.12*col*col)*1.06;
- float l=luma(col);
- col=mix(vec3(l),col,1.14);
- col=mix(col,col*col*(3.0-2.0*col),0.16);
- col+=vec3(0.020,0.008,0.030)*(1.0-smoothstep(0.0,0.55,l));
- col*=mix(vec3(1.0),vec3(1.03,1.0,0.97),smoothstep(0.55,1.0,l));
- vec2 p=vUV-0.5;
- col*=1.0-dot(p,p)*0.28;
+ float lum=luma(col);
+ col=mix(vec3(lum),col,1.09);
+ col=mix(col,col*col*(3.0-2.0*col),0.13);
+ col+=vec3(0.020,0.008,0.030)*(1.0-smoothstep(0.0,0.55,lum));
+ col*=mix(vec3(1.0),vec3(1.03,1.0,0.97),smoothstep(0.55,1.0,lum));
+ float dither=(hash12(floor(vUV*uRes)+floor(uTime*8.0))-0.5)/190.0;
+ col+=dither;
+ // Rounded lens vignette.
+ col*=1.0-dot(centered,centered)*0.32;
  gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
 }
 )GLSL";
