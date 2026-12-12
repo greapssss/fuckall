@@ -40,7 +40,7 @@ static int width=1280,height=720;
 static float px=0,pz=2,camX=0,camZ=2,camVX=0,camVZ=0,camYaw=0,camYawT=0,facing=0,gTime=0;
 static float worldHour=16.8f,daylight=1.0f,sunWarm=0.0f;static int dayNumber=1;
 static bool wardrobeOpen=false,sleepActive=false,sleepSwitched=false;static float sleepTime=0.0f;
-static float cameraViewH=16.0f;               // mouse wheel zoom
+static float cameraViewH=15.0f;               // mouse wheel zoom
 static float moveVX=0,moveVZ=0;
 static bool interiorActive=false;
 static int interiorKind=0; // 1 = shop, 2 = rented room, 3 = rented garage
@@ -2045,7 +2045,7 @@ void main(){
  float dist=length(vPos);
  vec3 col;
  float emis=vColor.a<0.95?(1.0-vColor.a):0.0;
- if(uMode==2){col=vColor.rgb;emis=0.25;}
+ if(uMode==2){col=vColor.rgb;emis=vColor.a;}
  else{
   float day=uDaylight;
   vec3 l=normalize(uLightDir);
