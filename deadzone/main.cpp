@@ -38,7 +38,7 @@ static float interactionPromptAlpha=0.0f;
 static float controllerMoveX=0.0f,controllerMoveY=0.0f;
 static int width=1280,height=720;
 static float px=0,pz=2,camX=0,camZ=2,camVX=0,camVZ=0,camYaw=0,camYawT=0,facing=0,gTime=0;
-static float worldHour=13.5f,daylight=1.0f;static int dayNumber=1;
+static float worldHour=13.5f,daylight=1.0f,sunWarm=0.0f;static int dayNumber=1;
 static bool wardrobeOpen=false,sleepActive=false,sleepSwitched=false;static float sleepTime=0.0f;
 static float cameraViewH=16.0f;               // mouse wheel zoom
 static float moveVX=0,moveVZ=0;
@@ -1934,11 +1934,14 @@ static void drawSnowTrail(){
 }
 static const int NFLAKE=460;static float flake[NFLAKE][3];static bool flakesInit=false;
 static void updateFlakes(float dt){
+ windStrength=.30f+.48f*(.5f+.5f*std::sin(gTime*.19f)+.22f*std::sin(gTime*.071f+1.7f));
+ float gust=std::sin(gTime*.31f)+.42f*std::sin(gTime*.73f+2.1f);
+ windX=gust*windStrength;windZ=std::cos(gTime*.23f+1.2f)*windStrength*.48f;
  const float floorY=snowSurface(px,pz)+.08f;
  if(!flakesInit){for(int i=0;i<NFLAKE;++i){flake[i][0]=px+rr(-16,16);flake[i][1]=rr(0,10);flake[i][2]=pz+rr(-16,16);}flakesInit=true;}
  for(int i=0;i<NFLAKE;++i){
   flake[i][1]-=dt*(1.1f+.5f*float(i%5)/4);
-  flake[i][0]+=dt*(.45f+.25f*std::sin(gTime*.7f+i));flake[i][2]+=dt*.12f*std::sin(gTime*.5f+i*1.7f);
+  flake[i][0]+=dt*(windX+.16f*std::sin(gTime*.7f+i));flake[i][2]+=dt*(windZ+.12f*std::sin(gTime*.5f+i*1.7f));
   if(flake[i][1]<floorY){flake[i][1]+=12;}
   if(flake[i][0]<px-16)flake[i][0]+=32;if(flake[i][0]>px+16)flake[i][0]-=32;
   if(flake[i][2]<pz-16)flake[i][2]+=32;if(flake[i][2]>pz+16)flake[i][2]-=32;
@@ -1971,7 +1974,7 @@ static const char* LIT_FS=R"GLSL(#version 120
 uniform sampler2D uShadow,uAlbedo;
 uniform int uMode,uUseShadow;
 uniform vec3 uLightDir,uUp,uFogCol;
-uniform float uFogDen,uTime,uShadowTexel,uDaylight;
+uniform float uFogDen,uTime,uShadowTexel,uDaylight,uWarmth;
 uniform vec3 uLampPos[8],uLampCol[8];
 varying vec4 vShadow,vColor;
 varying vec3 vNormal,vPos,vWorld;
@@ -2031,7 +2034,7 @@ void main(){
   // Cheap hemisphere cavity approximation: undersides and tight folds receive less ambient fill.
   float cavity=1.0-0.13*pow(1.0-up,2.0);
   amb*=cavity;
-  vec3 sunCol=mix(vec3(0.30,0.34,0.62),vec3(1.00,0.94,0.82),day)*mix(0.29,0.40,day);
+  vec3 sunCol=mix(vec3(0.30,0.34,0.62),mix(vec3(1.00,0.94,0.82),vec3(1.00,0.72,0.49),uWarmth*0.78),day)*mix(0.29,0.40,day);
   vec3 light=amb+sunCol*ramp*lit;
   // shadows become soft lavender instead of dead grey
   light+=vec3(0.105,0.080,0.18)*(1.0-ramp*lit)*(0.4+0.6*day);
@@ -2056,6 +2059,15 @@ void main(){
    base*=furTone;
   }
   if(vColor.a>0.980&&vColor.a<0.997)base*=texture2D(uAlbedo,vUV).rgb;
+  if(uMode==0&&vWorld.y>2.15){
+   float capNoise=vnoise(vWorld.xz*1.9+vec2(2.7,8.1));
+   float cap=smoothstep(0.78,0.94,up)*smoothstep(2.15,2.55,vWorld.y)*smoothstep(0.28,0.62,capNoise);
+   base=mix(base,vec3(0.91,0.96,1.0),cap*0.82);
+  }
+  if(uMode==0){
+   float variation=vnoise(vWorld.xz*0.63+vec2(13.2,4.7));
+   base*=mix(0.975,1.025,variation);
+  }
   if(uMode==1){
    // soft drifts: pale blue in the hollows, creamy white on the crests
    float m=vnoise(vWorld.xz*0.22)*0.5+vnoise(vWorld.xz*0.85+4.0)*0.32+vnoise(vWorld.xz*2.6)*0.18;
@@ -2078,7 +2090,7 @@ void main(){
 static const char* SKY_FS=R"GLSL(#version 120
 uniform vec3 uR,uU,uF,uSun,uFogCol;
 uniform vec2 uTan;
-uniform float uTime,uDaylight;
+uniform float uTime,uDaylight,uWarmth;
 varying vec2 vN;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
@@ -2109,6 +2121,7 @@ void main(){
   cloud+=vec3(1.0,0.86,0.70)*pow(s,6.0)*0.25;
   day=mix(day,cloud,cl*smoothstep(0.02,0.18,e)*0.92);
  }
+ day=mix(day,day*vec3(1.035,0.91,0.82),uWarmth*0.72);
  vec3 sky=mix(night,day,uDaylight);
  gl_FragColor=vec4(sky,0.0);
 }
@@ -2218,6 +2231,7 @@ static bool fancy=false;
 static constexpr int SHADOW_SIZE=2048;static const float SHADOW_HALF=26.0f;static bool shadowsOn=true;
 static float sunX=-.62f,sunY=.46f,sunZ=.30f;
 static float FOG_COL[3]={.80f,.88f,.97f};
+static float windX=0.0f,windZ=0.0f,windStrength=0.0f;
 
 static void matMul(const GLfloat*a,const GLfloat*b,GLfloat*r){
  for(int c=0;c<4;++c)for(int row=0;row<4;++row){r[c*4+row]=0;for(int k=0;k<4;++k)r[c*4+row]+=a[k*4+row]*b[c*4+k];}
@@ -2412,6 +2426,24 @@ static void renderInterior(){
   endOverlay();
  }
 }
+static void drawBreathPuff(float x,float z,float yaw,float phase){
+ float cycle=std::fmod(gTime+phase,4.8f);if(cycle>1.65f||daylight<0.08f)return;
+ float t=cycle/1.65f;float alpha=(1.0f-t)*0.20f*(1.0f-daylight*0.55f);
+ float wx=-std::sin(yaw),wz=-std::cos(yaw);
+ glPushMatrix();glTranslatef(x+wx*(.52f+t*.18f)+windX*t*.10f,terrainHeight(x,z)+1.34f+t*.27f,z+wz*(.52f+t*.18f)+windZ*t*.10f);
+ glColor4f(.78f,.86f,.94f,alpha);
+ glPushMatrix();glScalef(.105f+t*.12f,.075f+t*.08f,.095f+t*.10f);glCallList(listSphereLo);glPopMatrix();
+ glPushMatrix();glTranslatef(wx*.10f,.055f,wz*.10f);glScalef(.075f+t*.09f,.055f+t*.07f,.070f+t*.08f);glCallList(listSphereLo);glPopMatrix();
+ glPopMatrix();
+}
+static void drawBreath(){
+ if(interiorActive)return;
+ glPushAttrib(GL_ENABLE_BIT|GL_CURRENT_BIT|GL_DEPTH_BUFFER_BIT|GL_LIGHTING_BIT);
+ glDisable(GL_LIGHTING);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);
+ drawBreathPuff(px,pz,facing,0.0f);
+ for(int i=0;i<TOWN_NPC_COUNT;++i){const TownNPC&n=townNPCs[i];float dx=n.x-camX,dz=n.z-camZ;if(dx*dx+dz*dz<28.0f*28.0f)drawBreathPuff(n.x,n.z,n.yaw,float(i)*.83f);}
+ glDepthMask(GL_TRUE);glPopAttrib();
+}
 static void drawWorld(){
  if(shopSignTexture){
   if(fancy&&pActiveTexture){pActiveTexture(K_TEXTURE1);glBindTexture(GL_TEXTURE_2D,shopSignTexture);pActiveTexture(0x84C0);}
@@ -2602,7 +2634,7 @@ static void render(){
  pUniform3f(pGetUniformLocation(progSky,"uR"),rg[0],rg[1],rg[2]);pUniform3f(pGetUniformLocation(progSky,"uU"),up[0],up[1],up[2]);
  pUniform3f(pGetUniformLocation(progSky,"uF"),fw[0],fw[1],fw[2]);pUniform3f(pGetUniformLocation(progSky,"uSun"),sx,sy,sz);
  pUniform3f(pGetUniformLocation(progSky,"uFogCol"),FOG_COL[0],FOG_COL[1],FOG_COL[2]);
- pUniform1f(pGetUniformLocation(progSky,"uDaylight"),daylight);
+ pUniform1f(pGetUniformLocation(progSky,"uDaylight"),daylight);pUniform1f(pGetUniformLocation(progSky,"uWarmth"),sunWarm);
  pUniform2f(pGetUniformLocation(progSky,"uTan"),tanH*aspect,tanH);pUniform1f(pGetUniformLocation(progSky,"uTime"),gTime);
  glMatrixMode(GL_PROJECTION);glLoadIdentity();glMatrixMode(GL_MODELVIEW);glLoadIdentity();
  glBegin(GL_QUADS);glVertex2f(-1,-1);glVertex2f(1,-1);glVertex2f(1,1);glVertex2f(-1,1);glEnd();
@@ -2619,7 +2651,7 @@ static void render(){
  float ld[3],uv[3];rotV(mv,sx,sy,sz,ld);rotV(mv,0,1,0,uv);
  pUniform3f(pGetUniformLocation(progLit,"uLightDir"),ld[0],ld[1],ld[2]);pUniform3f(pGetUniformLocation(progLit,"uUp"),uv[0],uv[1],uv[2]);
  pUniform3f(pGetUniformLocation(progLit,"uFogCol"),FOG_COL[0],FOG_COL[1],FOG_COL[2]);
- pUniform1f(pGetUniformLocation(progLit,"uDaylight"),daylight);
+ pUniform1f(pGetUniformLocation(progLit,"uDaylight"),daylight);pUniform1f(pGetUniformLocation(progLit,"uWarmth"),sunWarm);
  pUniform1i(pGetUniformLocation(progLit,"uUseShadow"),shadowsOn?1:0);pUniform1f(pGetUniformLocation(progLit,"uFogDen"),.0165f+.0055f*(1.0f-daylight));pUniform1f(pGetUniformLocation(progLit,"uTime"),gTime);
  pUniform1f(pGetUniformLocation(progLit,"uShadowTexel"),1.0f/SHADOW_SIZE);pUniform1i(pGetUniformLocation(progLit,"uShadow"),0);pUniform1i(pGetUniformLocation(progLit,"uAlbedo"),1);
  // nearest 8 lights, converted to view space
@@ -2637,6 +2669,7 @@ static void render(){
  GLint modeLoc=pGetUniformLocation(progLit,"uMode");
  pUniform1i(modeLoc,1);glCallList(listTerrain);
  pUniform1i(modeLoc,0);drawSnowTrail();drawWorld();
+ pUseProgram(0);drawBreath();pUseProgram(progLit);
  pUniform1i(modeLoc,2);drawFlakes();
  pUseProgram(0);
  // ---- post: nearest-neighbour upscale, bloom, grade, dither
@@ -2675,8 +2708,13 @@ static void updateDayLighting(){
  float a=(worldHour-6.0f)*(2.0f*PI/24.0f);
  sunY=std::sin(a);sunX=-.78f*std::cos(a);sunZ=.34f;
  daylight=sstep(-.16f,.20f,sunY);
+ float dawn= sstep(5.4f,6.8f,worldHour)*(1.0f-sstep(8.0f,9.5f,worldHour));
+ float dusk= sstep(16.0f,17.5f,worldHour)*(1.0f-sstep(19.0f,20.5f,worldHour));
+ sunWarm=std::clamp(std::max(dawn,dusk),0.0f,1.0f);
  float night=1.0f-daylight;
- FOG_COL[0]=.80f*daylight+.09f*night;FOG_COL[1]=.88f*daylight+.10f*night;FOG_COL[2]=.97f*daylight+.22f*night;
+ FOG_COL[0]=.80f*daylight+.09f*night+.08f*sunWarm;
+ FOG_COL[1]=.88f*daylight+.10f*night+.025f*sunWarm;
+ FOG_COL[2]=.97f*daylight+.22f*night-.035f*sunWarm;
 }
 static void update(float dt){
  dt=std::clamp(dt,0.0f,.05f);gTime+=dt;
