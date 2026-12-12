@@ -1957,11 +1957,17 @@ static void drawFlakes(){
 static const char* LIT_VS=R"GLSL(#version 120
 uniform mat4 uLight;
 varying vec4 vShadow,vColor;
-varying vec3 vNormal,vPos,vWorld;
+varying vec3 vNormal,vPos,vWorld,vFurCoord,vFurT,vFurB,vFurTObj,vFurBObj;
 varying vec2 vUV;
 void main(){
  vec4 vp=gl_ModelViewMatrix*gl_Vertex;
  vec3 nv=gl_NormalMatrix*gl_Normal;
+ vec3 on=normalize(gl_Normal);
+ vec3 ot=normalize(cross(on,abs(on.y)<0.90?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0)));
+ vec3 ob=normalize(cross(on,ot));
+ vFurCoord=gl_Vertex.xyz;vFurTObj=ot;vFurBObj=ob;
+ vFurT=normalize((gl_ModelViewMatrix*vec4(ot,0.0)).xyz);
+ vFurB=normalize((gl_ModelViewMatrix*vec4(ob,0.0)).xyz);
  vNormal=nv;vPos=vp.xyz;vWorld=gl_Vertex.xyz;
  vColor=gl_Color;vUV=gl_MultiTexCoord0.st;
  vShadow=uLight*vec4(vp.xyz+normalize(nv+vec3(0.0,0.0001,0.0))*0.07,1.0);
@@ -1978,8 +1984,12 @@ uniform vec3 uLightDir,uUp,uFogCol;
 uniform float uFogDen,uTime,uShadowTexel,uDaylight,uWarmth;
 uniform vec3 uLampPos[8],uLampCol[8];
 varying vec4 vShadow,vColor;
-varying vec3 vNormal,vPos,vWorld;
+varying vec3 vNormal,vPos,vWorld,vFurCoord,vFurT,vFurB,vFurTObj,vFurBObj;
 varying vec2 vUV;
+float furHeight(vec3 p){
+ float flow=p.y*148.0+p.x*31.0+sin(p.z*34.0+p.x*8.0)*1.15;
+ return sin(flow)*0.0017+sin(flow*2.13+p.z*42.0)*0.00048+sin(p.x*63.0+sin(p.y*39.0+p.z*17.0))*0.00028;
+}
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 float shadowTerm(float ndl){
@@ -2003,6 +2013,13 @@ float shadowTerm(float ndl){
 }
 void main(){
  vec3 n=normalize(vNormal+vec3(0.0,0.0001,0.0));
+  bool fur=vColor.a>0.955&&vColor.a<0.975;
+  if(fur){
+   float e=0.006;
+   float dhT=(furHeight(vFurCoord+vFurTObj*e)-furHeight(vFurCoord-vFurTObj*e))/(2.0*e);
+   float dhB=(furHeight(vFurCoord+vFurBObj*e)-furHeight(vFurCoord-vFurBObj*e))/(2.0*e);
+   n=normalize(n-(dhT*vFurT+dhB*vFurB)*0.34);
+  }
  float dist=length(vPos);
  vec3 col;
  float emis=vColor.a<0.95?(1.0-vColor.a):0.0;
