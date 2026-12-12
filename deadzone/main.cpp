@@ -38,7 +38,7 @@ static float interactionPromptAlpha=0.0f;
 static float controllerMoveX=0.0f,controllerMoveY=0.0f;
 static int width=1280,height=720;
 static float px=0,pz=2,camX=0,camZ=2,camVX=0,camVZ=0,camYaw=0,camYawT=0,facing=0,gTime=0;
-static float worldHour=16.8f,daylight=1.0f,sunWarm=0.0f;static int dayNumber=1;
+static float worldHour=17.25f,daylight=1.0f,sunWarm=0.0f;static int dayNumber=1;
 static bool wardrobeOpen=false,sleepActive=false,sleepSwitched=false;static float sleepTime=0.0f;
 static float cameraViewH=15.0f;               // mouse wheel zoom
 static float moveVX=0,moveVZ=0;
@@ -313,6 +313,8 @@ static float roadDist(float x,float z){
 static float terrainHeight(float x,float z){
  auto mound=[&](float x0,float z0,float r,float h){float dx=x-x0,dz=z-z0;return h*std::exp(-(dx*dx+dz*dz)/(r*r));};
  float h=0.42f*std::sin(x*0.105f+0.4f)*std::cos(z*0.092f-0.7f)+0.27f*std::sin((x+z)*0.065f)+0.17f*std::cos(x*0.19f-z*0.14f);
+ h+=0.075f*std::sin(x*.46f+z*.31f)*std::cos(z*.39f-x*.22f);
+ h+=mound(-8,-10,3.8f,.30f)+mound(8,-12,4.2f,.34f)+mound(10,2,3.6f,.24f);
  h+=mound(-26,-8,6,1.6f)+mound(28,-20,7,2.0f)+mound(-22,16,7,1.5f)+mound(30,10,6,1.4f)+mound(1,30,5,1.2f);
  h+=mound(-42,-32,13,5.5f)+mound(40,-36,14,6.5f)+mound(2,-54,17,8.0f)+mound(-52,6,12,4.5f)+mound(54,2,12,5.0f);
  float lakeBlend=1.0f-sstep(.72f,1.18f,std::sqrt((x-29.0f)*(x-29.0f)/(8.2f*8.2f)+(z+32.0f)*(z+32.0f)/(6.4f*6.4f)));h=h*(1.0f-lakeBlend)+(-.12f)*lakeBlend;
@@ -610,24 +612,41 @@ static void buildCharacterMeshes(){
  };
  listSphereHi=makeParamList(16,24,sphereFn);
  listSphereLo=makeParamList(10,14,sphereFn);
- // Short, broad overlapping fur locks. Their bases sit almost on the coat;
- // the low profile reads as plush fur rather than long detached needles.
+ // Dense short 3D fur tufts. Three triangular sides create visible volume,
+ // rather than flat single-face needles; all roots sit almost on the undercoat.
  listFurShell=glGenLists(1);glNewList(listFurShell,GL_COMPILE);glBegin(GL_TRIANGLES);
  {
-  const int strands=2600;const float golden=2.39996323f;unsigned int seed=0x6d2b79f5u;
+  const int strands=3600;const float golden=2.39996323f;unsigned int seed=0x6d2b79f5u;
   auto rnd=[&](){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;return float(seed&0x00ffffffu)/16777215.0f;};
   for(int i=0;i<strands;++i){
-   float y=1.0f-2.0f*(float(i)+.5f)/float(strands),a=golden*float(i),rr=std::sqrt(std::max(0.0f,1.0f-y*y));
-   float nx=rr*std::cos(a),nz=rr*std::sin(a),tx=-nz,tz=nx,tl=std::sqrt(tx*tx+tz*tz);
+   float y=1.0f-2.0f*(float(i)+.5f)/float(strands),a=golden*float(i);
+   float rr=std::sqrt(std::max(0.0f,1.0f-y*y)),nx=rr*std::cos(a),nz=rr*std::sin(a);
+   float tx=-nz,tz=nx,tl=std::sqrt(tx*tx+tz*tz);
    if(tl<.001f){tx=1.0f;tz=0.0f;tl=1.0f;}tx/=tl;tz/=tl;
-   float fx=-nx*y,fy=1.0f-y*y,fz=-nz*y,fl=std::sqrt(fx*fx+fy*fy+fz*fz);
-   if(fl>.001f){fx/=fl;fy/=fl;fz/=fl;}else{fx=tx;fy=0.0f;fz=tz;}
-   float len=.012f+.010f*rnd(),width=.010f+.007f*rnd(),bend=.08f+.10f*rnd();
-   float px=nx*1.0006f,py=y*1.0006f,pz=nz*1.0006f;
-   float tipx=px+nx*len+fx*len*bend,tipy=py+y*len+fy*len*bend,tipz=pz+nz*len+fz*len*bend;
-   glNormal3f(nx,y,nz);glVertex3f(px-tx*width,py,pz-tz*width);
-   glNormal3f(nx,y,nz);glVertex3f(px+tx*width,py,pz+tz*width);
-   glNormal3f(nx,y,nz);glVertex3f(tipx,tipy,tipz);
+   float bx=0.0f,by=-rr,bz=0.0f;
+   if(rr>.001f){bx=y*nx/rr;bz=y*nz/rr;}else{bx=1.0f;by=0.0f;}
+   float root=1.00025f+.00085f*rnd(),len=.026f+.022f*rnd(),width=.020f+.013f*rnd();
+   float flow=.10f+.22f*rnd(),phase=rnd()*2.0f*PI;
+   float rx=nx*root,ry=y*root,rz=nz*root;
+   float tipx=rx+nx*len+tx*std::cos(phase)*len*flow+bx*std::sin(phase)*len*flow;
+   float tipy=ry+y*len+by*std::sin(phase)*len*flow;
+   float tipz=rz+nz*len+tz*std::cos(phase)*len*flow+bz*std::sin(phase)*len*flow;
+   for(int face=0;face<3;++face){
+    float a0=phase+2.0f*PI*float(face)/3.0f,a1=phase+2.0f*PI*float(face+1)/3.0f;
+    float p0x=rx+(tx*std::cos(a0)+bx*std::sin(a0))*width;
+    float p0y=ry+by*std::sin(a0)*width;
+    float p0z=rz+(tz*std::cos(a0)+bz*std::sin(a0))*width;
+    float p1x=rx+(tx*std::cos(a1)+bx*std::sin(a1))*width;
+    float p1y=ry+by*std::sin(a1)*width;
+    float p1z=rz+(tz*std::cos(a1)+bz*std::sin(a1))*width;
+    float ux=p1x-p0x,uy=p1y-p0y,uz=p1z-p0z,vx=tipx-p0x,vy=tipy-p0y,vz=tipz-p0z;
+    float fnx=uy*vz-uz*vy,fny=uz*vx-ux*vz,fnz=ux*vy-uy*vx;
+    float fl=std::sqrt(fnx*fnx+fny*fny+fnz*fnz);
+    if(fl<.000001f)continue;
+    fnx/=fl;fny/=fl;fnz/=fl;
+    if(fnx*nx+fny*y+fnz*nz<0.0f){fnx=-fnx;fny=-fny;fnz=-fnz;std::swap(p0x,p1x);std::swap(p0y,p1y);std::swap(p0z,p1z);}
+    glNormal3f(fnx,fny,fnz);glVertex3f(p0x,p0y,p0z);glVertex3f(p1x,p1y,p1z);glVertex3f(tipx,tipy,tipz);
+   }
   }
  }
  glEnd();glEndList();
@@ -1543,7 +1562,11 @@ static void buildWorld(){
  for(int i=0;i<NAPART;++i)drawApartment(apartments[i]);
  for(int i=0;i<NSHOP;++i)drawShop(shops[i],i);
  drawGarageRow();drawStreetProps();drawWasteProps();drawApartmentEntries();drawPark();drawNoticeBoard();drawLake();
- for(int i=0;i<NLAMP;++i)lamp(lampPts[i][0],lampPts[i][1]);
+ // Irregular foreground dressing around the spawn plaza, away from the packed-snow route.
+  pine(-7.3f,-7.8f,1.18f,.35f);pine(7.6f,-10.8f,1.24f,1.1f,true);
+  rock(-5.8f,-8.8f,.92f);bush(5.6f,-6.6f,1.12f);bush(-8.6f,-3.4f,.98f);
+  crate(-3.6f,-13.1f,.35f,.86f,.62f,.44f,.29f);crate(3.2f,-14.2f,-.25f,.76f,.72f,.52f,.34f);
+  for(int i=0;i<NLAMP;++i)lamp(lampPts[i][0],lampPts[i][1]);
  for(int ti=0;ti<treeCount;++ti){const TreeInfo&t=trees[ti];pine(t.x,t.z,t.s,rnd()*6.0f,(ti%3)==0);}
  snowman(6.2f,-3.0f);
  crate(-3.6f,-23.3f,.3f,1.0f,.62f,.45f,.30f);crate(-2.7f,-23.6f,-.2f,.8f,.70f,.52f,.34f);crate(-3.1f,-23.1f,.5f,.6f,.55f,.40f,.28f);
@@ -1708,7 +1731,8 @@ static DZ_NOINLINE void drawBackpackMesh(bool hiDetail){
 }
 static DZ_NOINLINE void drawCharacterPaw(float r,float g,float b,bool hiDetail){
  GLuint sph=hiDetail?listSphereHi:listSphereLo;
- drawListScaled(sph,0,-.035f,-.010f,.096f,.085f,.092f,r*.97f,g*.97f,b*.97f);
+ drawListScaled(sph,0,-.035f,-.010f,.096f,.085f,.092f,r*.97f,g*.97f,b*.97f,.965f);
+ if(hiDetail&&!renderingShadowPass)drawListScaled(listFurShell,0,-.035f,-.010f,.096f,.085f,.092f,r*.97f,g*.97f,b*.97f,.999f);
  if(hiDetail)drawListScaled(sph,0,-.052f,-.055f,.046f,.040f,.040f,r*1.04f,g*1.04f,b*1.04f);
 }
 static void drawAcEyes(float eyeX,float eyeY,float eyeZ,float eyeOpen,bool hiDetail){
@@ -1753,7 +1777,7 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  glPushMatrix();glTranslatef(0,bounce+breath,0);glRotatef(-bodyPitch,1,0,0);glRotatef(bodySway,0,0,1);
  drawOutfitTorso(ts,hiDetail,oc);
  drawListScaled(sph,0,1.055f*ts,-.012f,.205f*ts,.155f*ts,.180f*ts,furR,furG,furB,.965f);
-  if(hiDetail&&!renderingShadowPass)drawListScaled(listFurShell,0,1.055f*ts,-.012f,.205f*ts,.155f*ts,.180f*ts,furR,furG,furB);
+  if(hiDetail&&!renderingShadowPass)drawListScaled(listFurShell,0,1.055f*ts,-.012f,.205f*ts,.155f*ts,.180f*ts,furR,furG,furB,.999f);
  if(bagPose>=0.0f){
   glPushMatrix();glTranslatef(-.43f*bagPose,.82f,.315f-.19f*bagPose);
   glRotatef(68.0f*bagPose,0,1,0);glRotatef(15.0f*bagPose,1,0,0);
@@ -1761,7 +1785,7 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  }
  glPushMatrix();glTranslatef(0,1.475f,-.026f);glRotatef(bodyPitch*.22f+idleNod+15.0f,1,0,0);glRotatef(idleLook,0,1,0);
  drawListScaled(headMesh,0,0,0,hx,hy,hz,headR,headG,headB,.965f);
-  if(hiDetail&&!renderingShadowPass)drawListScaled(listFurShell,0,0,0,hx,hy,hz,headR,headG,headB);
+  if(hiDetail&&!renderingShadowPass)drawListScaled(listFurShell,0,0,0,hx,hy,hz,headR,headG,headB,.999f);
  if(bear){
   for(int side=-1;side<=1;side+=2){
    drawListScaled(sph,side*.325f,.385f,-.005f,.088f,.088f,.075f,furR*.94f,furG*.94f,furB*.94f,.965f);
@@ -1972,13 +1996,14 @@ static void updateFlakes(float dt){
  }
 }
 static void drawFlakes(){
- glPushAttrib(GL_ENABLE_BIT|GL_COLOR_BUFFER_BIT|GL_POINT_BIT|GL_CURRENT_BIT|GL_DEPTH_BUFFER_BIT);
+ glPushAttrib(GL_ENABLE_BIT|GL_COLOR_BUFFER_BIT|GL_POINT_BIT|GL_CURRENT_BIT|GL_DEPTH_BUFFER_BIT|GL_TEXTURE_BIT);
  glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
- glEnable(GL_POINT_SMOOTH);glHint(GL_POINT_SMOOTH_HINT,GL_NICEST);glDepthMask(GL_FALSE);
+ glEnable(GL_POINT_SMOOTH);glEnable(0x8861);glTexEnvi(0x8861,0x8862,GL_TRUE);
+ glHint(GL_POINT_SMOOTH_HINT,GL_NICEST);glDepthMask(GL_FALSE);
  for(int layer=0;layer<3;++layer){
-  glPointSize(layer==0?1.35f:(layer==1?2.15f:3.1f));
-  float a=layer==0?.48f:(layer==1?.66f:.78f);
-  glColor4f(.70f,.79f,.96f,a);
+  glPointSize(layer==0?1.8f:(layer==1?3.7f:6.4f));
+  float a=layer==0?.34f:(layer==1?.49f:.62f);
+  glColor4f(.78f,.86f,1.0f,a);
   glBegin(GL_POINTS);
   for(int i=layer;i<NFLAKE;i+=3)glVertex3fv(flake[i]);
   glEnd();
@@ -2045,10 +2070,26 @@ void main(){
  float dist=length(vPos);
  vec3 col;
  float emis=vColor.a<0.95?(1.0-vColor.a):0.0;
- if(uMode==2){col=vColor.rgb;emis=vColor.a;}
+ if(uMode==2){
+  vec2 pointUV=gl_PointCoord-vec2(0.5);
+  float radius=length(pointUV);
+  float softDisc=1.0-smoothstep(0.22,0.50,radius);
+  float brightCore=1.0-smoothstep(0.015,0.24,radius);
+  col=vColor.rgb*(0.84+0.16*brightCore);
+  emis=vColor.a*softDisc;
+ }
  else{
   float day=uDaylight;
   vec3 l=normalize(uLightDir);
+  vec3 furT=normalize(vFurT-n*dot(n,vFurT));
+  vec3 furB=normalize(vFurB-n*dot(n,vFurB));
+  if(vColor.a>0.955&&vColor.a<0.980){
+   float grain=sin(dot(vFurCoord,vec3(148.0,212.0,176.0))+vnoise(vFurCoord.xz*92.0)*2.2);
+   n=normalize(n+furT*grain*0.052+furB*cos(dot(vFurCoord,vec3(205.0,92.0,184.0)))*0.026);
+  }else if(vColor.a>0.998&&vColor.a<1.0){
+   float grain=sin(dot(vFurCoord,vec3(258.0,126.0,224.0))+vnoise(vFurCoord.xz*150.0)*2.0);
+   n=normalize(n+furT*grain*0.085+furB*cos(dot(vFurCoord,vec3(174.0,238.0,118.0)))*0.040);
+  }
   float ndl=dot(n,l);
   float lit=1.0;
   if(uUseShadow==1)lit=shadowTerm(ndl);
@@ -2441,6 +2482,59 @@ static void drawWorld(){
  }
  drawCharacters();
 }
+static void drawLampGroundGlow(){
+ if(interiorActive)return;
+ glPushAttrib(GL_ENABLE_BIT|GL_COLOR_BUFFER_BIT|GL_CURRENT_BIT|GL_DEPTH_BUFFER_BIT|GL_TEXTURE_BIT);
+ glDisable(GL_LIGHTING);glDisable(GL_FOG);glDisable(GL_TEXTURE_2D);
+ if(pActiveTexture){pActiveTexture(K_TEXTURE1);glDisable(GL_TEXTURE_2D);pActiveTexture(0x84C0);}
+ glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE);glDepthFunc(GL_LEQUAL);glDepthMask(GL_FALSE);
+ float power=std::clamp(.24f+.42f*sunWarm+.58f*(1.0f-daylight),.14f,1.0f);
+ for(int i=0;i<NLAMP;++i){
+  float x=lampPts[i][0],z=lampPts[i][1],y=snowSurface(x,z)+.022f;
+  float pulse=.95f+.05f*std::sin(gTime*1.8f+float(i)*1.7f),alpha=.18f*power*pulse;
+  glBegin(GL_TRIANGLE_FAN);glColor4f(1.0f,.56f,.31f,alpha);glVertex3f(x,y,z);
+  for(int j=0;j<=40;++j){float a=2.0f*PI*float(j)/40.0f;glColor4f(1.0f,.48f,.25f,0.0f);glVertex3f(x+std::cos(a)*2.7f,y,z+std::sin(a)*2.7f);}
+  glEnd();
+ }
+ glDepthMask(GL_TRUE);glDepthFunc(GL_LESS);glPopAttrib();
+}
+static void drawChimneySmoke(){
+ if(interiorActive)return;
+ glPushAttrib(GL_ENABLE_BIT|GL_COLOR_BUFFER_BIT|GL_CURRENT_BIT|GL_DEPTH_BUFFER_BIT|GL_TEXTURE_BIT);
+ glDisable(GL_LIGHTING);glDisable(GL_FOG);glDisable(GL_TEXTURE_2D);
+ if(pActiveTexture){pActiveTexture(K_TEXTURE1);glDisable(GL_TEXTURE_2D);pActiveTexture(0x84C0);}
+ glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);
+ for(int i=0;i<NH;++i){
+  const House&H=houses[i];float yaw=houseYaw(i),lx=H.w*.26f,lz=-H.d*.12f;
+  float x=H.x+std::cos(yaw)*lx+std::sin(yaw)*lz,z=H.z-std::sin(yaw)*lx+std::cos(yaw)*lz;
+  float baseY=snowSurface(H.x,H.z)+.38f+H.h+1.38f;
+  for(int p=0;p<3;++p){
+   float phase=std::fmod(gTime*.22f+float(i)*.39f+float(p)*.34f,1.0f);
+   float drift=phase*(.20f+windStrength*.24f),ss=.075f+phase*.10f;
+   float alpha=.17f*(1.0f-phase);
+   float sx=x+windX*phase*.20f+std::sin(gTime*.72f+float(i+p))*drift;
+   float sz=z+windZ*phase*.20f+std::cos(gTime*.61f+float(i+p)*1.3f)*drift*.45f;
+   drawListScaled(listSphereLo,sx,baseY+phase*1.18f,sz,ss,ss*1.28f,ss,.72f,.78f,.88f,alpha);
+  }
+ }
+ glDepthMask(GL_TRUE);glPopAttrib();
+}
+static void drawForegroundFrame(){
+ if(interiorActive)return;
+ glPushAttrib(GL_ENABLE_BIT|GL_CURRENT_BIT|GL_DEPTH_BUFFER_BIT|GL_TEXTURE_BIT);
+ glDisable(GL_LIGHTING);glDisable(GL_FOG);glDisable(GL_TEXTURE_2D);
+ if(pActiveTexture){pActiveTexture(K_TEXTURE1);glDisable(GL_TEXTURE_2D);pActiveTexture(0x84C0);}
+ float fwX=std::sin(camYaw),fwZ=-std::cos(camYaw),rightX=std::cos(camYaw),rightZ=std::sin(camYaw);
+ float cp=std::cos(CAM_PITCH*PI/180.0f),eyeX=camX-fwX*cp*cameraViewH,eyeZ=camZ-fwZ*cp*cameraViewH;
+ for(int side=-1;side<=1;side+=2){
+  float x=eyeX+fwX*7.8f+rightX*float(side)*4.15f,z=eyeZ+fwZ*7.8f+rightZ*float(side)*4.15f,y=snowSurface(x,z)-.035f;
+  glPushMatrix();glTranslatef(x,y,z);glRotatef(float(side)*90.0f,0,1,0);
+  glColor3f(.13f,.26f,.26f);glPushMatrix();glScalef(1.35f,.34f,.78f);glCallList(listPineSkirt);glPopMatrix();
+  glColor3f(.83f,.89f,.98f);glPushMatrix();glTranslatef(0,.12f,0);glScalef(1.12f,.18f,.64f);glCallList(listSnowCap);glPopMatrix();
+  glPopMatrix();
+ }
+ glPopAttrib();
+}
 static void promptRoundRect(float x0,float y0,float x1,float y1,float r){
  const float cx=(x0+x1)*.5f,cy=(y0+y1)*.5f;
  glBegin(GL_TRIANGLE_FAN);glVertex2f(cx,cy);
@@ -2577,7 +2671,7 @@ static void render(){
   GLfloat amb[]={.045f+.38f*daylight,.055f+.43f*daylight,.095f+.50f*daylight,1};
   GLfloat dif[]={.20f+.80f*daylight,.22f+.58f*daylight,.30f+.42f*daylight,1};glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);
   glEnable(GL_FOG);glFogi(GL_FOG_MODE,GL_EXP2);glFogf(GL_FOG_DENSITY,.02f);glFogfv(GL_FOG_COLOR,FOG_COL);
-  glEnable(GL_LIGHTING);glCallList(listTerrain);drawSnowTrail();drawWorld();glDisable(GL_LIGHTING);glDisable(GL_FOG);renderInventoryPanel();renderConversationPanel();renderTownPanels();return;
+  glEnable(GL_LIGHTING);glCallList(listTerrain);drawSnowTrail();drawWorld();glDisable(GL_LIGHTING);drawLampGroundGlow();drawChimneySmoke();drawForegroundFrame();glDisable(GL_FOG);renderInventoryPanel();renderConversationPanel();renderTownPanels();return;
  }
  ensureTargets();
  const float sl=std::sqrt(sunX*sunX+sunY*sunY+sunZ*sunZ),sx=sunX/sl,sy=sunY/sl,sz=sunZ/sl;
@@ -2654,7 +2748,7 @@ static void render(){
  GLint modeLoc=pGetUniformLocation(progLit,"uMode");
  pUniform1i(modeLoc,1);glCallList(listTerrain);
  pUniform1i(modeLoc,0);drawSnowTrail();drawWorld();
- pUseProgram(0);drawBreath();pUseProgram(progLit);
+ pUseProgram(0);drawLampGroundGlow();drawChimneySmoke();drawForegroundFrame();drawBreath();pUseProgram(progLit);
  pUniform1i(modeLoc,2);drawFlakes();
  pUseProgram(0);
  // ---- post: nearest-neighbour upscale, bloom, grade, dither
