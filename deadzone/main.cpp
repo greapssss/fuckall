@@ -2077,7 +2077,8 @@ void main(){
   float sheen=pow(max(dot(n,halfDir),0.0),18.0)*mix(0.035,0.075,day)*ramp*lit;
   light+=sunCol*sheen;
   float fres=pow(1.0-max(dot(n,viewDir),0.0),2.6);
-  vec3 rimCol=mix(vec3(0.30,0.27,0.48),vec3(1.00,0.72,0.52),uWarmth);\n  light+=rimCol*fres*(0.42+0.72*up);
+  vec3 rimCol=mix(vec3(0.30,0.27,0.48),vec3(1.00,0.72,0.52),uWarmth);
+  light+=rimCol*fres*(0.42+0.72*up);
   vec3 base=vColor.rgb;
   if(vColor.a>0.980&&vColor.a<0.997)base*=texture2D(uAlbedo,vUV).rgb;
   if(uMode==0&&vWorld.y>2.15){
