@@ -398,6 +398,9 @@ static GLuint listSphereHi=0,listSphereLo=0,listAcHead=0,listAcCoat=0,listCapsul
 static GLuint listSquirrelTail=0,listCurvedTail=0,listAwning=0,listPuffFoliage=0,listPineSkirt=0,listSnowCap=0;
 static GLuint listPineTree=0,listRoundTree=0,listLamp=0,listBench=0,listMailbox=0,listSnowman=0,listCar=0;
 
+// Forward declaration: the prop display lists use this helper before its definition.
+static void drawListScaled(GLuint list,float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float a=1.0f);
+
 static void buildPropMeshes(){
  // 1. Sculpted snow-laden pine tree
  listPineTree=glGenLists(1);glNewList(listPineTree,GL_COMPILE);
@@ -704,7 +707,7 @@ static void buildCharacterMeshes(){
  }
 }
 
-static void drawListScaled(GLuint list,float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float a=1){
+static void drawListScaled(GLuint list,float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float a){
  glColor4f(r,g,b,a);glPushMatrix();glTranslatef(x,y,z);glScalef(sx,sy,sz);glCallList(list);glPopMatrix();
 }
 
@@ -2726,9 +2729,11 @@ static void initRenderer(){
  glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);
  loadShopSignTexture();
  buildCharacterMeshes();
+ buildPropMeshes();
  buildWorld();
  if(ok){
-  progLit=makeProgramPacked(LIT_VS,sizeof(LIT_VS),LIT_VS_RAW,LIT_FS,sizeof(LIT_FS),LIT_FS_RAW);progDepth=makeProgram(DEPTH_VS,DEPTH_FS);progSky=makeProgramPackedFS(SKY_VS,SKY_FS,sizeof(SKY_FS),SKY_FS_RAW);progPost=makeProgramPackedFS(POST_VS,POST_FS,sizeof(POST_FS),POST_FS_RAW);
+  // Shaders in this source are raw NUL-terminated GLSL strings, not packed byte arrays.
+  progLit=makeProgram(LIT_VS,LIT_FS);progDepth=makeProgram(DEPTH_VS,DEPTH_FS);progSky=makeProgram(SKY_VS,SKY_FS);progPost=makeProgram(POST_VS,POST_FS);
   if(progLit&&progDepth&&progSky&&progPost){
    pGenFramebuffers(1,&shadowFbo);glGenTextures(1,&shadowTex);glBindTexture(GL_TEXTURE_2D,shadowTex);
    glTexImage2D(GL_TEXTURE_2D,0,K_DEPTH24,SHADOW_SIZE,SHADOW_SIZE,0,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,nullptr);
