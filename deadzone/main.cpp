@@ -2727,6 +2727,7 @@ static void initRenderer(){
  glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
  GLfloat amb[]={.42f,.40f,.52f,1},dif[]={1.0f,.80f,.60f,1};
  glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);
+ buildProceduralTextures();
  loadShopSignTexture();
  buildCharacterMeshes();
  buildPropMeshes();
