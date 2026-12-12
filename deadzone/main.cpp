@@ -22,7 +22,7 @@
 #endif
 #include <cstdio>
 
-static HWND g_hwnd=nullptr; static HDC g_dc=nullptr; static HGLRC g_gl=nullptr;
+static HWND g_hwnd=nullptr; static HDC g_dc=nullptr; static HGLRC g_gl=nullptr; static bool renderingShadowPass=false;
 static bool running=true, keys[256]{};
 struct DZ_XINPUT_GAMEPAD{WORD buttons;BYTE lt,rt;SHORT lx,ly,rx,ry;};
 struct DZ_XINPUT_STATE{DWORD packet;DZ_XINPUT_GAMEPAD gamepad;};
@@ -2203,7 +2203,7 @@ static const char* POST_VS="#version 120\nvarying vec2 vUV; void main(){ gl_Posi
 static GLuint shadowFbo=0,shadowTex=0,rtFbo=0,rtColor=0,rtDepth=0;
 static GLuint progLit=0,progDepth=0,progSky=0,progPost=0;
 static int rtW=0,rtH=0,pixMode=3;static const int pixModes[]={270,360,540,0};
-static bool fancy=false;static bool renderingShadowPass=false;
+static bool fancy=false;
 static constexpr int SHADOW_SIZE=2048;static const float SHADOW_HALF=26.0f;static bool shadowsOn=true;
 static float sunX=-.62f,sunY=.46f,sunZ=.30f;
 static float FOG_COL[3]={.80f,.88f,.97f};
