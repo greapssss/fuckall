@@ -1626,36 +1626,30 @@ static void rigLimb(float x,float y,float z,float upper,float lower,float swing,
  glPushMatrix();glTranslatef(x,y,z);glRotatef(swing*57.29578f,1,0,0);
  float cr=arm?oc.jr:oc.pr,cg=arm?oc.jg:oc.pg,cb=arm?oc.jb:oc.pb;
  useMatTex(arm?texKnit:0);
- drawListScaled(listCapsule,0,-upper*.42f,0,arm?.125f:.140f,upper*.56f,arm?.130f:.142f,cr,cg,cb,arm?TEX_A:1.0f);
- glTranslatef(0,-upper*.86f,0);glRotatef(-swing*.20f*57.29578f,1,0,0);
- drawListScaled(listCapsule,0,-lower*.38f,arm?-.010f:-.028f,arm?.118f:.136f,lower*.48f,arm?.122f:.142f,cr*.96f,cg*.96f,cb*.96f,arm?TEX_A:1.0f);
+ drawListScaled(listCapsule,0,-upper*.44f,0,arm?.108f:.120f,upper*.60f,arm?.112f:.125f,cr,cg,cb,arm?TEX_A:1.0f);
+ glTranslatef(0,-upper*.86f,0);glRotatef(-swing*.16f*57.29578f,1,0,0);
+ drawListScaled(listCapsule,0,-lower*.38f,arm?-.006f:-.018f,arm?.100f:.116f,lower*.48f,arm?.104f:.125f,cr*.96f,cg*.96f,cb*.96f,arm?TEX_A:1.0f);
  useMatTex(0);
- if(arm&&hiDetail){
-  drawListScaled(listTorus,0,-lower*.72f,-.012f,.115f,.095f,.118f,.94f,.90f,.82f);
- }
- glTranslatef(0,-lower*.78f,arm?-.015f:-.075f);
- if(arm)drawListScaled(sph,0,0,0,.118f,.108f,.122f,r,g,b);
- else{
-  drawListScaled(listCapsule,0,-.012f,-.025f,.162f,.118f,.235f,oc.sr,oc.sg,oc.sb);
-  if(hiDetail)drawListScaled(listTorus,0,.072f,.035f,.135f,.085f,.145f,.92f,.88f,.80f);
-  drawListScaled(listCapsule,0,-.082f,-.045f,.166f,.034f,.242f,.12f,.11f,.10f);
+ if(arm){
+  if(hiDetail)drawListScaled(listTorus,0,-lower*.72f,-.006f,.096f,.065f,.096f,.94f,.89f,.78f);
+  drawListScaled(sph,0,-lower*.84f,-.014f,.094f,.086f,.095f,r,g,b);
+ }else{
+  drawListScaled(listCapsule,0,-lower*.78f,-.055f,.137f,.090f,.190f,oc.sr,oc.sg,oc.sb);
+  drawListScaled(listCapsule,0,-.86f*lower,-.070f,.139f,.028f,.194f,.13f,.11f,.105f);
  }
  glPopMatrix();
 }
 static void drawOutfitTorso(float ts,bool hiDetail,const OutfitColors&oc){
  GLuint sph=hiDetail?listSphereHi:listSphereLo;
  useMatTex(texKnit);
- drawListScaled(listAcCoat,0,.46f,-.005f,.47f*ts,.96f*ts,.38f*ts,oc.jr,oc.jg,oc.jb,TEX_A);
+ drawListScaled(listAcCoat,0,.36f,-.004f,.435f*ts,.745f*ts,.345f*ts,oc.jr,oc.jg,oc.jb,TEX_A);
  useMatTex(0);
- drawListScaled(listTorus,0,.53f,-.005f,.355f*ts,.135f*ts,.295f*ts,.94f,.90f,.82f);
- drawListScaled(listTorus,0,1.38f*ts,-.015f,.242f*ts,.185f*ts,.232f*ts,.95f,.90f,.80f);
+ drawListScaled(listTorus,0,1.025f*ts,-.006f,.255f*ts,.070f*ts,.205f*ts,.94f,.89f,.79f);
  if(hiDetail){
-  drawListScaled(listCapsule,0,1.02f*ts,-.295f*ts,.024f,.31f*ts,.022f,oc.jr*.75f,oc.jg*.75f,oc.jb*.75f);
-  for(int k=0;k<3;++k)drawListScaled(sph,0,(.78f+k*.18f)*ts,-.315f*ts,.026f,.026f,.016f,.95f,.85f,.58f);
-  for(int side=-1;side<=1;side+=2){
-   drawListScaled(listCapsule,side*.265f*ts,.78f*ts,-.265f*ts,.095f,.095f,.035f,oc.jr*.82f,oc.jg*.82f,oc.jb*.82f);
-   drawListScaled(sph,side*.265f*ts,.81f*ts,-.298f*ts,.018f,.018f,.011f,.94f,.82f,.55f);
-  }
+  drawListScaled(listCapsule,0,.735f*ts,-.309f*ts,.014f,.19f*ts,.012f,oc.jr*.76f,oc.jg*.76f,oc.jb*.76f);
+  for(int k=0;k<2;++k)drawListScaled(sph,0,(.72f+k*.17f)*ts,-.324f*ts,.018f,.018f,.012f,.91f,.76f,.51f);
+  for(int side=-1;side<=1;side+=2)
+   drawListScaled(listCapsule,side*.255f*ts,.70f*ts,-.258f*ts,.073f,.070f,.030f,oc.jr*.88f,oc.jg*.88f,oc.jb*.88f);
  }
 }
 static DZ_NOINLINE void drawBackpackMesh(bool hiDetail){
@@ -1672,23 +1666,17 @@ static DZ_NOINLINE void drawBackpackMesh(bool hiDetail){
 }
 static DZ_NOINLINE void drawCharacterPaw(float r,float g,float b,bool hiDetail){
  GLuint sph=hiDetail?listSphereHi:listSphereLo;
- drawListScaled(sph,0,-.045f,-.012f,.128f,.108f,.122f,r*.96f,g*.96f,b*.96f);
- if(hiDetail)drawListScaled(sph,0,-.065f,-.065f,.075f,.058f,.062f,r*1.04f,g*1.04f,b*1.04f);
+ drawListScaled(sph,0,-.035f,-.010f,.096f,.085f,.092f,r*.97f,g*.97f,b*.97f);
+ if(hiDetail)drawListScaled(sph,0,-.052f,-.055f,.046f,.040f,.040f,r*1.04f,g*1.04f,b*1.04f);
 }
 static void drawAcEyes(float eyeX,float eyeY,float eyeZ,float eyeOpen,bool hiDetail){
  GLuint sph=hiDetail?listSphereHi:listSphereLo;
- for(int s=-1;s<=1;s+=2){
-  // Crisp white sclera + glossy dark iris + upper lash + catchlights.
-  drawListScaled(sph,s*eyeX,eyeY,eyeZ,.064f,.084f*eyeOpen,.026f,.98f,.98f,.96f);
-  drawListScaled(sph,s*eyeX*0.97f,eyeY-.003f,eyeZ-.011f,.046f,.064f*eyeOpen,.023f,.08f,.06f,.06f);
-  if(hiDetail){
-   glPushMatrix();glTranslatef(s*eyeX,eyeY+.070f*eyeOpen,eyeZ-.008f);glRotatef(float(s)*10.0f,0,0,1);
-   drawListScaled(listCapsule,0,0,0,.054f,.013f,.015f,.14f,.10f,.09f);
-   glPopMatrix();
-   if(eyeOpen>0.4f){
-    drawListScaled(sph,s*eyeX-.014f,eyeY+.022f,eyeZ-.030f,.017f,.022f,.011f,1.0f,.99f,.95f);
-    drawListScaled(sph,s*eyeX+.014f,eyeY-.018f,eyeZ-.029f,.008f,.009f,.008f,.96f,.95f,.92f);
-   }
+ for(int side=-1;side<=1;side+=2){
+  drawListScaled(sph,side*eyeX,eyeY,eyeZ,.047f,.070f*eyeOpen,.027f,.105f,.075f,.060f);
+  drawListScaled(sph,side*eyeX,eyeY-.003f,eyeZ-.010f,.039f,.061f*eyeOpen,.024f,.035f,.025f,.022f);
+  if(hiDetail&&eyeOpen>.4f){
+   drawListScaled(sph,side*eyeX-.012f,eyeY+.025f,eyeZ-.032f,.012f,.016f,.008f,.99f,.98f,.91f);
+   drawListScaled(sph,side*eyeX+.010f,eyeY-.018f,eyeZ-.030f,.005f,.007f,.005f,.83f,.80f,.73f);
   }
  }
 }
@@ -1697,163 +1685,135 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  const OutfitColors oc=(outfitId<0)?OutfitColors{JACKET_R,JACKET_G,JACKET_B,PANTS_R,PANTS_G,PANTS_B,SHOE_R,SHOE_G,SHOE_B}:npcOutfits[outfitId%6];
  const float w=std::clamp(walkW,0.0f,1.0f),run=std::clamp(runW,0.0f,1.0f),idle=std::clamp(1.0f-w-run,0.0f,1.0f);
  const float walkS=std::sin(wp),runS=std::sin(rp);
- const float bounce=(.5f-.5f*std::cos(wp*2.0f))*.016f*w+(.5f-.5f*std::cos(rp*2.0f))*.030f*run;
- const float bodyPitch=1.2f*w+5.2f*run+std::sin(rp)*.65f*run;
- const float bodySway=std::sin(wp*2.0f)*.45f*w+std::sin(rp*2.0f)*.85f*run+
-                       (idleKind==2?std::sin(idleT*1.55f)*1.4f*idle:0.0f);
- const float idleLook=idleKind==1?std::sin(idleT*1.25f)*7.0f*idle:0.0f;
- const float idleNod=idleKind==3?std::sin(idleT*2.2f)*2.0f*idle:0.0f;
- const float breath=std::sin(gTime*1.8f+species*.9f)*.012f*idle;
- const float blinkPhase=std::fmod(gTime*0.26f+species*0.37f+std::fabs(x)*0.11f,1.0f);
- const float eyeOpen=(blinkPhase>0.965f)?0.15f:1.0f;
+ const float bounce=(.5f-.5f*std::cos(wp*2.0f))*.012f*w+(.5f-.5f*std::cos(rp*2.0f))*.022f*run;
+ const float bodyPitch=1.0f*w+4.0f*run+std::sin(rp)*.5f*run;
+ const float bodySway=std::sin(wp*2.0f)*.38f*w+std::sin(rp*2.0f)*.72f*run+(idleKind==2?std::sin(idleT*1.55f)*1.1f*idle:0.0f);
+ const float idleLook=idleKind==1?std::sin(idleT*1.25f)*6.0f*idle:0.0f;
+ const float idleNod=idleKind==3?std::sin(idleT*2.2f)*1.7f*idle:0.0f;
+ const float breath=std::sin(gTime*1.8f+species*.9f)*.010f*idle;
+ const float blinkPhase=std::fmod(gTime*0.26f+species*.37f+std::fabs(x)*.11f,1.0f);
+ const float eyeOpen=(blinkPhase>0.965f)?0.12f:1.0f;
  const bool bear=species==SPECIES_BEAR,bunny=species==SPECIES_BUNNY;
  const bool raccoon=species==SPECIES_RACCOON,squirrel=species==SPECIES_SQUIRREL,dog=species==SPECIES_DOG;
+ const bool cat=species==SPECIES_CAT;
  const float furR=bear?.66f:(bunny?.93f:(raccoon?.64f:(squirrel?.82f:(dog?.88f:.90f))));
  const float furG=bear?.44f:(bunny?.86f:(raccoon?.54f:(squirrel?.46f:(dog?.68f:.64f))));
  const float furB=bear?.28f:(bunny?.80f:(raccoon?.44f:(squirrel?.24f:(dog?.38f:.40f))));
- const float headR=furR*1.03f,headG=furG*1.03f,headB=furB*1.03f;
- const float ts=bear?1.09f:(bunny?.95f:1.0f);
+ const float headR=furR*1.025f,headG=furG*1.025f,headB=furB*1.025f;
+ const float ts=bear?1.06f:(bunny?.99f:1.0f);
+ const float hx=bear?.525f:(bunny?.495f:(dog?.505f:.500f));
+ const float hy=bear?.465f:(bunny?.470f:.465f);
+ const float hz=bear?.445f:(dog?.440f:.430f);
  glPushMatrix();glTranslatef(x,interiorActive?.065f:terrainHeight(x,z)+.065f,z);glRotatef(yaw*180.0f/PI,0,1,0);
  glPushMatrix();glTranslatef(0,bounce+breath,0);glRotatef(-bodyPitch,1,0,0);glRotatef(bodySway,0,0,1);
  drawOutfitTorso(ts,hiDetail,oc);
- drawListScaled(sph,0,1.36f*ts,-.015f,.21f*ts,.16f*ts,.20f*ts,furR,furG,furB);
- // Backpack (player only when bagPose>=0).
+ drawListScaled(sph,0,1.055f*ts,-.012f,.205f*ts,.155f*ts,.180f*ts,furR,furG,furB);
  if(bagPose>=0.0f){
-  glPushMatrix();
-  glTranslatef(-.48f*bagPose,1.02f,.36f-.21f*bagPose);glRotatef(72.0f*bagPose,0,1,0);glRotatef(18.0f*bagPose,1,0,0);
-  drawBackpackMesh(hiDetail);
-  glPopMatrix();
+  glPushMatrix();glTranslatef(-.43f*bagPose,.82f,.315f-.19f*bagPose);
+  glRotatef(68.0f*bagPose,0,1,0);glRotatef(15.0f*bagPose,1,0,0);
+  drawBackpackMesh(hiDetail);glPopMatrix();
  }
- // Chibi Animal Crossing head.
- glPushMatrix();glTranslatef(0,1.64f,-.035f);glRotatef(bodyPitch*.24f+idleNod,1,0,0);glRotatef(idleLook,0,1,0);
- const float hx=bear?.465f:(bunny?.405f:(dog?.435f:.445f));
- const float hy=bear?.405f:(bunny?.395f:.400f);
- const float hz=bear?.390f:(dog?.380f:.370f);
+ glPushMatrix();glTranslatef(0,1.475f,-.026f);glRotatef(bodyPitch*.22f+idleNod,1,0,0);glRotatef(idleLook,0,1,0);
  drawListScaled(listAcHead,0,0,0,hx,hy,hz,headR,headG,headB);
  if(bear){
-  for(int s=-1;s<=1;s+=2){
-   drawListScaled(sph,s*.32f,.30f,-.010f,.150f,.150f,.095f,furR*.94f,furG*.94f,furB*.94f);
-   if(hiDetail)drawListScaled(sph,s*.32f,.30f,-.072f,.088f,.088f,.045f,.92f,.74f,.60f);
+  for(int side=-1;side<=1;side+=2){
+   drawListScaled(sph,side*.355f,.305f,-.012f,.112f,.112f,.080f,furR*.94f,furG*.94f,furB*.94f);
+   if(hiDetail)drawListScaled(sph,side*.355f,.305f,-.082f,.064f,.065f,.022f,.91f,.70f,.56f);
   }
-  drawListScaled(sph,0,-.125f,-.335f,.215f,.148f,.128f,.95f,.86f,.74f);
-  drawListScaled(sph,0,-.065f,-.452f,.064f,.044f,.036f,.16f,.11f,.10f);
  }else if(bunny){
-  for(int s=-1;s<=1;s+=2){
-   glPushMatrix();glTranslatef(s*.190f,.305f,.005f);
-   glRotatef(float(s)*(-10.0f+walkS*w*.8f+runS*run*1.9f+(idleKind==3?std::sin(idleT*8.0f)*3.2f*idle:0.0f)),0,0,1);
-   drawListScaled(listCapsule,0,.23f,0,.100f,.305f,.078f,furR,furG,furB);
-   if(hiDetail)drawListScaled(listCapsule,0,.23f,-.058f,.054f,.220f,.025f,.96f,.64f,.68f);
+  for(int side=-1;side<=1;side+=2){
+   glPushMatrix();glTranslatef(side*.185f,.335f,.008f);
+   glRotatef(float(side)*(-8.0f+walkS*w*.7f+runS*run*1.5f+(idleKind==3?std::sin(idleT*8.0f)*2.8f*idle:0.0f)),0,0,1);
+   drawListScaled(listCapsule,0,.245f,0,.082f,.315f,.064f,furR,furG,furB);
+   if(hiDetail)drawListScaled(listCapsule,0,.245f,-.050f,.040f,.235f,.018f,.96f,.66f,.69f);
    glPopMatrix();
   }
-  drawListScaled(sph,0,-.125f,-.320f,.170f,.118f,.102f,.98f,.94f,.90f);
- }else if(raccoon){
-  for(int s=-1;s<=1;s+=2){
-   glPushMatrix();glTranslatef(s*.255f,.240f,-.01f);glRotatef(float(s)*-22.0f,0,0,1);
-   drawListScaled(listAcEar,0,0,0,.160f,.295f,.145f,.42f,.35f,.29f);
-   if(hiDetail)drawListScaled(listAcEar,0,.025f,-.032f,.098f,.198f,.065f,.92f,.84f,.76f);
-   glPopMatrix();
-   // Classic dark bandit eye-mask patch.
-   drawListScaled(sph,s*.162f,.022f,-.320f,.115f,.102f,.045f,.24f,.19f,.16f);
-  }
-  drawListScaled(sph,0,-.130f,-.340f,.200f,.132f,.115f,.92f,.86f,.78f);
-  drawListScaled(sph,0,-.080f,-.445f,.052f,.038f,.032f,.18f,.13f,.12f);
- }else if(squirrel){
-  for(int s=-1;s<=1;s+=2){
-   glPushMatrix();glTranslatef(s*.225f,.250f,-.01f);glRotatef(float(s)*-16.0f,0,0,1);
-   drawListScaled(listAcEar,0,0,0,.140f,.285f,.125f,furR,furG,furB);
-   if(hiDetail)drawListScaled(listAcEar,0,.025f,-.028f,.085f,.190f,.055f,.96f,.80f,.62f);
-   glPopMatrix();
-  }
-  drawListScaled(sph,0,-.135f,-.335f,.165f,.112f,.095f,.97f,.88f,.74f);
  }else if(dog){
-  for(int s=-1;s<=1;s+=2){
-   glPushMatrix();glTranslatef(s*.355f,.090f,.020f);glRotatef(float(s)*24.0f,0,0,1);glRotatef(-10.0f,1,0,0);
-   drawListScaled(listCapsule,0,-.11f,0,.128f,.235f,.098f,.48f,.30f,.19f);
+  for(int side=-1;side<=1;side+=2){
+   glPushMatrix();glTranslatef(side*.345f,.205f,.025f);
+   glRotatef(float(side)*28.0f+std::sin(idleT*1.7f+side)*2.0f,0,0,1);
+   drawListScaled(listCapsule,0,-.105f,0,.125f,.235f,.096f,.49f,.31f,.20f);
    glPopMatrix();
   }
-  drawListScaled(sph,0,-.125f,-.350f,.225f,.148f,.140f,.96f,.88f,.76f);
-  drawListScaled(sph,0,-.100f,-.482f,.068f,.046f,.038f,.14f,.10f,.09f);
- }else{
-  for(int s=-1;s<=1;s+=2){
-   glPushMatrix();glTranslatef(s*.255f,.240f,-.015f);glRotatef(float(s)*-24.0f,0,0,1);
-   drawListScaled(listAcEar,0,0,0,.170f,.325f,.150f,furR,furG,furB);
-   if(hiDetail)drawListScaled(listAcEar,0,.025f,-.034f,.105f,.220f,.068f,.96f,.68f,.70f);
+ }else if(raccoon||squirrel||cat){
+  for(int side=-1;side<=1;side+=2){
+   glPushMatrix();glTranslatef(side*(cat?.285f:.300f),.305f,-.005f);
+   glRotatef(float(side)*(cat?-17.0f:(raccoon?-20.0f:-13.0f)),0,0,1);
+   float ew=cat?.142f:(raccoon?.137f:.128f),eh=cat?.245f:(raccoon?.220f:.210f);
+   drawListScaled(listAcEar,0,0,0,ew,eh,ew*.78f,furR,furG,furB);
+   if(hiDetail)drawListScaled(listAcEar,0,.018f,-ew*.36f,ew*.59f,eh*.70f,ew*.25f,
+                               cat?.96f:.94f,cat?.68f:.77f,cat?.70f:.60f);
    glPopMatrix();
   }
-  drawListScaled(sph,-.068f,-.155f,-.360f,.095f,.066f,.052f,.98f,.94f,.88f);
-  drawListScaled(sph,.068f,-.155f,-.360f,.095f,.066f,.052f,.98f,.94f,.88f);
-  if(hiDetail)for(int t=-1;t<=1;++t)drawListScaled(sph,t*.048f,.265f,-.305f,.018f,.068f,.022f,furR*.72f,furG*.72f,furB*.72f);
  }
- // Soft blush cheeks.
+ if(raccoon){
+  for(int side=-1;side<=1;side+=2)
+   drawListScaled(sph,side*.166f,.045f,-.405f,.116f,.082f,.030f,.27f,.205f,.17f);
+ }
+ if(dog){
+  drawListScaled(sph,0,-.155f,-.423f,.148f,.102f,.076f,.96f,.88f,.76f);
+ }else if(bear||raccoon){
+  drawListScaled(sph,0,-.158f,-.421f,bear?.138f:.112f,.088f,.063f,.96f,.88f,.76f);
+ }else{
+  for(int side=-1;side<=1;side+=2)
+   drawListScaled(sph,side*.052f,-.174f,-.426f,.070f,.052f,.045f,
+                  bunny?.99f:.97f,bunny?.94f:.87f,bunny?.89f:.73f);
+ }
+ drawListScaled(sph,0,-.120f,dog?-.496f:(bear||raccoon?-.482f:-.477f),
+                dog?.036f:.028f,.022f,.021f,
+                (cat||bunny)?.86f:.18f,(cat||bunny)?.42f:.12f,(cat||bunny)?.47f:.10f);
  if(hiDetail){
   for(int side=-1;side<=1;side+=2){
-   drawListScaled(sph,side*(dog?.225f:.248f),-.115f,raccoon?-.305f:-.325f,.098f,.066f,.035f,.98f,.60f,.58f);
+   glPushMatrix();glTranslatef(side*.024f,-.205f,-.469f);glRotatef(float(side)*-22.0f,0,0,1);
+   drawListScaled(listCapsule,0,0,0,.009f,.035f,.009f,.25f,.17f,.15f);
+   glPopMatrix();
   }
+  for(int side=-1;side<=1;side+=2)
+   drawListScaled(sph,side*.270f,-.118f,-.355f,.058f,.038f,.018f,.97f,.65f,.62f);
  }
- // Expressive Animal Crossing eyes with blink.
- const float eyeX=bear?.162f:(bunny?.138f:.156f),eyeY=bear?.012f:.038f,eyeZ=bear?-.360f:-.348f;
- drawAcEyes(eyeX,eyeY,eyeZ,eyeOpen,hiDetail);
- if(!bear&&!dog&&!raccoon)drawListScaled(sph,0,-.102f,-.398f,.042f,.030f,.026f,.94f,.54f,.58f);
- // Cute 'w' smile line.
- if(hiDetail){
-  float mz=(bear||dog)?-.445f:-.392f,my=(bear||dog)?-.158f:-.168f;
-  for(int s=-1;s<=1;s+=2){
-   glPushMatrix();glTranslatef(s*.032f,my,mz);glRotatef(float(s)*-22.0f,0,0,1);
-   drawListScaled(listCapsule,0,0,0,.034f,.010f,.012f,.25f,.16f,.15f);
+ drawAcEyes(bear?.170f:(bunny?.157f:.164f),.052f,-.426f,eyeOpen,hiDetail);
+ if(cat&&hiDetail){
+  for(int side=-1;side<=1;side+=2)for(int k=0;k<2;++k){
+   glPushMatrix();glTranslatef(side*.155f,-.155f-k*.035f,-.405f);
+   glRotatef(float(side)*(k==0?8.0f:-8.0f),0,0,1);
+   drawListScaled(listCapsule,side*.045f,0,0,.007f,.060f,.007f,.90f,.83f,.72f);
    glPopMatrix();
   }
  }
  glPopMatrix();
- // Arms, paws & legs.
  for(int side=-1;side<=1;side+=2){
-  const float armSwing=-(walkS*.25f*w+runS*.43f*run)*side;
-  const float armX=side*(bear?.325f:.300f);
+  const float armSwing=-(walkS*.22f*w+runS*.38f*run)*side;
+  const float armX=side*.292f;
   if(bagPose>.08f&&side==-1){
-   glPushMatrix();glTranslatef(armX,1.14f,0);glRotatef(-42.0f*bagPose,0,0,1);
-   float rummage=bagPose>.58f?std::sin(rummageT*7.0f)*.24f:0.0f;
-   rigLimb(0,0,0,bear?.29f:.27f,.20f,-.72f*bagPose+rummage,furR,furG,furB,true,hiDetail,oc);
+   glPushMatrix();glTranslatef(armX,.965f,0);glRotatef(-38.0f*bagPose,0,0,1);
+   float rummage=bagPose>.58f?std::sin(rummageT*7.0f)*.19f:0.0f;
+   rigLimb(0,0,0,.22f,.145f,-.68f*bagPose+rummage,furR,furG,furB,true,hiDetail,oc);
    glPopMatrix();
-   float handSwing=-.72f*bagPose+(bagPose>.58f?std::sin(rummageT*7.0f)*.24f:0.0f);
-   glPushMatrix();glTranslatef(armX,1.14f,0);glRotatef(-42.0f*bagPose,0,0,1);glRotatef(handSwing*57.29578f,1,0,0);glTranslatef(0,-.50f,0);
-   drawCharacterPaw(furR,furG,furB,hiDetail);
-   glPopMatrix();
-  }else{
-   rigLimb(armX,1.14f,0,bear?.29f:.27f,.20f,armSwing,furR,furG,furB,true,hiDetail,oc);
-   glPushMatrix();glTranslatef(armX,.88f,0);glRotatef(armSwing*1.8f,0,0,1);
-   drawCharacterPaw(furR,furG,furB,hiDetail);
-   glPopMatrix();
-  }
-  const float legSwing=(walkS*.38f*w+runS*.58f*run)*side;
-  rigLimb(side*.140f,.52f,.020f,bunny?.31f:.28f,.22f,legSwing,furR*.96f,furG*.96f,furB*.96f,false,hiDetail,oc);
+   float handSwing=-.68f*bagPose+(bagPose>.58f?std::sin(rummageT*7.0f)*.19f:0.0f);
+   glPushMatrix();glTranslatef(armX,.965f,0);glRotatef(-38.0f*bagPose,0,0,1);
+   glRotatef(handSwing*57.29578f,1,0,0);glTranslatef(0,-.39f,0);
+   drawCharacterPaw(furR,furG,furB,hiDetail);glPopMatrix();
+  }else rigLimb(armX,.965f,0,.22f,.145f,armSwing,furR,furG,furB,true,hiDetail,oc);
+  const float legSwing=(walkS*.34f*w+runS*.50f*run)*side;
+  rigLimb(side*.135f,.425f,.018f,.165f,.125f,legSwing,furR*.96f,furG*.96f,furB*.96f,false,hiDetail,oc);
  }
- // Species tails (sculpted curled spline tails).
- if(bear)drawListScaled(sph,0,.78f,.32f,.135f,.135f,.135f,.72f,.52f,.36f);
- else if(bunny)drawListScaled(sph,0,.78f,.33f,.145f,.145f,.145f,.98f,.95f,.90f);
+ if(bear)drawListScaled(sph,0,.65f,.285f,.115f,.115f,.115f,.72f,.52f,.36f);
+ else if(bunny)drawListScaled(sph,0,.65f,.290f,.120f,.120f,.120f,.98f,.95f,.90f);
  else if(raccoon){
-  float sw=std::sin(gTime*1.3f+idleT)*6.0f;
-  glPushMatrix();glTranslatef(0,.74f,.26f);glRotatef(sw,0,1,0);
-  drawListScaled(listCurvedTail,0,0,0,1.25f,1.0f,1.15f,.52f,.44f,.36f);
-  if(hiDetail){
-   drawListScaled(listTorus,0,.18f,.26f,.095f,.12f,.095f,.20f,.16f,.14f);
-   drawListScaled(listTorus,0,.32f,.35f,.085f,.11f,.085f,.88f,.82f,.74f);
-  }
-  glPopMatrix();
+  float sw=std::sin(gTime*1.3f+idleT)*5.0f;glPushMatrix();glTranslatef(0,.62f,.235f);glRotatef(sw,0,1,0);
+  drawListScaled(listCurvedTail,0,0,0,1.18f,.95f,1.10f,.52f,.44f,.36f);
+  if(hiDetail){drawListScaled(listTorus,0,.15f,.23f,.090f,.105f,.090f,.20f,.16f,.14f);drawListScaled(listTorus,0,.28f,.31f,.078f,.095f,.078f,.88f,.82f,.74f);}glPopMatrix();
  }else if(squirrel){
-  float sw=std::sin(gTime*1.7f+idleT)*5.0f;
-  glPushMatrix();glTranslatef(0,.72f,.26f);glRotatef(sw,0,1,0);
-  drawListScaled(listSquirrelTail,0,0,0,1.05f,1.05f,1.0f,furR,furG,furB);
-  if(hiDetail)drawListScaled(listSquirrelTail,0,.02f,-.04f,.62f,.95f,.92f,.96f,.84f,.66f);
-  glPopMatrix();
+  float sw=std::sin(gTime*1.7f+idleT)*4.0f;glPushMatrix();glTranslatef(0,.62f,.235f);glRotatef(sw,0,1,0);
+  drawListScaled(listSquirrelTail,0,0,0,1.0f,1.0f,.96f,furR,furG,furB);
+  if(hiDetail)drawListScaled(listSquirrelTail,0,.02f,-.035f,.58f,.90f,.88f,.96f,.84f,.66f);glPopMatrix();
  }else if(dog){
-  float wag=std::sin(gTime*2.8f+idleT)*14.0f;
-  glPushMatrix();glTranslatef(0,.74f,.26f);glRotatef(wag,0,1,0);
-  drawListScaled(listCurvedTail,0,0,0,.90f,.85f,.85f,.52f,.34f,.22f);
-  glPopMatrix();
+  float wag=std::sin(gTime*2.8f+idleT)*12.0f;glPushMatrix();glTranslatef(0,.62f,.235f);glRotatef(wag,0,1,0);
+  drawListScaled(listCurvedTail,0,0,0,.82f,.78f,.80f,.52f,.34f,.22f);glPopMatrix();
  }else{
-  float sw=std::sin(gTime*(idleKind==3?4.5f:1.3f)+species*1.7f)*7.0f+walkS*5.0f*w;
-  glPushMatrix();glTranslatef(0,.74f,.26f);glRotatef(sw,0,1,0);
-  drawListScaled(listCurvedTail,0,0,0,.85f,1.05f,.95f,furR,furG,furB);
-  glPopMatrix();
+  float sw=std::sin(gTime*(idleKind==3?4.5f:1.3f)+species*1.7f)*6.0f+walkS*4.0f*w;
+  glPushMatrix();glTranslatef(0,.62f,.235f);glRotatef(sw,0,1,0);
+  drawListScaled(listCurvedTail,0,0,0,.78f,.96f,.88f,furR,furG,furB);glPopMatrix();
  }
  glPopMatrix();glPopMatrix();
 }
