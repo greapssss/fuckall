@@ -2789,15 +2789,16 @@ void main(){
  // One restrained grade ties the existing lighting and materials together.
  col=max(col,vec3(0.0));
  // Gentle filmic shoulder keeps bright summer sky and sunlit fur from clipping.
- col=col/(1.0+0.085*col*col)*1.035;
- col=(col-0.455)*1.055+0.455;
+ col=(col*(2.51*col+0.03))/(col*(2.43*col+0.59)+0.14);
+ col=pow(max(col,vec3(0.0)),vec3(0.96));
+ col=(col-0.455)*1.065+0.455;
  float lum=luma(col);
  // Slightly richer midtone color, warm sunlight and cooler shaded greens.
- col=mix(vec3(lum),col,1.075);
+ col=mix(vec3(lum),col,1.10);
  float shadow=smoothstep(0.72,0.12,lum);
  float highlight=smoothstep(0.38,0.94,lum);
- col+=vec3(0.008,0.012,0.004)*shadow;
- col+=vec3(0.014,0.006,-0.006)*highlight;
+ col+=vec3(0.010,0.016,0.006)*shadow;
+ col+=vec3(0.020,0.009,-0.008)*highlight;
  col*=mix(vec3(0.988,1.004,0.992),vec3(1.028,1.014,0.982),highlight);
  // Preserve a readable centre; only the far corners receive a soft lens falloff.
  float vig=smoothstep(0.58,1.12,rd);
