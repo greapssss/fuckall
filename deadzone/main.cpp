@@ -252,14 +252,12 @@ static void buildProceduralTextures(){
   r=k*(1.03f+warm*0.08f);g=k;b=k*(0.94f-warm*0.08f);
  });
  genTex128(texKnit,[](int x,int y,float&r,float&g,float&b){
-  int lx=(x&31)-16,ly=(y&31)-16;
-  int d=std::abs(lx)+std::abs(ly);
-  float stitch=0.92f+0.09f*(((x+y)&3)==0?1.0f:-0.4f);
-  float pat=1.0f;
-  if(d<9)pat=1.14f;
-  else if(d==11||d==12)pat=0.76f;
-  else if(((y>>2)&3)==0)pat=1.06f;
-  float k=stitch*pat;r=k;g=k;b=k;
+  float u=float(x)/128.0f,v=float(y)/128.0f;
+  float weave=.965f+.035f*float((x*3+y*5)&3);
+  float cloud=tfbm(u,v,8,8,227u),grain=tfbm(u,v,48,48,229u);
+  float crease=.96f+.04f*std::sin(float(x)*.22f+std::sin(float(y)*.08f));
+  float k=weave*(.91f+.12f*cloud+.035f*(grain-.5f))*crease;
+  r=k*1.025f;g=k;b=k*.975f;
  });
  // Awning canvas: weave, soft vertical folds, uneven wear, darker hem.
  genTex128(texAwning,[](int x,int y,float&r,float&g,float&b){
@@ -1878,18 +1876,18 @@ static void updateTownNPCs(float dt){
 static int playerSpecies=SPECIES_CAT;
 struct OutfitColors{float jr,jg,jb,pr,pg,pb,sr,sg,sb;};
 static const OutfitColors npcOutfits[6]={
- {.80f,.28f,.28f, .22f,.28f,.38f, .28f,.18f,.14f}, // Cozy berry-red knit
- {.34f,.58f,.36f, .30f,.26f,.20f, .22f,.17f,.13f}, // Sage Nordic knit
- {.88f,.64f,.24f, .24f,.25f,.30f, .24f,.17f,.13f}, // Mustard cardigan
- {.28f,.62f,.72f, .20f,.26f,.36f, .22f,.17f,.14f}, // Sky-teal sweater
- {.62f,.38f,.68f, .24f,.22f,.32f, .22f,.16f,.15f}, // Plum argyle knit
- {.86f,.78f,.64f, .34f,.26f,.22f, .26f,.18f,.14f}  // Cream winter knit
+ {.96f,.34f,.24f, .28f,.48f,.30f, .30f,.23f,.16f}, // Coral tee and green shorts
+ {.28f,.72f,.42f, .24f,.40f,.68f, .24f,.20f,.14f}, // Mint tee and blue shorts
+ {.98f,.72f,.22f, .22f,.48f,.70f, .28f,.22f,.15f}, // Lemon tee and sea shorts
+ {.18f,.66f,.78f, .88f,.46f,.28f, .24f,.19f,.14f}, // Turquoise tee and terracotta shorts
+ {.68f,.42f,.78f, .34f,.55f,.34f, .24f,.18f,.15f}, // Lilac tee and leaf shorts
+ {.94f,.86f,.66f, .26f,.48f,.68f, .28f,.21f,.15f}  // Cream tee and blue shorts
 };
 static float JACKET_R=.80f,JACKET_G=.28f,JACKET_B=.28f;
 static float PANTS_R=.22f,PANTS_G=.28f,PANTS_B=.38f;
 static float SHOE_R=.28f,SHOE_G=.18f,SHOE_B=.14f;
 static int outfitStyle=0;
-static const char* outfitNames[4]={"BERRY KNIT","SAGE WORKER","SKY PARKA","CREAM SWEATER"};
+static const char* outfitNames[4]={"CORAL TEE","MINT GARDEN","SEA BREEZE","LEMON TEE"};
 static void setOutfit(int style){
  outfitStyle=std::clamp(style,0,3);
  static const int map[4]={0,1,3,5};
@@ -1910,12 +1908,12 @@ static void rigLimb(float x,float y,float z,float upper,float lower,float swing,
  glPushMatrix();glTranslatef(x,y,z);glRotatef(swing*57.29578f,1,0,0);
  float cr=arm?oc.jr:oc.pr,cg=arm?oc.jg:oc.pg,cb=arm?oc.jb:oc.pb;
  useMatTex(arm?texKnit:0);
- drawListScaled(listCapsule,0,-upper*.44f,0,arm?.108f:.120f,upper*.60f,arm?.112f:.125f,cr,cg,cb,arm?TEX_A:1.0f);
- glTranslatef(0,-upper*.86f,0);glRotatef(-swing*.16f*57.29578f,1,0,0);
- drawListScaled(listCapsule,0,-lower*.38f,arm?-.006f:-.018f,arm?.100f:.116f,lower*.48f,arm?.104f:.125f,cr*.96f,cg*.96f,cb*.96f,arm?TEX_A:1.0f);
+ drawListScaled(listCapsule,0,-upper*.30f,0,arm?.108f:.120f,upper*.46f,arm?.112f:.125f,cr,cg,cb,arm?TEX_A:1.0f);
  useMatTex(0);
+ glTranslatef(0,-upper*.86f,0);glRotatef(-swing*.16f*57.29578f,1,0,0);
+ // Bare forearms and lower legs keep the summer outfits light; shorts end above the knee.
+ drawListScaled(listCapsule,0,-lower*.38f,arm?-.006f:-.018f,arm?.100f:.116f,lower*.48f,arm?.104f:.125f,r,g,b,1.0f);
  if(arm){
-  if(hiDetail)drawListScaled(listTorus,0,-lower*.72f,-.006f,.096f,.065f,.096f,.94f,.89f,.78f);
   {const float uc=furUnder(hiDetail);
    drawListScaled(sph,0,-lower*.84f,-.014f,.094f,.086f,.095f,r*uc,g*uc,b*uc,.965f);
    if(hiDetail)drawFurShells(sph,0,-lower*.84f,-.014f,.094f,.086f,.095f,r,g,b,.016f,0.0f,2.0f+(arm?1.0f:0.0f)*4.0f,10);}
