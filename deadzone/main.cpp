@@ -1,8 +1,8 @@
-// LITTLE TOWN (DEADZONE) - cozy low-poly winter delivery town.
+// LITTLE TOWN (DEADZONE) - cozy low-poly summer town.
 // Win32 + OpenGL 2.1 (GLSL 1.20). Zero external assets: everything is procedural.
 //
 // Look: low-res render target upscaled with nearest filtering (PS1/Easy Delivery Co. feel),
-// golden-hour sun with cold coloured shadows, hemisphere ambient, point lights from lamps and
+// warm summer sun with soft green bounce, hemisphere ambient, point lights from lamps and
 // windows, fog that melts into a dusk sky, emissive bloom, snow sparkle, falling snow.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -38,7 +38,7 @@ static float interactionPromptAlpha=0.0f;
 static float controllerMoveX=0.0f,controllerMoveY=0.0f;
 static int width=1280,height=720;
 static float px=0,pz=2,camX=0,camZ=2,camVX=0,camVZ=0,camYaw=0,camYawT=0,facing=0,gTime=0;
-static float worldHour=17.25f,daylight=1.0f,sunWarm=0.0f;static int dayNumber=1;
+static float worldHour=10.4f,daylight=1.0f,sunWarm=0.0f;static int dayNumber=1;
 static bool wardrobeOpen=false,sleepActive=false,sleepSwitched=false;static float sleepTime=0.0f;
 static float cameraViewH=15.0f;               // mouse wheel zoom
 static float moveVX=0,moveVZ=0;
@@ -114,7 +114,7 @@ static GLuint makeProgram(const char* vs,const char* fs){
 
 // ---------------------------------------------------------------- procedural textures (128x128 tileable, zero external files)
 static constexpr float TEX_A=0.992f;
-static GLuint texWhite=0,texSiding=0,texRoof=0,texStone=0,texBrick=0,texWood=0,texKnit=0,texAwning=0,texBark=0,texPlaster=0,texConcrete=0,texPaint=0,texMetal=0;
+static GLuint texWhite=0,texSiding=0,texRoof=0,texStone=0,texBrick=0,texWood=0,texKnit=0,texAwning=0,texBark=0,texPlaster=0,texConcrete=0,texPaint=0,texMetal=0,texGrass=0,texLeaf=0;
 static GLuint curMatTex=GLuint(-1);
 static void useMatTex(GLuint tex){
  if(curMatTex==tex)return;
@@ -414,13 +414,8 @@ static float terrainHeight(float x,float z){
  for(int i=0;i<NSHOP;++i){float dx=x-shops[i].x,dz=z-shops[i].z;w*=sstep(4.0f,7.5f,std::sqrt(dx*dx+dz*dz));}
  return 0.12f+(h-0.12f)*w;
 }
-static float snowDepth(float x,float z){
- float broad=0.47f+0.028f*std::sin(x*.20f+std::sin(z*.14f))*std::cos(z*.18f-x*.08f);
- float ripples=0.006f*std::sin(x*.38f+z*.22f)*std::cos(z*.31f-x*.16f);
- float d=std::max(0.40f,broad+ripples);
- float edge=.08f*std::sin(x*.73f+z*.41f)*std::sin(z*.57f-x*.29f);return d-0.11f*(1.0f-sstep(1.05f+edge,2.55f+edge,pathDist(x,z)));
-}
-static float snowSurface(float x,float z){return terrainHeight(x,z)+snowDepth(x,z);}
+static float snowDepth(float,float){return 0.0f;}
+static float snowSurface(float x,float z){return terrainHeight(x,z);}
 
 // ---------------------------------------------------------------- flat-shaded primitives
 static void tri3(const float*a,const float*b,const float*c,const float*cen){
@@ -519,7 +514,7 @@ static void buildSnowSheet(){
  for(int j=0;j<N;++j)for(int i=0;i<N;++i){vtx(j,i);vtx(j,i+1);vtx(j+1,i+1);vtx(j,i);vtx(j+1,i+1);vtx(j+1,i);}
  glEnd();glEndList();
 }
-static void snowOn(float x,float y,float z,float sx,float sy,float sz){drawListScaled(listSnowSheet,x,y,z,sx,sy,sz,.97f,.98f,1.0f);}
+static void snowOn(float,float,float,float,float,float){}
 static void buildPropMeshes(){
  // 1. Sculpted snow-laden pine tree
  listPineTree=glGenLists(1);glNewList(listPineTree,GL_COMPILE);
@@ -534,7 +529,7 @@ static void buildPropMeshes(){
    float gr=.13f+.05f*k,gg=.34f+.10f*k,gb=.26f+.05f*k;
    glPushMatrix();glTranslatef(0,yy,0);glRotatef(float(i)*28.0f,0,1,0);
    drawListScaled(listPineSkirt,0,0,0,r,h,r,gr,gg,gb);
-   drawListScaled(listSnowCap,0,h*.42f,0,r*.84f,h*.62f,r*.84f,.95f,.97f,1.0f);
+   drawListScaled(listPuffFoliage,0,h*.38f,0,r*.66f,h*.36f,r*.66f,.18f+.025f*i,.43f+.025f*i,.22f,TEX_A);
    glPopMatrix();
    yy+=h*.56f;
   }
@@ -551,8 +546,9 @@ static void buildPropMeshes(){
   const float puffs[6][4]={{0,2.25f,0,1.15f},{-.72f,1.88f,.42f,.82f},{.74f,1.92f,.36f,.80f},{.12f,1.90f,-.75f,.84f},{-.52f,2.35f,-.38f,.74f},{.50f,2.38f,-.25f,.72f}};
   for(int i=0;i<6;++i){
    float px0=puffs[i][0],py0=puffs[i][1],pz0=puffs[i][2],pr=puffs[i][3];
-   drawListScaled(listPuffFoliage,px0,py0,pz0,pr,pr*.84f,pr,.18f+.02f*i,.42f+.02f*i,.32f);
-   drawListScaled(listPuffFoliage,px0,py0+pr*.46f,pz0,pr*.76f,pr*.32f,pr*.76f,.95f,.97f,1.0f);
+   useMatTex(texLeaf);
+   drawListScaled(listPuffFoliage,px0,py0,pz0,pr,pr*.84f,pr,.22f+.025f*i,.48f+.018f*i,.23f,TEX_A);
+   useMatTex(0);
   }
   for(int i=0;i<5;++i){
    float a=float(i)*1.25f;
@@ -916,10 +912,12 @@ static void rock(float x,float z,float s){
 }
 static void bush(float x,float z,float s){
  float y=snowSurface(x,z);
- drawListScaled(listPuffFoliage,x,y+.26f*s,z,.56f*s,.44f*s,.54f*s,.20f,.34f,.31f);
- drawListScaled(listPuffFoliage,x-.28f*s,y+.22f*s,z+.14f*s,.38f*s,.34f*s,.38f*s,.22f,.38f,.34f);
- drawListScaled(listPuffFoliage,x+.26f*s,y+.23f*s,z-.10f*s,.36f*s,.32f*s,.36f*s,.19f,.33f,.30f);
- drawListScaled(listPuffFoliage,x,y+.54f*s,z,.46f*s,.16f*s,.44f*s,.95f,.97f,1.0f);
+ useMatTex(texLeaf);
+ drawListScaled(listPuffFoliage,x,y+.26f*s,z,.56f*s,.44f*s,.54f*s,.20f,.43f,.22f,TEX_A);
+ drawListScaled(listPuffFoliage,x-.28f*s,y+.22f*s,z+.14f*s,.38f*s,.34f*s,.38f*s,.24f,.49f,.24f,TEX_A);
+ drawListScaled(listPuffFoliage,x+.26f*s,y+.23f*s,z-.10f*s,.36f*s,.32f*s,.36f*s,.18f,.38f,.19f,TEX_A);
+ useMatTex(0);
+ for(int k=0;k<4;++k){float a=float(k)*1.57f+.4f;drawListScaled(listSphereLo,x+std::cos(a)*.36f*s,y+(.30f+.06f*float(k%2))*s,z+std::sin(a)*.34f*s,.055f*s,.055f*s,.055f*s,k%2?.98f:1.0f,.72f,.28f);}
  drawListScaled(listSphereLo,x+.18f*s,y+.36f*s,z+.32f*s,.034f*s,.034f*s,.034f*s,.68f,.27f,.32f);
 }
 static void lamp(float x,float z){
@@ -1762,7 +1760,7 @@ static void buildWorld(){
   crate(-3.6f,-13.1f,.35f,.86f,.62f,.44f,.29f);crate(3.2f,-14.2f,-.25f,.76f,.72f,.52f,.34f);
   for(int i=0;i<NLAMP;++i)lamp(lampPts[i][0],lampPts[i][1]);
  for(int ti=0;ti<treeCount;++ti){const TreeInfo&t=trees[ti];pine(t.x,t.z,t.s,rnd()*6.0f,(ti%3)==0);}
- snowman(6.2f,-3.0f);
+ bush(6.2f,-3.0f,1.25f);
  crate(-3.6f,-23.3f,.3f,1.0f,.62f,.45f,.30f);crate(-2.7f,-23.6f,-.2f,.8f,.70f,.52f,.34f);crate(-3.1f,-23.1f,.5f,.6f,.55f,.40f,.28f);
  crate(3.6f,-23.4f,.1f,.9f,.62f,.45f,.30f);
  for(int i=0;i<105;++i){float x=rr(-52,52),z=rr(-52,52);if(blocked(x,z,.7f))continue;if(rnd()<.24f)rock(x,z,rr(.6f,1.5f));else bush(x,z,rr(.7f,1.3f));}
@@ -1770,7 +1768,7 @@ static void buildWorld(){
  glEndList();
  curMatTex=GLuint(-1);
 
- // terrain with baked vertex colour: snow tint, concavity AO, packed-snow paths, blob shadows under trees/houses
+ // Summer terrain: layered grass, warm footpaths, quiet asphalt and soft contact shading.
  const int C=128;const float E=64.0f,st=2*E/C;
  static float hv[129*129];
  static float cv[129*129*3]; // zero-initialized storage; no heap or C++ allocator
@@ -1788,9 +1786,10 @@ static void buildWorld(){
   for(int ti=0;ti<treeCount;++ti){const TreeInfo&t=trees[ti];float dx=x-t.x,dz=z-t.z,d=std::sqrt(dx*dx+dz*dz);blob=std::max(blob,1.0f-sstep(.5f*t.s,1.9f*t.s,d));}
   for(int i=0;i<NH;++i){float dx=x-houses[i].x,dz=z-houses[i].z;float d=std::sqrt(dx*dx+dz*dz);blob=std::max(blob,.9f*(1.0f-sstep(houses[i].w*.5f,houses[i].w*.5f+2.2f,d)));}
   float dark=std::clamp(ao+blob*.20f,0.0f,.40f);
-  float r=.865f,g=.902f,b=.961f;
-  r=r+(.78f-r)*pm;g=g+(.835f-g)*pm;b=b+(.925f-b)*pm;                 // broad, softly irregular packed-snow footpaths
-  r=r+(.84f-r)*rd*.85f;g=g+(.86f-g)*rd*.85f;b=b+(.93f-b)*rd*.85f;                 // broad, cold asphalt under thin snow
+  float grass=.34f+.055f*std::sin(x*.31f+z*.17f)+.035f*std::cos(z*.27f-x*.21f);
+  float r=grass*.72f,g=grass*1.12f,b=grass*.66f;
+  r=r+(.57f-r)*pm;g=g+(.43f-g)*pm;b=b+(.25f-b)*pm;                 // warm worn-earth footpaths
+  r=r+(.25f-r)*rd*.92f;g=g+(.27f-g)*rd*.92f;b=b+(.24f-b)*rd*.92f;                 // quiet charcoal asphalt
   float k=1.0f-dark;
   CL(iz,ix)[0]=r*(k-dark*.15f);CL(iz,ix)[1]=g*(k-dark*.05f);CL(iz,ix)[2]=b*(k+dark*.06f);
  }
@@ -1800,7 +1799,7 @@ static void buildWorld(){
   for(int k=0;k<6;++k){
    int gx=vx[k],gz=vz[k];int xm=std::max(0,gx-1),xp=std::min(C,gx+1),zm=std::max(0,gz-1),zp=std::min(C,gz+1);
    float nx=-(HT(gz,xp)-HT(gz,xm))/((xp-xm)*st),nz=-(HT(zp,gx)-HT(zm,gx))/((zp-zm)*st);float nl=std::sqrt(nx*nx+1+nz*nz);
-   glColor3fv(CL(gz,gx));glNormal3f(nx/nl,1/nl,nz/nl);glVertex3f(-E+gx*st,HT(gz,gx),-E+gz*st);
+   glColor3fv(CL(gz,gx));glNormal3f(nx/nl,1/nl,nz/nl);glTexCoord2f((-E+gx*st)*.075f,(-E+gz*st)*.075f);glVertex3f(-E+gx*st,HT(gz,gx),-E+gz*st);
   }
  }
  glEnd();glEndList();
@@ -2205,6 +2204,7 @@ static void updateFlakes(float dt){
  }
 }
 static void drawFlakes(){
+  return;
   glPushAttrib(GL_ENABLE_BIT|GL_COLOR_BUFFER_BIT|GL_POINT_BIT|GL_CURRENT_BIT|GL_DEPTH_BUFFER_BIT|GL_TEXTURE_BIT);
   glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
   glEnable(GL_POINT_SMOOTH);glEnable(0x8861);glTexEnvi(0x8861,0x8862,GL_TRUE);
@@ -2413,23 +2413,17 @@ void main(){
   light+=rimCol*fres*(0.28+0.48*up)*(1.0+0.75*uFurShell);
   vec3 base=furCol;
   if(vColor.a>0.980&&vColor.a<0.997)base*=texture2D(uAlbedo,vUV).rgb;
-  if(uMode==0&&vWorld.y>2.15){
-   float capNoise=vnoise(vWorld.xz*1.9+vec2(2.7,8.1));
-   float cap=smoothstep(0.78,0.94,up)*smoothstep(2.15,2.55,vWorld.y)*smoothstep(0.28,0.62,capNoise);
-   base=mix(base,vec3(0.91,0.96,1.0),cap*0.82);
-  }
+  // No seasonal snow overlay: summer materials stay true to their authored colours.
   if(uMode==0){
    float variation=vnoise(vWorld.xz*0.42+vec2(13.2,4.7));
    base*=mix(0.992,1.008,variation);
   }
   if(uMode==1){
-   // soft drifts: pale blue in the hollows, creamy white on the crests
-   float m=vnoise(vWorld.xz*0.20)*0.72+vnoise(vWorld.xz*0.58+4.0)*0.28;
-   base*=mix(vec3(0.965,0.978,1.00),vec3(1.0,0.998,0.992),smoothstep(0.22,0.78,m));
-   // wind-blown ripples (sastrugi) that fade in and out across the field
-   float rp=sin(dot(vWorld.xz,vec2(0.83,0.56))*2.6+vnoise(vWorld.xz*0.9)*5.0);
-   float rm=smoothstep(0.35,0.9,vnoise(vWorld.xz*0.07+7.0));
-   base*=1.0+0.022*rp*rm;
+   // Layered summer grass: tileable blade texture plus low-frequency colour variation.
+   vec3 turf=texture2D(uAlbedo,vUV).rgb;
+   float patch=vnoise(vWorld.xz*0.42)*.65+vnoise(vWorld.xz*1.8+3.0)*.35;
+   float blade=sin(vWorld.x*31.0+vnoise(vWorld.xz*5.0)*4.0)*sin(vWorld.z*27.0);
+   base*=turf*(.94+.10*patch+.025*blade);
   }
   col=base*light*furAO;
   if(uMode==1){
@@ -2464,8 +2458,8 @@ void main(){
  vec2 g=vec2(atan(r.z,r.x)*60.0,e*120.0);vec2 c=floor(g);
  float st=step(0.99,hash(c))*smoothstep(0.25,0.65,e)*(0.6+0.4*sin(uTime*3.0+hash(c+3.0)*50.0))*(1.0-uDaylight);
  night+=vec3(st);
- // day: powder blue zenith melting into a creamy peach horizon (storybook winter sky)
- vec3 zen=vec3(0.50,0.70,0.97),mid=vec3(0.74,0.86,0.99),hor=vec3(1.00,0.82,0.87);
+ // Summer sky: rich clean blue overhead, soft warm haze at the horizon.
+ vec3 zen=vec3(0.24,0.54,0.91),mid=vec3(0.48,0.72,0.94),hor=vec3(0.91,0.82,0.68);
  vec3 day=mix(hor,mid,smoothstep(0.0,0.22,e));
  day=mix(day,zen,smoothstep(0.18,0.95,e));
  day+=vec3(1.0,0.82,0.62)*(pow(s,6.0)*0.20+pow(s,32.0)*0.18)*(1.0-smoothstep(0.1,0.6,e)*0.5);
@@ -2475,7 +2469,7 @@ void main(){
   float d=fbm(cp);
   float cl=smoothstep(0.50,0.66,d);
   float under=smoothstep(0.50,0.80,fbm(cp+vec2(0.0,0.22)));
-  vec3 cloud=mix(vec3(1.0,0.99,1.0),vec3(0.84,0.88,0.99),clamp(under-cl*0.2,0.0,1.0)*0.9);
+  vec3 cloud=mix(vec3(1.0,0.99,0.94),vec3(0.78,0.85,0.91),clamp(under-cl*0.2,0.0,1.0)*0.72);
   cloud+=vec3(1.0,0.86,0.70)*pow(s,6.0)*0.25;
   day=mix(day,cloud,cl*smoothstep(0.02,0.18,e)*0.92);
  }
@@ -2800,6 +2794,7 @@ static void drawBreathPuff(float x,float z,float yaw,float phase){
  glPopMatrix();
 }
 static void drawBreath(){
+ return;
  if(interiorActive)return;
  glPushAttrib(GL_ENABLE_BIT|GL_CURRENT_BIT|GL_DEPTH_BUFFER_BIT|GL_LIGHTING_BIT);
  glDisable(GL_LIGHTING);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);
@@ -2994,7 +2989,7 @@ static void render(){
   GLfloat amb[]={.045f+.38f*daylight,.055f+.43f*daylight,.095f+.50f*daylight,1};
   GLfloat dif[]={.20f+.80f*daylight,.22f+.58f*daylight,.30f+.42f*daylight,1};glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);
   glEnable(GL_FOG);glFogi(GL_FOG_MODE,GL_EXP2);glFogf(GL_FOG_DENSITY,.02f);glFogfv(GL_FOG_COLOR,FOG_COL);
-  glEnable(GL_LIGHTING);glCallList(listTerrain);drawSnowTrail();drawWorld();glDisable(GL_LIGHTING);drawLampGroundGlow();drawChimneySmoke();glDisable(GL_FOG);renderInventoryPanel();renderConversationPanel();renderTownPanels();return;
+  glEnable(GL_LIGHTING);glCallList(listTerrain);drawWorld();glDisable(GL_LIGHTING);drawLampGroundGlow();drawChimneySmoke();glDisable(GL_FOG);renderInventoryPanel();renderConversationPanel();renderTownPanels();return;
  }
  ensureTargets();
  const float sl=std::sqrt(sunX*sunX+sunY*sunY+sunZ*sunZ),sx=sunX/sl,sy=sunY/sl,sz=sunZ/sl;
@@ -3082,10 +3077,9 @@ static void render(){
  }
  glBindTexture(GL_TEXTURE_2D,shadowTex);
  GLint modeLoc=pGetUniformLocation(progLit,"uMode");
- pUniform1i(modeLoc,1);glCallList(listTerrain);
- pUniform1i(modeLoc,0);drawSnowTrail();furShellsReady=(furLocShell>=0);drawWorld();furShellsReady=false;
- pUseProgram(0);drawLampGroundGlow();drawChimneySmoke();drawBreath();pUseProgram(progLit);
- pUniform1i(modeLoc,2);drawFlakes();
+ useMatTex(texGrass);pUniform1i(modeLoc,1);glCallList(listTerrain);useMatTex(0);
+ pUniform1i(modeLoc,0);furShellsReady=(furLocShell>=0);drawWorld();furShellsReady=false;
+ pUseProgram(0);drawLampGroundGlow();drawChimneySmoke();pUseProgram(progLit);
  pUseProgram(0);
  // ---- post: nearest-neighbour upscale, bloom, grade, dither
  pBindFramebuffer(K_FB,0);glViewport(0,0,width,height);glDisable(GL_DEPTH_TEST);
@@ -3129,9 +3123,9 @@ static void updateDayLighting(){
  float dusk= sstep(16.0f,17.5f,worldHour)*(1.0f-sstep(19.0f,20.5f,worldHour));
  sunWarm=std::clamp(std::max(dawn,dusk),0.0f,1.0f);
  float night=1.0f-daylight;
- FOG_COL[0]=.80f*daylight+.09f*night+.08f*sunWarm;
- FOG_COL[1]=.88f*daylight+.10f*night+.025f*sunWarm;
- FOG_COL[2]=.97f*daylight+.22f*night-.035f*sunWarm;
+ FOG_COL[0]=.48f*daylight+.09f*night+.12f*sunWarm;
+ FOG_COL[1]=.70f*daylight+.13f*night+.055f*sunWarm;
+ FOG_COL[2]=.84f*daylight+.24f*night-.015f*sunWarm;
 }
 static void update(float dt){
  dt=std::clamp(dt,0.0f,.05f);gTime+=dt;
@@ -3264,7 +3258,7 @@ static void update(float dt){
   camVX+=(w*w*(tx-camX)-2*w*camVX)*dt;camVZ+=(w*w*(tz-camZ)-2*w*camVZ)*dt;
   camX+=camVX*dt;camZ+=camVZ*dt;
  }
- updateFlakes(dt);
+ // Summer branch: no falling snow or winter weather simulation.
  updateTownNPCs(dt);
 }
 
