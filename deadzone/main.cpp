@@ -2423,13 +2423,22 @@ float furLayer(vec2 c,float s,float seed,out float tone){
  for(int k=0;k<4;++k){
   vec2 id=ci+vec2(mod(float(k),2.0),floor(float(k)*0.5))*sd;
   vec3 h=furHash(mod(id,251.0)+seed);
-  vec2 pc=id+0.5+(h.xy-0.5)*0.46;
+  vec2 pc=id+0.5+(h.xy-0.5)*0.38;
   float clump=0.5+0.5*sin(id.x*0.83+sin(id.y*0.61)*2.1)*sin(id.y*0.97+sin(id.x*0.57)*1.9);
-  float hh=min((0.42+0.58*sqrt(h.z))*(0.78+0.30*clump),1.0);
-  float u=s/hh;
-  if(u<1.0){
-   float rad=0.60*(1.0-0.80*pow(u,1.3));
-   float a=1.0-smoothstep(rad*0.70,rad,length(c-pc));
+  // Neighbouring fibres gently align into small locks instead of forming round fuzzy dots.
+  float angle=(h.x-0.5)*0.62+0.24*sin(id.x*0.19+id.y*0.13+seed);
+  vec2 axis=vec2(cos(angle),sin(angle)),side=vec2(-axis.y,axis.x);
+  vec2 delta=c-pc;
+  float along=dot(delta,axis),across=dot(delta,side);
+  float halfLen=(0.43+0.13*sqrt(h.z))*(0.88+0.16*clump);
+  float u=clamp(abs(along)/halfLen,0.0,1.0);
+  float hh=min((0.42+0.58*sqrt(h.z))*(0.82+0.26*clump),1.0);
+  if(s<hh){
+   float bend=sin(along*5.2+h.y*6.283)*0.035*(1.0-u);
+   float width=(0.205+0.035*clump)*(1.0-0.82*pow(u,1.25));
+   float acrossMask=1.0-smoothstep(width*0.62,width,abs(across-bend));
+   float tipMask=1.0-smoothstep(halfLen*0.78,halfLen,abs(along));
+   float a=acrossMask*tipMask;
    if(a>best){best=a;tone=fract(h.z*37.17+h.x*5.3);}
   }
  }
@@ -2534,6 +2543,14 @@ void main(){
   vec3 halfDir=normalize(l+viewDir);
   float sheen=pow(max(dot(n,halfDir),0.0),18.0)*mix(0.035,0.075,day)*ramp*lit;
   light+=sunCol*sheen;
+  if(uFurShell>0.0){
+   // Narrow anisotropic glints follow the combed fibre direction, like a groomed coat.
+   float flowAngle=0.28*sin(vFurCoord.x*8.0+vFurCoord.y*5.0+uFurSeed)+
+                   0.19*cos(vFurCoord.z*7.0-vFurCoord.y*4.0);
+   vec3 furFlow=normalize(furT*cos(flowAngle)+furB*sin(flowAngle));
+   float strandGlint=pow(max(1.0-abs(dot(halfDir,furFlow)),0.0),28.0);
+   light+=sunCol*strandGlint*(0.10+0.20*day)*ramp*lit*(0.45+0.55*uFurShell);
+  }
   float fres=pow(1.0-max(dot(n,viewDir),0.0),2.6);
   vec3 rimCol=mix(vec3(0.12,0.16,0.24),vec3(1.00,0.82,0.58),day*0.78+uWarmth*0.22);
   light+=rimCol*fres*(0.28+0.48*up)*(1.0+0.75*uFurShell);
