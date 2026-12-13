@@ -957,14 +957,16 @@ static void picketFence(float x0,float z0,float x1,float z1,float r,float g,floa
 // wreath, barrel, woodpile and a picket fence around the sides and back.
 static void houseDetails(int i,const House&H,float W,float D,float B,float Ht,float top,float o,float rh,float E,float L,float al){
  const float fz=D*.5f;useMatTex(0);
+ useMatTex(texPaint);
  for(int s=-1;s<=1;s+=2){
   float wx=s*W*.30f,wy=B+Ht*.58f;int pal=(i+s+2)%3;
   float cr=pal==0?.80f:(pal==1?.62f:.86f),cg=pal==0?.36f:(pal==1?.74f:.62f),cb=pal==0?.34f:(pal==1?.62f:.30f);
-  cube(wx-.31f,wy+.02f,fz+.085f,.26f,.84f,.025f,cr,cg,cb);cube(wx+.31f,wy+.02f,fz+.085f,.26f,.84f,.025f,cr,cg,cb);
-  cube(wx,wy+.50f,fz+.085f,.92f,.08f,.03f,cr*.8f,cg*.8f,cb*.8f);
+  cube(wx-.31f,wy+.02f,fz+.085f,.26f,.84f,.025f,cr,cg,cb,TEX_A);cube(wx+.31f,wy+.02f,fz+.085f,.26f,.84f,.025f,cr,cg,cb,TEX_A);
+  cube(wx,wy+.50f,fz+.085f,.92f,.08f,.03f,cr*.8f,cg*.8f,cb*.8f,TEX_A);
   cube(wx,wy+.66f,fz+.06f,1.34f,.12f,.10f,.60f,.52f,.44f);
   cube(wx,wy+.745f,fz+.06f,1.40f,.05f,.12f,.97f,.98f,1.0f);
  }
+ useMatTex(0);
  for(int s=-1;s<=1;s+=2){
   glPushMatrix();glTranslatef(0,top+rh*.5f,s*E*.5f);glRotatef(s*al,1,0,0);
   cube(0,0,s*(L*.5f-.03f),W+2*o+.04f,.26f,.09f,.34f,.25f,.20f);
@@ -1103,9 +1105,12 @@ static void drawApartment(const CityBlock&B){
    cube(wx,wy,B.z+D*.5f+.19f,.075f,1.08f,.035f,.28f,.25f,.22f,TEX_A);
    cube(wx,wy,B.z+D*.5f+.19f,1.18f,.075f,.035f,.28f,.25f,.22f,TEX_A);
    useMatTex(0);
-   cube(wx,wy-.78f,B.z+D*.5f+.43f,1.58f,.13f,.82f,.48f,.46f,.42f);
-   for(int q=-1;q<=1;++q)cube(wx+q*.58f,wy-.39f,B.z+D*.5f+.79f,.055f,.65f,.055f,.22f,.24f,.26f);
-   cube(wx,wy-.12f,B.z+D*.5f+.79f,1.24f,.065f,.065f,.22f,.24f,.26f);
+   useMatTex(texConcrete);
+   cube(wx,wy-.78f,B.z+D*.5f+.43f,1.58f,.13f,.82f,.48f,.46f,.42f,TEX_A);
+   useMatTex(texMetal);
+   for(int q=-1;q<=1;++q)cube(wx+q*.58f,wy-.39f,B.z+D*.5f+.79f,.055f,.65f,.055f,.22f,.24f,.26f,TEX_A);
+   cube(wx,wy-.12f,B.z+D*.5f+.79f,1.24f,.065f,.065f,.22f,.24f,.26f,TEX_A);
+   useMatTex(0);
   }
   for(int side=-1;side<=1;++side){
    float wz=B.z+side*D*.30f;
