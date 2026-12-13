@@ -185,7 +185,7 @@ static void tworley(float u,float v,int n,unsigned seed,float&d1,float&d2,int&id
 }
 static void buildProceduralTextures(){
  genTex128(texWhite,[](int,int,float&r,float&g,float&b){r=g=b=1.0f;});
- // Clapboard siding: per-board tone and warmth, long grain, knots, nail heads, frost lodged in the grooves.
+ // Clapboard siding: per-board tone and warmth, long grain, knots, nail heads, sun-worn grooves.
  genTex128(texSiding,[](int x,int y,float&r,float&g,float&b){
   float u=float(x)/128.0f,v=float(y)/128.0f;int row=y>>4,ly=y&15;
   float bt=0.84f+0.20f*texRand(row,3,11),warm=texRand(row,5,17)-0.5f;
@@ -196,10 +196,10 @@ static void buildProceduralTextures(){
   float kd=std::hypot(float(x)-kx,(float(y)-ky)*1.6f);
   if(kd<4.5f&&texRand(row,2,37)>0.55f)k*=0.80f+0.04f*kd;
   if(ly==9&&((x+row*13)&31)==4)k*=0.62f;
-  float fr=(ly<2)?0.10f:0.0f;
-  r=k*(1.0f+warm*0.06f)+fr;g=k+fr;b=k*(1.0f-warm*0.07f)+fr*1.1f;
+  float wear=(ly<2)?0.92f:1.0f;
+  r=k*(1.0f+warm*0.06f)*wear;g=k*wear;b=k*(1.0f-warm*0.07f)*wear;
  });
- // Shingles: individual hue/tone, mossy patches, frost on the upper edges.
+ // Shingles: individual hue/tone, mossy patches, sun-faded upper edges.
  genTex128(texRoof,[](int x,int y,float&r,float&g,float&b){
   int row=y>>5,ly=y&31,sx=(x+((row&1)?16:0))&127,col=sx>>5,lx=sx&31;
   float u=float(x)/128.0f,v=float(y)/128.0f;
@@ -212,7 +212,7 @@ static void buildProceduralTextures(){
   float moss=std::max(0.0f,tfbm(u,v,3,3,89u)-0.60f)*2.4f;
   float cr=k*(1.0f+hue*0.22f),cg=k,cb=k*(1.0f-hue*0.22f);
   cr=tmix(cr,cr*0.80f,moss);cg=tmix(cg,cg*1.08f,moss);cb=tmix(cb,cb*0.78f,moss);
-  if(ly<3){cr+=0.05f;cg+=0.06f;cb+=0.08f;}
+  if(ly<3){cr+=0.035f;cg+=0.025f;cb+=0.010f;}
   r=cr;g=cg;b=cb;
  });
  // Cobbles: irregular Worley stones with dark joints and a cold/warm tint per stone.
@@ -535,12 +535,12 @@ static void buildSnowSheet(){
 }
 static void snowOn(float,float,float,float,float,float){}
 static void buildPropMeshes(){
- // 1. Sculpted snow-laden pine tree
+ // 1. Sculpted summer evergreen tree
  listPineTree=glGenLists(1);glNewList(listPineTree,GL_COMPILE);
  useMatTex(texBark);
  prism(0,-.12f,0,.22f,.35f,8,.34f,.22f,.16f,TEX_A);
  prism(0,.10f,0,.15f,.95f,8,.36f,.24f,.17f,TEX_A);
- useMatTex(0);
+ useMatTex(texLeaf);
  {
   const int T=4;float yy=.58f;
   for(int i=0;i<T;++i){
@@ -553,9 +553,10 @@ static void buildPropMeshes(){
    yy+=h*.56f;
   }
  }
+ useMatTex(0);
  glEndList();
 
- // 2. Animal Crossing fluffy winter canopy tree with berries
+ // 2. Summer broadleaf canopy tree with berries
  listRoundTree=glGenLists(1);glNewList(listRoundTree,GL_COMPILE);
  useMatTex(texBark);
  prism(0,-.12f,0,.25f,.40f,8,.38f,.25f,.18f,TEX_A);
@@ -610,7 +611,7 @@ static void buildPropMeshes(){
  drawListScaled(listPuffFoliage,0,1.25f,0,.17f,.065f,.24f,.30f,.52f,.22f);
  glEndList();
 
- // 5. Detailed smooth snowman with scarf, hat and twig arms
+ // 5. Legacy snowman mesh (unused in the summer branch)
  listSnowman=glGenLists(1);glNewList(listSnowman,GL_COMPILE);
  drawListScaled(listSphereHi,0,.44f,0,.62f,.52f,.62f,.96f,.98f,1.0f);
  drawListScaled(listSphereHi,0,1.16f,0,.46f,.42f,.46f,.96f,.98f,1.0f);
