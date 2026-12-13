@@ -563,12 +563,14 @@ static void buildPropMeshes(){
 
  // 3. Ornate cast-iron town streetlamp
  listLamp=glGenLists(1);glNewList(listLamp,GL_COMPILE);
+ useMatTex(texMetal);
  prism(0,-.08f,0,.24f,.22f,8,.18f,.20f,.24f);
  prism(0,.14f,0,.15f,.32f,8,.20f,.22f,.27f);
  prism(0,.42f,0,.085f,2.55f,8,.17f,.19f,.24f);
+ cube(0,3.00f,0,.46f,.08f,.46f,.18f,.20f,.25f,TEX_A);
+ useMatTex(0);
  drawListScaled(listTorus,0,.46f,0,.13f,.16f,.13f,.22f,.25f,.30f);
  drawListScaled(listTorus,0,2.92f,0,.14f,.18f,.14f,.22f,.25f,.30f);
- cube(0,3.00f,0,.46f,.08f,.46f,.18f,.20f,.25f);
  cube(0,3.26f,0,.34f,.46f,.34f,1.0f,.78f,.42f,.10f);
  for(int sx=-1;sx<=1;sx+=2)for(int sz=-1;sz<=1;sz+=2)
   cube(sx*.18f,3.26f,sz*.18f,.045f,.48f,.045f,.15f,.17f,.22f);
@@ -1083,18 +1085,24 @@ static void drawApartment(const CityBlock&B){
  useMatTex(texConcrete);
  cube(B.x,y+.24f,B.z,W+.40f,.48f,D+.40f,.44f,.45f,.48f,TEX_A);
  useMatTex(0);
+ useMatTex(texPaint);
  for(int edge=-1;edge<=1;edge+=2)
-  cube(B.x+edge*(W*.5f-.16f),y+H*.51f,B.z+D*.5f+.055f,.24f,H-.42f,.14f,.90f,.86f,.78f);
+  cube(B.x+edge*(W*.5f-.16f),y+H*.51f,B.z+D*.5f+.055f,.24f,H-.42f,.14f,.90f,.86f,.78f,TEX_A);
+ useMatTex(0);
  for(int floor=0;floor<3;++floor){
   float wy=y+1.65f+floor*2.15f;
   cube(B.x,wy-.72f,B.z+D*.5f+.045f,W-.26f,.12f,.12f,.90f,.86f,.78f);
   for(int side=-1;side<=1;++side){
    float wx=B.x+side*W*.31f;
-   cube(wx,wy,B.z+D*.5f+.075f,1.46f,1.36f,.12f,.92f,.88f,.80f);
+   useMatTex(texPaint);
+   cube(wx,wy,B.z+D*.5f+.075f,1.46f,1.36f,.12f,.92f,.88f,.80f,TEX_A);
+   useMatTex(0);
    cube(wx,wy,B.z+D*.5f+.15f,1.16f,1.06f,.045f,.98f,.78f,.46f,.14f);
    addWorldLight(wx,wy,B.z+D*.5f+.24f,.78f,.55f,.34f);
-   cube(wx,wy,B.z+D*.5f+.19f,.075f,1.08f,.035f,.28f,.25f,.22f);
-   cube(wx,wy,B.z+D*.5f+.19f,1.18f,.075f,.035f,.28f,.25f,.22f);
+   useMatTex(texPaint);
+   cube(wx,wy,B.z+D*.5f+.19f,.075f,1.08f,.035f,.28f,.25f,.22f,TEX_A);
+   cube(wx,wy,B.z+D*.5f+.19f,1.18f,.075f,.035f,.28f,.25f,.22f,TEX_A);
+   useMatTex(0);
    cube(wx,wy-.78f,B.z+D*.5f+.43f,1.58f,.13f,.82f,.48f,.46f,.42f);
    for(int q=-1;q<=1;++q)cube(wx+q*.58f,wy-.39f,B.z+D*.5f+.79f,.055f,.65f,.055f,.22f,.24f,.26f);
    cube(wx,wy-.12f,B.z+D*.5f+.79f,1.24f,.065f,.065f,.22f,.24f,.26f);
@@ -1212,11 +1220,15 @@ static void drawShop(const CityBlock&B,int index){
  for(int edge=-1;edge<=1;edge+=2)
   cube(B.x+edge*(W*.5f-.06f),y+H*.5f,fz+.04f,.24f,H,.14f,.92f,.87f,.76f);
  // Large warm glowing display windows & timber storefront frame.
- cube(B.x,y+1.38f,fz+.045f,W*.84f,1.98f,.12f,.30f,.22f,.17f);
+ useMatTex(texPaint);
+ cube(B.x,y+1.38f,fz+.045f,W*.84f,1.98f,.12f,.30f,.22f,.17f,TEX_A);
+ useMatTex(0);
  addWorldLight(B.x,y+1.55f,fz+.34f,1.0f,.66f,.34f);
  cube(B.x-.95f,y+1.38f,fz+.12f,1.34f,1.58f,.05f,1.0f,.84f,.52f,.16f);
  cube(B.x+.95f,y+1.38f,fz+.12f,1.34f,1.58f,.05f,1.0f,.84f,.52f,.16f);
- cube(B.x,y+1.38f,fz+.16f,.16f,1.66f,.08f,.92f,.87f,.76f);
+ useMatTex(texPaint);
+ cube(B.x,y+1.38f,fz+.16f,.16f,1.66f,.08f,.92f,.87f,.76f,TEX_A);
+ useMatTex(0);
  // Curved striped fabric awning across the storefront.
  {
   float ar=(index==2)?.26f:((index==3)?.30f:((index==4)?.24f:((index==5)?.58f:.82f)));
@@ -1236,7 +1248,7 @@ static void drawShop(const CityBlock&B,int index){
  texturedFrontQuad(B.x-W*.36f,y+H-.74f,B.x+W*.36f,y+H-.18f,fz+.345f);
  // Paneled wood shop door + flanking warm hanging lanterns.
  useMatTex(texWood);
- cube(B.x-W*.36f,y+.76f,fz+.16f,.76f,1.50f,.16f,.40f,.26f,.18f,TEX_A);
+ cube(B.x-W*.36f,y+.76f,fz+.16f,.76f,1.50f,.16f,.40f,.26f,TEX_A);
  useMatTex(0);
  drawListScaled(listSphereLo,B.x-W*.36f+.24f,y+.74f,fz+.26f,.048f,.048f,.048f,.95f,.82f,.36f);
  for(int side=-1;side<=1;side+=2){
