@@ -1779,11 +1779,11 @@ static void initSummerBirds(){
 static void updateSummerBirds(float dt){
  if(!summerBirdsReady)initSummerBirds();
  for(int i=0;i<12;++i){SummerBird&b=summerBirds[i];b.phase+=dt;
-  float dx=px-b.x,dz=pz-b.z,near=dx*dx+dz*dz;
-  if(!interiorActive&&b.state==0&&near<13.0f){float a=std::atan2(b.z-pz,b.x-px);b.fromX=b.x;b.fromZ=b.z;b.toX=std::clamp(b.x+std::cos(a)*rr(3.0f,5.0f),-52.0f,52.0f);b.toZ=std::clamp(b.z+std::sin(a)*rr(3.0f,5.0f),-52.0f,52.0f);b.state=1;b.wait=rr(3.0f,5.5f);}
+  float dx=px-b.x,dz=pz-b.z,playerDistSq=dx*dx+dz*dz;
+  if(!interiorActive&&b.state==0&&playerDistSq<13.0f){float a=std::atan2(b.z-pz,b.x-px);b.fromX=b.x;b.fromZ=b.z;b.toX=std::clamp(b.x+std::cos(a)*rr(3.0f,5.0f),-52.0f,52.0f);b.toZ=std::clamp(b.z+std::sin(a)*rr(3.0f,5.0f),-52.0f,52.0f);b.state=1;b.wait=rr(3.0f,5.5f);}
   if(b.state==0){b.wait-=dt;if(b.wait<=0.0f){if(rnd()<.42f){b.state=2;b.wait=rr(1.0f,2.4f);}else{b.fromX=b.x;b.fromZ=b.z;b.toX=b.x+rr(-4.0f,4.0f);b.toZ=b.z+rr(-4.0f,4.0f);b.state=1;b.wait=rr(2.2f,4.5f);}}}
   else if(b.state==2){b.wait-=dt;if(b.wait<=0.0f){b.state=0;b.wait=rr(2.0f,6.0f);}}
-  else{float d=std::sqrt((b.toX-b.x)*(b.toX-b.x)+(b.toZ-b.z)*(b.toZ-b.z));float step=std::min(d,dt*(b.wait>0.0f?2.8f:2.0f));if(d>.001f){b.x+=(b.toX-b.x)/d*step;b.z+=(b.toZ-b.z)/d*step;b.yaw=std::atan2(-(b.toX-b.x),-(b.toZ-b.z));}b.wait-=dt;if(d<.25f||b.wait<=0.0f){if(near<13.0f&&b.wait>0.0f){b.wait=rr(1.0f,2.0f);}else{b.state=0;b.wait=rr(3.0f,8.0f);b.y=0.28f;}}}
+  else{float d=std::sqrt((b.toX-b.x)*(b.toX-b.x)+(b.toZ-b.z)*(b.toZ-b.z));float step=std::min(d,dt*(b.wait>0.0f?2.8f:2.0f));if(d>.001f){b.x+=(b.toX-b.x)/d*step;b.z+=(b.toZ-b.z)/d*step;b.yaw=std::atan2(-(b.toX-b.x),-(b.toZ-b.z));}b.wait-=dt;if(d<.25f||b.wait<=0.0f){if(playerDistSq<13.0f&&b.wait>0.0f){b.wait=rr(1.0f,2.0f);}else{b.state=0;b.wait=rr(3.0f,8.0f);b.y=0.28f;}}}
   float targetY=b.state==1?1.8f+.38f*std::sin(b.phase*3.0f):.28f;
   b.y+=(targetY-b.y)*(1.0f-std::exp(-dt*3.8f));
  }
