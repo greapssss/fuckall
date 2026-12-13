@@ -2571,6 +2571,17 @@ void main(){
   vec3 sunCol=mix(vec3(0.30,0.34,0.62),mix(vec3(1.00,0.94,0.82),vec3(1.00,0.72,0.49),uWarmth*0.78),day)*mix(0.29,0.40,day);
   amb*=mix(1.0,0.72,1.0-lit);
   vec3 light=amb+sunCol*ramp*lit;
+  // Thin leaf surfaces glow softly when sunlight passes through their backs.
+  // The alpha range identifies the dedicated leaf-card material.
+  if(vColor.a>0.980&&vColor.a<0.997){
+   float backLit=max(dot(-n,l),0.0);
+   float leafScatter=pow(backLit,1.35)*day;
+   float leafVein=0.5+0.5*sin(vUV.x*31.0+sin(vUV.y*19.0)*1.7);
+   light+=vec3(0.20,0.42,0.12)*leafScatter*(0.16+0.12*leafVein);
+   vec3 leafHalf=normalize(l+viewDir);
+   float leafGlint=pow(max(dot(n,leafHalf),0.0),34.0)*ramp*lit*day;
+   light+=vec3(0.30,0.34,0.16)*leafGlint*0.22;
+  }
   // Cool lavender fill keeps darker contact shadows readable.
   light+=mix(vec3(0.055,0.065,0.105),vec3(0.055,0.105,0.045),day)*(1.0-ramp*lit)*(0.42+0.48*day);
   for(int i=0;i<8;++i){
@@ -2596,7 +2607,10 @@ void main(){
   vec3 rimCol=mix(vec3(0.12,0.16,0.24),vec3(1.00,0.82,0.58),day*0.78+uWarmth*0.22);
   light+=rimCol*fres*(0.28+0.48*up)*(1.0+0.75*uFurShell);
   vec3 base=furCol;
-  if(vColor.a>0.980&&vColor.a<0.997)base*=texture2D(uAlbedo,vUV).rgb;
+  if(vColor.a>0.980&&vColor.a<0.997){
+   vec3 texel=texture2D(uAlbedo,vUV).rgb;
+   base*=texel;
+  }
   // No seasonal snow overlay: summer materials stay true to their authored colours.
   if(uMode==0){
    float variation=vnoise(vWorld.xz*0.42+vec2(13.2,4.7));
@@ -2605,9 +2619,12 @@ void main(){
   if(uMode==1){
    // Layered summer grass: tileable blade texture plus low-frequency colour variation.
    vec3 turf=texture2D(uAlbedo,vUV).rgb;
-   float patch=vnoise(vWorld.xz*0.42)*.65+vnoise(vWorld.xz*1.8+3.0)*.35;
-   float blade=sin(vWorld.x*31.0+vnoise(vWorld.xz*5.0)*4.0)*sin(vWorld.z*27.0);
-   base*=turf*(.94+.10*patch+.025*blade);
+   float patch=vnoise(vWorld.xz*0.30)*.62+vnoise(vWorld.xz*1.35+3.0)*.38;
+   float fine=vnoise(vWorld.xz*8.5+vnoise(vWorld.xz*2.7)*3.0);
+   float blade=sin(vWorld.x*34.0+vnoise(vWorld.xz*5.0)*5.0)*sin(vWorld.z*29.0);
+   float dryFleck=smoothstep(.72,.94,vnoise(vWorld.xz*13.0+7.0));
+   base*=turf*(.90+.13*patch+.045*(fine-.5)+.022*blade);
+   base=mix(base,base*vec3(1.13,1.04,.78),dryFleck*.13);
   }
   col=base*light*furAO;
   if(uMode==1){
