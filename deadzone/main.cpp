@@ -592,7 +592,7 @@ static void buildPropMeshes(){
  cube(0,3.52f,0,.52f,.08f,.52f,.18f,.20f,.25f);
  cone(0,3.56f,0,.36f,.26f,4,PI*.25f,.18f,.20f,.25f,.6f);
  drawListScaled(listSphereLo,0,3.84f,0,.065f,.065f,.065f,.86f,.72f,.42f);
- drawListScaled(listPuffFoliage,0,3.68f,0,.28f,.10f,.28f,.95f,.97f,1.0f);
+ drawListScaled(listPuffFoliage,0,3.68f,0,.28f,.10f,.28f,.34f,.58f,.25f);
  glEndList();
 
  // 4. Curved-top Animal Crossing mailbox
@@ -607,7 +607,7 @@ static void buildPropMeshes(){
  glPopMatrix();
  cube(0,1.04f,.25f,.24f,.16f,.03f,.92f,.86f,.74f);
  cube(.18f,1.12f,.08f,.035f,.22f,.035f,.96f,.82f,.22f);
- drawListScaled(listPuffFoliage,0,1.25f,0,.17f,.065f,.24f,.95f,.97f,1.0f);
+ drawListScaled(listPuffFoliage,0,1.25f,0,.17f,.065f,.24f,.30f,.52f,.22f);
  glEndList();
 
  // 5. Detailed smooth snowman with scarf, hat and twig arms
@@ -927,7 +927,7 @@ static void rock(float x,float z,float s){
  useMatTex(texStone);
  drawListScaled(listPuffFoliage,x,y+.14f*s,z,.52f*s,.38f*s,.48f*s,.52f,.54f,.60f,TEX_A);
  useMatTex(0);
- drawListScaled(listPuffFoliage,x,y+.34f*s,z,.38f*s,.15f*s,.35f*s,.95f,.97f,1.0f);
+ drawListScaled(listPuffFoliage,x,y+.34f*s,z,.38f*s,.15f*s,.35f*s,.48f,.52f,.48f);
 }
 static void bush(float x,float z,float s){
  float y=snowSurface(x,z);
@@ -954,7 +954,7 @@ static void crate(float x,float z,float yaw,float s,float cr,float cg,float cb){
  cube(0,.32f*s,0,.64f*s,.64f*s,.64f*s,cr,cg,cb,TEX_A);
  cube(0,.32f*s,0,.67f*s,.09f*s,.67f*s,.92f,.84f,.62f,TEX_A);cube(0,.32f*s,0,.09f*s,.67f*s,.67f*s,.92f,.84f,.62f,TEX_A);
  useMatTex(0);
- cube(0,.66f*s,0,.62f*s,.06f*s,.62f*s,.95f,.97f,1.0f);glPopMatrix();
+ cube(0,.66f*s,0,.62f*s,.06f*s,.62f*s,cr*.82f,cg*.82f,cb*.82f);glPopMatrix();
 }
 static void snowman(float x,float z){
  float y=snowSurface(x,z);
@@ -1053,13 +1053,12 @@ static void drawHouse(int i){
   glPopMatrix();
  }
  drawListScaled(listCapsule,0,top+rh+.20f,0,(W+2*o)*.52f,.14f,.24f,.96f,.98f,1.0f);
- // Icicles along front eave.
- for(int k=-4;k<=4;++k)if(k%2==0)spike(k*(W*.11f),top-.06f,D*.5f+o-.06f,0,-1,0,.22f+.06f*float(std::abs(k)%2),.035f,.86f,.94f,1.0f);
+ // Summer eaves are clean: no icicles or frozen runoff.
  // Brick chimney + cozy smoke puffs.
  useMatTex(texBrick);
  cube(W*.26f,top+rh*.7f+.4f,-D*.12f,.62f,1.55f,.62f,.66f,.36f,.30f,TEX_A);
  useMatTex(0);
- cube(W*.26f,top+rh*.7f+1.20f,-D*.12f,.76f,.14f,.76f,.95f,.97f,1.0f);
+ cube(W*.26f,top+rh*.7f+1.20f,-D*.12f,.76f,.14f,.76f,.55f,.49f,.40f);
  // The chimney smoke itself is animated in the frame render pass.
  // Front porch canopy + columns + paneled wood door + lantern.
  useMatTex(texWood);
@@ -1636,7 +1635,7 @@ static void drawWasteProps(){
  const float binPts[9][2]={{-22,7},{-10,9},{5,10},{20,8},{-29,-20},{-17,-22},{-3,-20},{12,-21},{28,-17}};
  for(int i=0;i<9;++i){float x=binPts[i][0],z=binPts[i][1],y=snowSurface(x,z);
   cube(x,y+.48f,z,.72f,.92f,.68f,.62f,.82f,.74f);
-  cube(x,y+.96f,z,.82f,.12f,.76f,.95f,.97f,1.0f);
+  cube(x,y+.96f,z,.82f,.12f,.76f,.32f,.38f,.34f);
   cube(x,y+.99f,z-.02f,.42f,.035f,.12f,.45f,.62f,.56f);
   cube(x,y+.22f,z+.345f,.38f,.12f,.025f,.38f,.39f,.35f);
  }
@@ -1648,7 +1647,7 @@ static void drawWasteProps(){
   for(int side=-1;side<=1;side+=2)cube(x+side*3.8f,y+.62f,z, .16f,1.25f,5.2f,.80f,.66f,.52f);
   for(int d=0;d<2;++d){float bx=x-1.65f+d*3.25f;
    cube(bx,y+.92f,z,2.45f,1.72f,2.25f,.56f,.74f,.90f);
-   cube(bx,y+1.82f,z,2.55f,.16f,2.35f,.95f,.97f,1.0f);
+   cube(bx,y+1.82f,z,2.55f,.16f,2.35f,.34f,.42f,.37f);
    cube(bx,y+1.0f,z+1.14f,.72f,.54f,.045f,.40f,.55f,.72f);
    for(int q=-1;q<=1;++q)cube(bx+q*.78f,y+.24f,z+1.16f,.09f,.30f,.04f,.40f,.55f,.72f);
   }
@@ -2405,8 +2404,8 @@ void main(){
   float wrap=clamp((ndl+0.30)/1.30,0.0,1.0);
   float ramp=mix(wrap,smoothstep(0.02,0.62,ndl),0.45);
   // hemisphere: pale periwinkle sky from above, rosy snow bounce from below
-  vec3 skyTop=mix(vec3(0.38,0.40,0.60),vec3(0.86,0.90,0.98),day);
-  vec3 bounce=mix(vec3(0.27,0.25,0.37),vec3(0.91,0.88,0.94),day);
+  vec3 skyTop=mix(vec3(0.12,0.17,0.29),vec3(0.76,0.86,0.98),day);
+  vec3 bounce=mix(vec3(0.18,0.22,0.16),vec3(0.48,0.62,0.36),day);
   vec3 amb=mix(bounce,skyTop,smoothstep(0.02,0.98,up))*mix(0.62,0.70,day);
   // Cheap hemisphere cavity approximation: undersides and tight folds receive less ambient fill.
   float cavity=1.0-0.19*pow(1.0-up,2.0);
@@ -2415,7 +2414,7 @@ void main(){
   amb*=mix(1.0,0.72,1.0-lit);
   vec3 light=amb+sunCol*ramp*lit;
   // Cool lavender fill keeps darker contact shadows readable.
-  light+=vec3(0.075,0.065,0.115)*(1.0-ramp*lit)*(0.42+0.48*day);
+  light+=mix(vec3(0.055,0.065,0.105),vec3(0.055,0.105,0.045),day)*(1.0-ramp*lit)*(0.42+0.48*day);
   for(int i=0;i<8;++i){
    vec3 d=uLampPos[i]-vPos;float r=length(d);
    float flicker=0.965+0.025*sin(uTime*5.7+float(i)*17.3+uLampPos[i].x*0.31)+0.012*sin(uTime*11.9+float(i)*7.1);
@@ -2428,7 +2427,7 @@ void main(){
   float sheen=pow(max(dot(n,halfDir),0.0),18.0)*mix(0.035,0.075,day)*ramp*lit;
   light+=sunCol*sheen;
   float fres=pow(1.0-max(dot(n,viewDir),0.0),2.6);
-  vec3 rimCol=mix(vec3(0.30,0.27,0.48),vec3(1.00,0.72,0.52),uWarmth);
+  vec3 rimCol=mix(vec3(0.12,0.16,0.24),vec3(1.00,0.82,0.58),day*0.78+uWarmth*0.22);
   light+=rimCol*fres*(0.28+0.48*up)*(1.0+0.75*uFurShell);
   vec3 base=furCol;
   if(vColor.a>0.980&&vColor.a<0.997)base*=texture2D(uAlbedo,vUV).rgb;
@@ -2446,10 +2445,7 @@ void main(){
   }
   col=base*light*furAO;
   if(uMode==1){
-   vec2 cell=floor(vWorld.xz*7.5);float h=hash(cell);
-   float tw=step(0.992,h)*(0.55+0.45*sin(uTime*2.4+h*80.0))*(0.35+0.65*lit)*day;
-   col+=vec3(1.0,0.97,0.92)*tw*0.55;
-   emis=tw*0.18;
+   emis=0.0;
   }
   col=mix(col,vColor.rgb*1.30,emis);
  }
