@@ -1,7 +1,7 @@
 // LITTLE TOWN (DEADZONE) - cozy low-poly summer town.
 // Win32 + OpenGL 2.1 (GLSL 1.20). Zero external assets: everything is procedural.
 //
-// Look: low-res render target upscaled with nearest filtering (PS1/Easy Delivery Co. feel),
+// Look: efficient 540p internal render with FXAA, filmic summer grade and restrained bloom,
 // warm summer sun with soft green bounce, animated dawn mist, emissive bloom and gentle color grade.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -2752,7 +2752,7 @@ float bayer4(vec2 p){
 }
 void main(){
  vec2 px=1.0/uRes;
- bool low=(uRes.y<600.0);
+ bool low=(uRes.y<480.0);
  vec2 uv=low?(floor(vUV*uRes)+0.5)/uRes:vUV;
  float sc=uRes.y/720.0;
  vec3 col=low?texture2D(uTex,uv).rgb:fxaa(uv,px);
@@ -2829,7 +2829,7 @@ static void drawFurShells(GLuint list,float x,float y,float z,float sx,float sy,
  pUniform1f(furLocShell,0.0f);
  glPopMatrix();
 }
-static int rtW=0,rtH=0,pixMode=1;static const int pixModes[]={270,360,540,0};
+static int rtW=0,rtH=0,pixMode=2;static const int pixModes[]={270,360,540,0};
 
 static constexpr int SHADOW_SIZE=2048;static const float SHADOW_HALF=26.0f;static bool shadowsOn=true;
 static float sunX=-.62f,sunY=.46f,sunZ=.30f;
