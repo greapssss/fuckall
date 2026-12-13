@@ -2768,7 +2768,7 @@ void main(){
   float weight=1.0-rad/(11.0*sc);
   bloom+=(sampleCol.rgb*(sampleCol.a*1.1+hi))*weight;total+=weight;
  }
- col+=bloom/max(total,0.001)*0.19;
+ col+=bloom/max(total,0.001)*0.13;
  // Subtle radial shafts from the nearest visible warm light sources.
  vec3 shafts=vec3(0.0);
  for(int src=0;src<8;++src){
@@ -2791,10 +2791,10 @@ void main(){
  // Gentle filmic shoulder keeps bright summer sky and sunlit fur from clipping.
  col=(col*(2.51*col+0.03))/(col*(2.43*col+0.59)+0.14);
  col=pow(max(col,vec3(0.0)),vec3(0.96));
- col=(col-0.455)*1.065+0.455;
+ col=(col-0.455)*1.035+0.455;
  float lum=luma(col);
  // Slightly richer midtone color, warm sunlight and cooler shaded greens.
- col=mix(vec3(lum),col,1.10);
+ col=mix(vec3(lum),col,1.055);
  float shadow=smoothstep(0.72,0.12,lum);
  float highlight=smoothstep(0.38,0.94,lum);
  col+=vec3(0.010,0.016,0.006)*shadow;
@@ -2802,10 +2802,10 @@ void main(){
  col*=mix(vec3(0.988,1.004,0.992),vec3(1.028,1.014,0.982),highlight);
  // Preserve a readable centre; only the far corners receive a soft lens falloff.
  float vig=smoothstep(0.58,1.12,rd);
- col*=1.0-vig*0.085;
+ col*=1.0-vig*0.045;
  vec2 pp=floor(vUV*uRes);
  // Soft retro palette: gentle 6-bit channel steps with barely visible ordered dither.
- col=floor(clamp(col,0.0,1.0)*63.0+bayer4(pp)*0.12+0.30)/63.0;
+ col=floor(clamp(col,0.0,1.0)*255.0+bayer4(pp)*0.12+0.30)/255.0;
  gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
 }
 )GLSL";
@@ -2830,7 +2830,7 @@ static void drawFurShells(GLuint list,float x,float y,float z,float sx,float sy,
  pUniform1f(furLocShell,0.0f);
  glPopMatrix();
 }
-static int rtW=0,rtH=0,pixMode=2;static const int pixModes[]={270,360,540,0};
+static int rtW=0,rtH=0,pixMode=3;static const int pixModes[]={270,360,540,0};
 
 static constexpr int SHADOW_SIZE=2048;static const float SHADOW_HALF=26.0f;static bool shadowsOn=true;
 static float sunX=-.62f,sunY=.46f,sunZ=.30f;
