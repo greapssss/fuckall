@@ -2463,14 +2463,6 @@ void main(){
  float sc=uRes.y/720.0;
  vec3 col=low?texture2D(uTex,uv).rgb:fxaa(uv,px);
  vec2 centered=vUV-0.5;
- // Restore tactile edge definition: a restrained unsharp mask, not a global blur.
- vec3 detailN=texture2D(uTex,uv+vec2(0.0,px.y)).rgb;
- vec3 detailS=texture2D(uTex,uv-vec2(0.0,px.y)).rgb;
- vec3 detailE=texture2D(uTex,uv+vec2(px.x,0.0)).rgb;
- vec3 detailW=texture2D(uTex,uv-vec2(px.x,0.0)).rgb;
- vec3 localAvg=(detailN+detailS+detailE+detailW)*0.25;
- float detailMask=smoothstep(0.025,0.22,length(col-localAvg));
- col+=clamp((col-localAvg)*0.32,vec3(-0.035),vec3(0.035))*detailMask;
  vec2 asp=vec2(uRes.x/uRes.y,1.0);
  float rd=length(centered*asp)/(0.5*length(asp));
  // Soft bloom from emissive alpha and bright snow highlights.
@@ -2482,7 +2474,7 @@ void main(){
   float weight=1.0-rad/(11.0*sc);
   bloom+=(sampleCol.rgb*(sampleCol.a*1.1+hi))*weight;total+=weight;
  }
- col+=bloom/max(total,0.001)*0.30;
+ col+=bloom/max(total,0.001)*0.23;
  // Subtle radial shafts from the nearest visible warm light sources.
  vec3 shafts=vec3(0.0);
  for(int src=0;src<8;++src){
@@ -2496,30 +2488,22 @@ void main(){
     vec3 sampleLight=texture2D(uTex,vUV+ray*t).rgb;
     scatter+=max(luma(sampleLight)-0.48,0.0)*(1.0-0.45*t);
    }
-   shafts+=uGlowCol[src]*scatter*fade*0.0105;
+   shafts+=uGlowCol[src]*scatter*fade*0.0055;
   }
  }
  col+=shafts;
- // Grade: warm mids, cool shadows, restrained chroma.
+ // One restrained grade ties the existing lighting and materials together.
  col=max(col,vec3(0.0));
- col=col/(1.0+0.12*col*col)*1.035;
- // More deliberate game-art palette: firmer mids, cooler shade, amber light.
- col=(col-0.46)*1.13+0.46;
+ col=col/(1.0+0.10*col*col)*1.025;
+ col=(col-0.46)*1.065+0.46;
  float lum=luma(col);
- col=mix(vec3(lum),col,1.085);
- col+=vec3(0.018,0.014,0.034)*(1.0-smoothstep(0.015,0.72,lum));
- col*=mix(vec3(0.965,0.985,1.035),vec3(1.055,1.018,0.965),smoothstep(0.16,0.86,lum));
- // Fine luminance grain gives flat gradients a little material texture.
- vec2 grainCell=floor(vUV*uRes);
- float filmGrain=(hash12(grainCell+floor(uTime*24.0))-0.5)*0.018;
- col+=vec3(filmGrain);
- // Gentle vignette with a faint cool cast in the corners.
- float vig=smoothstep(0.42,1.05,rd);
- col*=1.0-vig*0.24;
- col=mix(col,col*vec3(0.93,0.94,1.0),vig*0.5);
- // PS1: 15-bit colour (5 bits per channel) with a 4x4 ordered dither.
+ col=mix(vec3(lum),col,1.045);
+ col+=vec3(0.010,0.009,0.018)*(1.0-smoothstep(0.02,0.68,lum));
+ col*=mix(vec3(0.985,0.992,1.012),vec3(1.025,1.012,0.992),smoothstep(0.20,0.82,lum));
+ float vig=smoothstep(0.48,1.08,rd);
+ col*=1.0-vig*0.11;
  vec2 pp=floor(vUV*uRes);
- col=floor(clamp(col,0.0,1.0)*31.0+bayer4(pp)+0.22)/31.0;
+ col=floor(clamp(col,0.0,1.0)*63.0+bayer4(pp)*0.42+0.28)/63.0;
  gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
 }
 )GLSL";
