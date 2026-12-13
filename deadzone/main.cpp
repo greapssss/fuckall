@@ -3048,13 +3048,57 @@ static void drawBreath(){
  for(int i=0;i<TOWN_NPC_COUNT;++i){const TownNPC&n=townNPCs[i];float dx=n.x-camX,dz=n.z-camZ;if(dx*dx+dz*dz<28.0f*28.0f)drawBreathPuff(n.x,n.z,n.yaw,float(i)*.83f);}
  glDepthMask(GL_TRUE);glPopAttrib();
 }
+static void drawDappledLight(){
+ if(interiorActive||daylight<.22f)return;
+ glPushAttrib(GL_ENABLE_BIT|GL_COLOR_BUFFER_BIT|GL_CURRENT_BIT|GL_DEPTH_BUFFER_BIT|GL_TEXTURE_BIT);
+ glDisable(GL_LIGHTING);glDisable(GL_FOG);glDisable(GL_TEXTURE_2D);
+ if(pActiveTexture){pActiveTexture(K_TEXTURE1);glDisable(GL_TEXTURE_2D);pActiveTexture(0x84C0);}
+ glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE);glDepthMask(GL_FALSE);
+ float power=std::clamp((daylight-.22f)*.16f,0.0f,.12f);
+ for(int i=0;i<treeCount;++i){
+  const TreeInfo&t=trees[i];
+  for(int k=0;k<2;++k){
+   float seed=float(i*17+k*31),a=seed*2.39996f+gTime*.018f;
+   float r=t.s*(1.15f+float(k)*.72f),x=t.x+std::cos(a)*r,z=t.z+std::sin(a)*r;
+   if(roadDist(x,z)<3.7f||blocked(x,z,.12f))continue;
+   float y=snowSurface(x,z)+.035f,rx=.42f+t.s*.18f,rz=.28f+t.s*.13f;
+   float pulse=.82f+.18f*std::sin(gTime*.7f+seed);
+   glBegin(GL_TRIANGLE_FAN);
+   glColor4f(1.0f,.88f,.52f,power*pulse);
+   glVertex3f(x,y,z);
+   for(int j=0;j<=12;++j){float q=2.0f*PI*float(j)/12.0f;glColor4f(1.0f,.82f,.40f,0.0f);glVertex3f(x+std::cos(q)*rx,y,z+std::sin(q)*rz);}
+   glEnd();
+  }
+ }
+ glDepthMask(GL_TRUE);glPopAttrib();
+}
+static void drawCharacterContactShadows(){
+ if(interiorActive)return;
+ glPushAttrib(GL_ENABLE_BIT|GL_COLOR_BUFFER_BIT|GL_CURRENT_BIT|GL_DEPTH_BUFFER_BIT|GL_TEXTURE_BIT);
+ glDisable(GL_LIGHTING);glDisable(GL_FOG);glDisable(GL_TEXTURE_2D);
+ if(pActiveTexture){pActiveTexture(K_TEXTURE1);glDisable(GL_TEXTURE_2D);pActiveTexture(0x84C0);}
+ glEnable(GL_BLEND);glBlendFunc(GL_ZERO,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);
+ auto shadow=[](float x,float z,float rx,float rz,float alpha){
+  float y=snowSurface(x,z)+.026f;
+  glColor4f(0.0f,0.0f,0.0f,alpha);
+  glBegin(GL_TRIANGLE_FAN);glVertex3f(x,y,z);
+  for(int j=0;j<=20;++j){float a=2.0f*PI*float(j)/20.0f;glVertex3f(x+std::cos(a)*rx,y,z+std::sin(a)*rz);}
+  glEnd();
+ };
+ shadow(px,pz,.34f,.23f,.27f);
+ for(int i=0;i<TOWN_NPC_COUNT;++i){
+  const TownNPC&n=townNPCs[i];float dx=n.x-camX,dz=n.z-camZ;
+  if(dx*dx+dz*dz<24.0f*24.0f)shadow(n.x,n.z,.31f,.22f,.23f);
+ }
+ glDepthMask(GL_TRUE);glPopAttrib();
+}
 static void drawGrass();static void drawFallingLeaves();
 static void drawWorld(){
  if(shopSignTexture){
   if(fancy&&pActiveTexture){pActiveTexture(K_TEXTURE1);glBindTexture(GL_TEXTURE_2D,shopSignTexture);pActiveTexture(0x84C0);}
   else glBindTexture(GL_TEXTURE_2D,shopSignTexture);
  }
- glCallList(listWorld);drawLake();drawGrass();drawFallingLeaves();drawSunbeams();drawButterflies();drawSummerBirds();
+ glCallList(listWorld);drawLake();drawGrass();drawDappledLight();drawCharacterContactShadows();drawFallingLeaves();drawSunbeams();drawButterflies();drawSummerBirds();
  if(shopSignTexture){
   if(fancy&&pActiveTexture){pActiveTexture(K_TEXTURE1);glBindTexture(GL_TEXTURE_2D,0);pActiveTexture(0x84C0);}
   else glBindTexture(GL_TEXTURE_2D,0);
