@@ -2822,7 +2822,7 @@ static void drawFurShells(GLuint list,float x,float y,float z,float sx,float sy,
  if(!furShellsReady||renderingShadowPass||!list||furLocShell<0)return;
  // fewer layers when the camera is zoomed out: strands are sub-pixel there anyway
  const float zs=cameraViewH<=12.0f?1.0f:(cameraViewH<=20.0f?.75f:.55f);
- const int n=std::max(6,int(float(shells)*zs+.5f));
+ const int n=std::max(5,int(float(shells)*zs*.78f+.5f));
  pUniform3f(furLocSc,sx,sy,sz);pUniform1f(furLocLen,len);pUniform1f(furLocMask,mask);pUniform1f(furLocSeed,seed);
  glColor4f(r,g,b,1.0f);
  glPushMatrix();glTranslatef(x,y,z);glScalef(sx,sy,sz);
@@ -2830,9 +2830,9 @@ static void drawFurShells(GLuint list,float x,float y,float z,float sx,float sy,
  pUniform1f(furLocShell,0.0f);
  glPopMatrix();
 }
-static int rtW=0,rtH=0,pixMode=3;static const int pixModes[]={270,360,540,0};
+static int rtW=0,rtH=0,pixMode=2;static const int pixModes[]={270,360,540,0};
 
-static constexpr int SHADOW_SIZE=2048;static const float SHADOW_HALF=26.0f;static bool shadowsOn=true;
+// 1024² keeps the full shadow pass substantially cheaper; 8-tap PCF softens the result.\nstatic constexpr int SHADOW_SIZE=1024;static const float SHADOW_HALF=26.0f;static bool shadowsOn=true;
 static float sunX=-.62f,sunY=.46f,sunZ=.30f;
 static float FOG_COL[3]={.80f,.88f,.97f};
 
