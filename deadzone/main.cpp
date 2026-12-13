@@ -2150,19 +2150,22 @@ static void updateFlakes(float dt){
  }
 }
 static void drawFlakes(){
- glPushAttrib(GL_ENABLE_BIT|GL_COLOR_BUFFER_BIT|GL_POINT_BIT|GL_CURRENT_BIT|GL_DEPTH_BUFFER_BIT|GL_TEXTURE_BIT);
- glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
- glEnable(GL_POINT_SMOOTH);glEnable(0x8861);glTexEnvi(0x8861,0x8862,GL_TRUE);
- glHint(GL_POINT_SMOOTH_HINT,GL_NICEST);glDepthMask(GL_FALSE);
- for(int layer=0;layer<3;++layer){
-  glPointSize(layer==0?1.8f:(layer==1?3.7f:6.4f));
-  float a=layer==0?.34f:(layer==1?.49f:.62f);
-  glColor4f(.78f,.86f,1.0f,a);
-  glBegin(GL_POINTS);
-  for(int i=layer;i<NFLAKE;i+=3)glVertex3fv(flake[i]);
-  glEnd();
- }
- glDepthMask(GL_TRUE);glPopAttrib();
+  glPushAttrib(GL_ENABLE_BIT|GL_COLOR_BUFFER_BIT|GL_POINT_BIT|GL_CURRENT_BIT|GL_DEPTH_BUFFER_BIT|GL_TEXTURE_BIT);
+  glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+  glEnable(GL_POINT_SMOOTH);glEnable(0x8861);glTexEnvi(0x8861,0x8862,GL_TRUE);
+  glHint(GL_POINT_SMOOTH_HINT,GL_NICEST);glDepthMask(GL_FALSE);
+  // Three readable depth layers: crisp distant flakes, bright mid-ground snow,
+  // and a few larger softly-lit flakes passing close to the camera.
+  for(int layer=0;layer<3;++layer){
+   glPointSize(layer==0?2.4f:(layer==1?5.0f:8.2f));
+   if(layer==0)glColor4f(.72f,.82f,1.0f,.42f);
+   else if(layer==1)glColor4f(.86f,.92f,1.0f,.62f);
+   else glColor4f(1.0f,.96f,.91f,.72f);
+   glBegin(GL_POINTS);
+   for(int i=layer;i<NFLAKE;i+=3)glVertex3fv(flake[i]);
+   glEnd();
+  }
+  glDepthMask(GL_TRUE);glPopAttrib();
 }
 
 // ---------------------------------------------------------------- shaders
@@ -2503,7 +2506,8 @@ void main(){
  float vig=smoothstep(0.48,1.08,rd);
  col*=1.0-vig*0.11;
  vec2 pp=floor(vUV*uRes);
- col=floor(clamp(col,0.0,1.0)*63.0+bayer4(pp)*0.42+0.28)/63.0;
+ // PS1-style 15-bit RGB: restrained ordered dither avoids visible banding in snow and fog.
+ col=floor(clamp(col,0.0,1.0)*31.0+bayer4(pp)*0.24+0.28)/31.0;
  gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
 }
 )GLSL";
