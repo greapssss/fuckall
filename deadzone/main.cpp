@@ -2328,8 +2328,8 @@ void main(){
   float wrap=clamp((ndl+0.30)/1.30,0.0,1.0);
   float ramp=mix(wrap,smoothstep(0.02,0.62,ndl),0.45);
   // hemisphere: pale periwinkle sky from above, rosy snow bounce from below
-  vec3 skyTop=mix(vec3(0.34,0.38,0.66),vec3(0.86,0.90,1.00),day);
-  vec3 bounce=mix(vec3(0.22,0.20,0.36),vec3(0.92,0.87,0.97),day);
+  vec3 skyTop=mix(vec3(0.38,0.40,0.60),vec3(0.86,0.90,0.98),day);
+  vec3 bounce=mix(vec3(0.27,0.25,0.37),vec3(0.91,0.88,0.94),day);
   vec3 amb=mix(bounce,skyTop,smoothstep(0.02,0.98,up))*mix(0.62,0.70,day);
   // Cheap hemisphere cavity approximation: undersides and tight folds receive less ambient fill.
   float cavity=1.0-0.19*pow(1.0-up,2.0);
@@ -2338,12 +2338,12 @@ void main(){
   amb*=mix(1.0,0.72,1.0-lit);
   vec3 light=amb+sunCol*ramp*lit;
   // Cool lavender fill keeps darker contact shadows readable.
-  light+=vec3(0.10,0.075,0.17)*(1.0-ramp*lit)*(0.48+0.52*day);
+  light+=vec3(0.075,0.065,0.115)*(1.0-ramp*lit)*(0.42+0.48*day);
   for(int i=0;i<8;++i){
    vec3 d=uLampPos[i]-vPos;float r=length(d);
    float flicker=0.965+0.025*sin(uTime*5.7+float(i)*17.3+uLampPos[i].x*0.31)+0.012*sin(uTime*11.9+float(i)*7.1);
    float at=1.0/(1.0+r*r*0.12)*(1.0-smoothstep(9.0,18.0,r));
-   light+=uLampCol[i]*at*flicker*(dot(n,d/max(r,0.001))*0.5+0.5)*(0.62+2.25*(1.0-day));
+   light+=uLampCol[i]*at*flicker*(dot(n,d/max(r,0.001))*0.5+0.5)*(0.62+1.75*(1.0-day));
   }
   vec3 viewDir=normalize(-vPos);
   // Broad, restrained stylized sheen helps rounded forms read without a costly specular pass.
@@ -2352,7 +2352,7 @@ void main(){
   light+=sunCol*sheen;
   float fres=pow(1.0-max(dot(n,viewDir),0.0),2.6);
   vec3 rimCol=mix(vec3(0.30,0.27,0.48),vec3(1.00,0.72,0.52),uWarmth);
-  light+=rimCol*fres*(0.42+0.72*up)*(1.0+1.1*uFurShell);
+  light+=rimCol*fres*(0.28+0.48*up)*(1.0+0.75*uFurShell);
   vec3 base=furCol;
   if(vColor.a>0.980&&vColor.a<0.997)base*=texture2D(uAlbedo,vUV).rgb;
   if(uMode==0&&vWorld.y>2.15){
@@ -2498,11 +2498,11 @@ void main(){
  // One restrained grade ties the existing lighting and materials together.
  col=max(col,vec3(0.0));
  col=col/(1.0+0.10*col*col)*1.025;
- col=(col-0.46)*1.065+0.46;
+ col=(col-0.46)*1.035+0.46;
  float lum=luma(col);
- col=mix(vec3(lum),col,1.045);
- col+=vec3(0.010,0.009,0.018)*(1.0-smoothstep(0.02,0.68,lum));
- col*=mix(vec3(0.985,0.992,1.012),vec3(1.025,1.012,0.992),smoothstep(0.20,0.82,lum));
+ col=mix(vec3(lum),col,1.025);
+ col+=vec3(0.008,0.008,0.014)*(1.0-smoothstep(0.02,0.68,lum));
+ col*=mix(vec3(0.992,0.996,1.008),vec3(1.018,1.008,0.995),smoothstep(0.20,0.82,lum));
  float vig=smoothstep(0.48,1.08,rd);
  col*=1.0-vig*0.11;
  vec2 pp=floor(vUV*uRes);
