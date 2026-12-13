@@ -2392,7 +2392,6 @@ uniform mat4 uLight;
 uniform float uTime;
 uniform float uFurShell,uFurLen,uFurMask;
 uniform vec3 uUp;
-uniform vec2 uSnap;
 varying vec4 vShadow,vColor;
 varying vec3 vNormal,vPos,vWorld,vFurCoord,vFurT,vFurB,vFurNObj;
 varying vec2 vUV;
@@ -2420,12 +2419,8 @@ void main(){
  vNormal=nv;vPos=vp.xyz;vWorld=gl_Vertex.xyz;
  vColor=gl_Color;vUV=gl_MultiTexCoord0.st;
  vShadow=uLight*vec4(vp.xyz+normalize(nv+vec3(0.0,0.0001,0.0))*0.07,1.0);
- // PS1-style vertex snapping: snap the projected xy to the render-target pixel grid (fur layers
- // reuse the snap offset of the undisplaced vertex so strands never slide off the body).
- vec4 pb=ftransform();vec2 snapD=vec2(0.0);
- if(uSnap.x>0.0&&pb.w>0.8){vec2 nd=pb.xy/pb.w;snapD=floor(nd*uSnap+0.5)/uSnap-nd;}
+ vec4 pb=ftransform();
  if(uFurShell>0.0)gl_Position=gl_ProjectionMatrix*vp;else gl_Position=pb;
- gl_Position.xy+=snapD*gl_Position.w;
 }
 )GLSL";
 
@@ -2544,13 +2539,6 @@ void main(){
   }
   vec3 furT=normalize(vFurT-n*dot(n,vFurT));
   vec3 furB=normalize(vFurB-n*dot(n,vFurB));
-  if(vColor.a>0.955&&vColor.a<0.980){
-   float grain=sin(dot(vFurCoord,vec3(148.0,212.0,176.0))+vnoise(vFurCoord.xz*92.0)*2.2);
-   n=normalize(n+furT*grain*0.052+furB*cos(dot(vFurCoord,vec3(205.0,92.0,184.0)))*0.026);
-  }else if(vColor.a>0.998&&vColor.a<1.0){
-   float grain=sin(dot(vFurCoord,vec3(258.0,126.0,224.0))+vnoise(vFurCoord.xz*150.0)*2.0);
-   n=normalize(n+furT*grain*0.085+furB*cos(dot(vFurCoord,vec3(174.0,238.0,118.0)))*0.040);
-  }
   float ndl=dot(n,l);
   float lit=1.0;
   if(uUseShadow==1)lit=shadowTerm(ndl);
@@ -2759,8 +2747,8 @@ void main(){
  float vig=smoothstep(0.58,1.12,rd);
  col*=1.0-vig*0.045;
  vec2 pp=floor(vUV*uRes);
- // Soft retro palette: gentle 6-bit channel steps with barely visible ordered dither.
- col=floor(clamp(col,0.0,1.0)*255.0+bayer4(pp)*0.12+0.30)/255.0;
+ // Keep the final image continuous: no palette quantisation or ordered-dither grid.
+ col=clamp(col,0.0,1.0);
  gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
 }
 )GLSL";
@@ -2785,7 +2773,7 @@ static void drawFurShells(GLuint list,float x,float y,float z,float sx,float sy,
  pUniform1f(furLocShell,0.0f);
  glPopMatrix();
 }
-static int rtW=0,rtH=0,pixMode=2;static const int pixModes[]={270,360,540,0};
+static int rtW=0,rtH=0,pixMode=3;static const int pixModes[]={270,360,540,0};
 
 // 1024x1024 keeps the shadow pass substantially cheaper; 8-tap PCF softens the result.
 static constexpr int SHADOW_SIZE=1024;static const float SHADOW_HALF=26.0f;static bool shadowsOn=true;
@@ -3294,7 +3282,6 @@ static void render(){
  pUniformMatrix4fv(pGetUniformLocation(progLit,"uLight"),1,GL_FALSE,lm);
  float ld[3],uv[3];rotV(mv,sx,sy,sz,ld);rotV(mv,0,1,0,uv);
  pUniform3f(pGetUniformLocation(progLit,"uLightDir"),ld[0],ld[1],ld[2]);pUniform3f(pGetUniformLocation(progLit,"uUp"),uv[0],uv[1],uv[2]);
- pUniform2f(pGetUniformLocation(progLit,"uSnap"),rtH<=600?float(rtW)*.5f:0.0f,rtH<=600?float(rtH)*.5f:0.0f);
  pUniform3f(pGetUniformLocation(progLit,"uFogCol"),FOG_COL[0],FOG_COL[1],FOG_COL[2]);
  pUniform1f(pGetUniformLocation(progLit,"uDaylight"),daylight);pUniform1f(pGetUniformLocation(progLit,"uWarmth"),sunWarm);
  float morningMist=1.0f-sstep(5.0f,7.0f,worldHour);float fogDensity=.0165f+.0055f*(1.0f-daylight)+.030f*morningMist;pUniform1i(pGetUniformLocation(progLit,"uUseShadow"),shadowsOn?1:0);pUniform1f(pGetUniformLocation(progLit,"uFogDen"),fogDensity);pUniform1f(pGetUniformLocation(progLit,"uTime"),gTime);
@@ -3324,7 +3311,7 @@ static void render(){
  }
  glBindTexture(GL_TEXTURE_2D,shadowTex);
  GLint modeLoc=pGetUniformLocation(progLit,"uMode");
- useMatTex(texGrass);pUniform1i(modeLoc,1);glCallList(listTerrain);useMatTex(0);
+ useMatTex(0);pUniform1i(modeLoc,1);glCallList(listTerrain);
  pUniform1i(modeLoc,0);furShellsReady=(furLocShell>=0);drawWorld();furShellsReady=false;
  pUseProgram(0);drawLampGroundGlow();drawChimneySmoke();pUseProgram(progLit);
  pUseProgram(0);
