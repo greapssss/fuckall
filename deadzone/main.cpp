@@ -2158,11 +2158,14 @@ static void drawFlakes(){
   // and a few larger softly-lit flakes passing close to the camera.
   for(int layer=0;layer<3;++layer){
    glPointSize(layer==0?2.4f:(layer==1?5.0f:8.2f));
-   if(layer==0)glColor4f(.72f,.82f,1.0f,.42f);
-   else if(layer==1)glColor4f(.86f,.92f,1.0f,.62f);
-   else glColor4f(1.0f,.96f,.91f,.72f);
    glBegin(GL_POINTS);
-   for(int i=layer;i<NFLAKE;i+=3)glVertex3fv(flake[i]);
+   for(int i=layer;i<NFLAKE;i+=3){
+    float variation=.90f+.10f*(.5f+.5f*std::sin(float(i)*12.731f));
+    if(layer==0)glColor4f(.76f*variation,.85f*variation,1.0f*variation,.36f+.10f*variation);
+    else if(layer==1)glColor4f(.88f*variation,.94f*variation,1.0f*variation,.54f+.12f*variation);
+    else glColor4f(1.0f*variation,.975f*variation,.93f*variation,.62f+.12f*variation);
+    glVertex3fv(flake[i]);
+   }
    glEnd();
   }
   glDepthMask(GL_TRUE);glPopAttrib();
@@ -2770,9 +2773,9 @@ static void drawLampGroundGlow(){
  float power=std::clamp(.20f+.42f*sunWarm+.68f*(1.0f-daylight),.12f,1.0f);
  for(int i=0;i<lightCount;++i){
   const float*L=&lightsW[i*6];float x=L[0],z=L[2],y=snowSurface(x,z)+.024f;
-  float h=L[1]-y;float radius=h>2.65f?2.75f:(h>1.45f?2.15f:1.75f);
-  float pulse=.955f+.045f*std::sin(gTime*2.0f+float(i)*1.713f)+.018f*std::sin(gTime*7.1f+float(i)*3.7f);
-  float alpha=(h>2.65f?.145f:.105f)*power*pulse;
+  float h=L[1]-y;float radius=h>2.65f?2.48f:(h>1.45f?1.98f:1.62f);
+  float pulse=.975f+.025f*std::sin(gTime*2.0f+float(i)*1.713f)+.010f*std::sin(gTime*7.1f+float(i)*3.7f);
+  float alpha=(h>2.65f?.118f:.086f)*power*pulse;
   glBegin(GL_TRIANGLE_FAN);glColor4f(L[3],L[4]*.78f,L[5]*.56f,alpha);glVertex3f(x,y,z);
   for(int j=0;j<=40;++j){float a=2.0f*PI*float(j)/40.0f;glColor4f(L[3],L[4]*.70f,L[5]*.48f,0.0f);glVertex3f(x+std::cos(a)*radius,y,z+std::sin(a)*radius);}
   glEnd();
