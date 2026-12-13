@@ -499,7 +499,7 @@ static void spike(float bx,float by,float bz,float dx,float dy,float dz,float le
  // so per-frame rendering has zero CPU trig overhead and works on any OpenGL 1.1+ GPU).
 static GLuint listSphereHi=0,listSphereLo=0,listAcHead=0,listCatHead=0,listBearHead=0,listDogHead=0,listRaccoonHead=0,listSquirrelHead=0,listBunnyHead=0,listAcCoat=0,listCapsule=0,listAcEar=0,listTorus=0;
 static GLuint listSquirrelTail=0,listCurvedTail=0,listAwning=0,listPuffFoliage=0,listPineSkirt=0,listSnowCap=0,listSnowSheet=0;
-static GLuint listPineTree=0,listRoundTree=0,listLamp=0,listBench=0,listMailbox=0,listSnowman=0,listCar=0;
+static GLuint listPineTree=0,listRoundTree=0,listLeaf=0,listLamp=0,listBench=0,listMailbox=0,listSnowman=0,listCar=0;
 
 // Forward declaration: the prop display lists use this helper before its definition.
 static void drawListScaled(GLuint list,float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float a=1.0f);
@@ -533,6 +533,9 @@ static void buildSnowSheet(){
 }
 static void snowOn(float,float,float,float,float,float){}
 static void buildPropMeshes(){
+ listLeaf=glGenLists(1);glNewList(listLeaf,GL_COMPILE);glBegin(GL_TRIANGLES);
+ glNormal3f(0,0,1);glVertex3f(0,.58f,0);glVertex3f(-.27f,.04f,0);glVertex3f(0,-.55f,0);glVertex3f(0,.58f,0);glVertex3f(0,-.55f,0);glVertex3f(.27f,.04f,0);
+ glNormal3f(0,0,-1);glVertex3f(0,.58f,0);glVertex3f(0,-.55f,0);glVertex3f(-.27f,.04f,0);glVertex3f(0,.58f,0);glVertex3f(.27f,.04f,0);glVertex3f(0,-.55f,0);glEnd();glEndList();
  // 1. Sculpted summer evergreen tree
  listPineTree=glGenLists(1);glNewList(listPineTree,GL_COMPILE);
  useMatTex(texBark);
@@ -547,6 +550,7 @@ static void buildPropMeshes(){
    glPushMatrix();glTranslatef(0,yy,0);glRotatef(float(i)*28.0f,0,1,0);
    drawListScaled(listPineSkirt,0,0,0,r,h,r,gr,gg,gb);
    drawListScaled(listPuffFoliage,0,h*.38f,0,r*.66f,h*.36f,r*.66f,.18f+.025f*i,.43f+.025f*i,.22f,TEX_A);
+   for(int q=0;q<12;++q){float a=6.2831853f*float(q)/12.0f+float(i)*.47f,rr0=r*(.48f+.12f*float((q*7+i*3)%5)/4.0f),yy=h*(.18f+.48f*float((q*3+i)%7)/7.0f);glPushMatrix();glTranslatef(std::cos(a)*rr0,yy,std::sin(a)*rr0);glRotatef(-35.0f+float((q*13+i*9)%70),0,0,1);glRotatef(float(q)*31.0f,0,1,0);drawListScaled(listLeaf,0,0,0,.24f,.40f,.035f,.20f+.025f*(q%3),.43f+.035f*((q+i)%3),.20f,.99f);glPopMatrix();}
    glPopMatrix();
    yy+=h*.56f;
   }
@@ -561,13 +565,8 @@ static void buildPropMeshes(){
  prism(0,.15f,0,.17f,1.35f,8,.42f,.28f,.20f,TEX_A);
  useMatTex(0);
  {
-  const float puffs[6][4]={{0,2.25f,0,1.15f},{-.72f,1.88f,.42f,.82f},{.74f,1.92f,.36f,.80f},{.12f,1.90f,-.75f,.84f},{-.52f,2.35f,-.38f,.74f},{.50f,2.38f,-.25f,.72f}};
-  for(int i=0;i<6;++i){
-   float px0=puffs[i][0],py0=puffs[i][1],pz0=puffs[i][2],pr=puffs[i][3];
-   useMatTex(texLeaf);
-   drawListScaled(listPuffFoliage,px0,py0,pz0,pr,pr*.84f,pr,.22f+.025f*i,.48f+.018f*i,.23f,TEX_A);
-   useMatTex(0);
-  }
+  useMatTex(texBark);for(int i=0;i<9;++i){float a=float(i)*2.39996f,yy=1.30f+float(i%4)*.23f,rad=.35f+.10f*float(i%3);glPushMatrix();glTranslatef(0,yy,0);glRotatef(a*57.29578f,0,1,0);cube(0,.02f,rad*.58f,.075f,.07f,rad*1.35f,.34f,.23f,.16f,TEX_A);glPopMatrix();}
+  useMatTex(texLeaf);for(int i=0;i<126;++i){float a=float(i)*2.39996f,ring=.35f+.78f*std::sqrt(float((i*37)%127)/126.0f),yy=1.34f+.95f*float((i*19)%101)/100.0f,x=std::cos(a)*ring,z=std::sin(a)*ring,size=.20f+.12f*float((i*11)%7)/6.0f;glPushMatrix();glTranslatef(x,yy,z);glRotatef(-18.0f+float((i*17)%37),0,0,1);glRotatef(a*57.29578f+float(i%5)*24.0f,0,1,0);drawListScaled(listLeaf,0,0,0,size,size*1.75f,.035f,.16f+.08f*float(i%4)/3.0f,.39f+.12f*float((i*3)%5)/4.0f,.16f+.06f*float(i%3)/2.0f,.99f);glPopMatrix();}useMatTex(0);
   for(int i=0;i<5;++i){
    float a=float(i)*1.25f;
    drawListScaled(listSphereLo,std::cos(a)*.85f,1.95f+0.15f*float(i%2),std::sin(a)*.85f,.075f,.075f,.075f,.88f,.20f,.22f);
@@ -1757,6 +1756,11 @@ static bool npcClear(float x,float z){
 
 
 static GLuint listTerrain=0,listWorld=0;
+static float windX=0.0f,windZ=0.0f,windStrength=0.0f;
+struct GrassBlade{float x,z,h,w,phase;};static GrassBlade grassBlades[7800];static int grassBladeCount=0;
+static void buildGrassBlades(){rngState=0x51A77EEDu;grassBladeCount=0;for(int i=0;i<5200&&grassBladeCount<7800;++i){float x=rr(-59,59),z=rr(-59,59);if(blocked(x,z,.12f)||roadDist(x,z)<4.0f)continue;float soil=.5f+.25f*std::sin(x*.23f+z*.17f)*std::sin(z*.19f-x*.27f)+.25f*std::sin(x*.071f-z*.093f);if(soil>.72f)continue;int n=2+(rnd()>.42f?1:0)+(rnd()>.84f?1:0);for(int k=0;k<n&&grassBladeCount<7800;++k)grassBlades[grassBladeCount++]={x+rr(-.16f,.16f),z+rr(-.16f,.16f),rr(.20f,.48f),rr(.035f,.075f),rr(0,6.28318f)};}}
+static void drawGrass(){if(!grassBladeCount)return;glDisable(GL_TEXTURE_2D);glBegin(GL_TRIANGLES);for(int i=0;i<grassBladeCount;++i){const GrassBlade&b=grassBlades[i];float dx=b.x-px,dz=b.z-pz,d2=dx*dx+dz*dz,dist=std::sqrt(d2),near=1.0f-sstep(.42f,1.85f,dist),inv=d2>.0001f?1.0f/dist:0.0f,bend=near*.48f,wx=windX*.10f+std::sin(gTime*.75f+b.phase)*.055f,wz=windZ*.10f+std::cos(gTime*.61f+b.phase)*.045f,tx=wx+dx*inv*bend,tz=wz+dz*inv*bend,len=std::sqrt(tx*tx+tz*tz);if(len>1.0f){tx/=len;tz/=len;}float y=snowSurface(b.x,b.z)+.012f,sideX=tz*b.w,sideZ=-tx*b.w,tipX=b.x+tx*b.h,tipZ=b.z+tz*b.h,shade=.82f+.18f*std::sin(b.phase*3.1f),g=.42f+.18f*std::sin(b.phase*1.7f);glColor3f(.12f*shade,g,.10f*shade);glNormal3f(0,1,0);glVertex3f(b.x-sideX,y,b.z-sideZ);glColor3f(.23f*shade,.64f*shade,.17f*shade);glVertex3f(b.x+sideX,y,b.z+sideZ);glColor3f(.34f*shade,.72f*shade,.22f*shade);glVertex3f(tipX,y+b.h*.08f,tipZ);}glEnd();glEnable(GL_TEXTURE_2D);}
+static void drawFallingLeaves(){if(!listLeaf)return;useMatTex(texLeaf);for(int i=0;i<13;++i){float phase=gTime*(.42f+.035f*float(i%4))+float(i)*2.31f,x=px+std::sin(phase*.73f+float(i))*(3.0f+float(i%5)*1.5f),z=pz+std::cos(phase*.61f+float(i)*.7f)*(3.0f+float(i%4)*1.7f),y=snowSurface(x,z)+.45f+std::fmod(gTime*(.30f+.025f*float(i%5))+float(i)*.83f,3.8f),size=.10f+.035f*float(i%3);glPushMatrix();glTranslatef(x,y,z);glRotatef(phase*83.0f+float(i)*37.0f,0,1,0);glRotatef(std::sin(phase*1.8f)*48.0f,1,0,0);drawListScaled(listLeaf,0,0,0,size,size*1.65f,.018f,.22f+.08f*float(i%3),.48f+.10f*float(i%4),.18f,.99f);glPopMatrix();}useMatTex(0);}
 static void buildWorld(){
  initPaths();rngState=20240607u;
  for(int i=0;i<1500&&treeCount<210;++i){
@@ -1765,6 +1769,7 @@ static void buildWorld(){
   bool ok=true;for(int ti=0;ti<treeCount;++ti){const TreeInfo&t=trees[ti];float dx=t.x-x,dz=t.z-z;if(dx*dx+dz*dz<(1.8f+(t.s+1)*.5f)*(1.8f+(t.s+1)*.5f)*.55f){ok=false;break;}}
   if(ok)trees[treeCount++]={x,z,rr(.85f,1.55f)};
  }
+ buildGrassBlades();
  curMatTex=GLuint(-1);
  listWorld=glGenLists(1);glNewList(listWorld,GL_COMPILE);
  for(int i=0;i<NH;++i)drawHouse(i);
@@ -1780,7 +1785,8 @@ static void buildWorld(){
  bush(6.2f,-3.0f,1.25f);
  crate(-3.6f,-23.3f,.3f,1.0f,.62f,.45f,.30f);crate(-2.7f,-23.6f,-.2f,.8f,.70f,.52f,.34f);crate(-3.1f,-23.1f,.5f,.6f,.55f,.40f,.28f);
  crate(3.6f,-23.4f,.1f,.9f,.62f,.45f,.30f);
- for(int i=0;i<105;++i){float x=rr(-52,52),z=rr(-52,52);if(blocked(x,z,.7f))continue;if(rnd()<.24f)rock(x,z,rr(.6f,1.5f));else bush(x,z,rr(.7f,1.3f));}
+ for(int i=0;i<148;++i){float x=rr(-52,52),z=rr(-52,52);if(blocked(x,z,.7f))continue;if(rnd()<.18f)rock(x,z,rr(.6f,1.25f));else bush(x,z,rr(.62f,1.42f));}
+ for(int i=0;i<24;++i){float x=rr(-48,48),z=rr(-48,48);if(blocked(x,z,1.0f))continue;for(int j=0;j<3;++j){float bx=x+rr(-1.5f,1.5f),bz=z+rr(-1.4f,1.4f);if(!blocked(bx,bz,.35f))bush(bx,bz,rr(.38f,.72f));}}
  useMatTex(0);
  glEndList();
  curMatTex=GLuint(-1);
@@ -1804,8 +1810,9 @@ static void buildWorld(){
   for(int i=0;i<NH;++i){float dx=x-houses[i].x,dz=z-houses[i].z;float d=std::sqrt(dx*dx+dz*dz);blob=std::max(blob,.9f*(1.0f-sstep(houses[i].w*.5f,houses[i].w*.5f+2.2f,d)));}
   float dark=std::clamp(ao+blob*.20f,0.0f,.40f);
   float grass=.34f+.055f*std::sin(x*.31f+z*.17f)+.035f*std::cos(z*.27f-x*.21f);
-  float r=grass*.72f,g=grass*1.12f,b=grass*.66f;
-  r=r+(.57f-r)*pm;g=g+(.43f-g)*pm;b=b+(.25f-b)*pm;                 // warm worn-earth footpaths
+  float patch=.5f+.25f*std::sin(x*.23f+z*.17f)*std::sin(z*.19f-x*.27f)+.25f*std::sin(x*.071f-z*.093f),soil=sstep(.66f,.86f,patch)*(.20f+.10f*std::sin(x*.81f+z*.63f));
+  float r=tmix(grass*.72f,.30f,soil),g=tmix(grass*1.12f,.23f,soil),b=tmix(grass*.66f,.14f,soil);
+  float pathWear=pm*(.78f+.10f*std::sin(x*1.7f+z*.8f)+.07f*std::sin(z*2.1f-x*.9f));r=r+(.57f-r)*pathWear;g=g+(.43f-g)*pathWear;b=b+(.25f-b)*pathWear;
   r=r+(.25f-r)*rd*.92f;g=g+(.27f-g)*rd*.92f;b=b+(.24f-b)*rd*.92f;                 // quiet charcoal asphalt
   float k=1.0f-dark;
   CL(iz,ix)[0]=r*(k-dark*.15f);CL(iz,ix)[1]=g*(k-dark*.05f);CL(iz,ix)[2]=b*(k+dark*.06f);
@@ -2204,7 +2211,6 @@ static void drawSnowTrail(){
  }
  glDepthFunc(GL_LESS);
 }
-static float windX=0.0f,windZ=0.0f,windStrength=0.0f;
 static const int NFLAKE=460;static float flake[NFLAKE][3];static bool flakesInit=false;
 static void updateFlakes(float dt){
  windStrength=.30f+.48f*(.5f+.5f*std::sin(gTime*.19f)+.22f*std::sin(gTime*.071f+1.7f));
@@ -2246,6 +2252,7 @@ static void drawFlakes(){
 // ---------------------------------------------------------------- shaders
 static const char* LIT_VS=R"GLSL(#version 120
 uniform mat4 uLight;
+uniform float uTime;
 uniform float uFurShell,uFurLen,uFurMask;
 uniform vec3 uUp;
 uniform vec2 uSnap;
@@ -2253,7 +2260,9 @@ varying vec4 vShadow,vColor;
 varying vec3 vNormal,vPos,vWorld,vFurCoord,vFurT,vFurB,vFurNObj;
 varying vec2 vUV;
 void main(){
- vec4 vp=gl_ModelViewMatrix*gl_Vertex;
+ vec4 localVertex=gl_Vertex;
+ if(gl_Color.a>0.985&&gl_Color.a<0.995){float h=max(0.0,localVertex.y),phase=uTime*1.15+localVertex.x*2.7+localVertex.z*2.1;localVertex.x+=sin(phase)*0.045*h;localVertex.z+=cos(phase*0.83)*0.032*h;}
+ vec4 vp=gl_ModelViewMatrix*localVertex;
  vec3 nv=gl_NormalMatrix*gl_Normal;
  vec3 on=normalize(gl_Normal);
  vec3 ot=normalize(cross(on,abs(on.y)<0.90?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0)));
@@ -2268,7 +2277,7 @@ void main(){
   else if(uFurMask>0.5)lm=mix(1.0,0.30,smoothstep(0.50,0.82,dot(od,normalize(vec3(0.0,-0.06,-1.0)))));
   vp.xyz+=nn*(uFurLen*uFurShell*lm)-uUp*(0.45*uFurLen*uFurShell*uFurShell*lm);
  }
- vFurCoord=gl_Vertex.xyz;vFurNObj=on;
+ vFurCoord=localVertex.xyz;vFurNObj=on;
  vFurT=normalize((gl_ModelViewMatrix*vec4(ot,0.0)).xyz);
  vFurB=normalize((gl_ModelViewMatrix*vec4(ob,0.0)).xyz);
  vNormal=nv;vPos=vp.xyz;vWorld=gl_Vertex.xyz;
@@ -2816,12 +2825,13 @@ static void drawBreath(){
  for(int i=0;i<TOWN_NPC_COUNT;++i){const TownNPC&n=townNPCs[i];float dx=n.x-camX,dz=n.z-camZ;if(dx*dx+dz*dz<28.0f*28.0f)drawBreathPuff(n.x,n.z,n.yaw,float(i)*.83f);}
  glDepthMask(GL_TRUE);glPopAttrib();
 }
+static void drawGrass();static void drawFallingLeaves();
 static void drawWorld(){
  if(shopSignTexture){
   if(fancy&&pActiveTexture){pActiveTexture(K_TEXTURE1);glBindTexture(GL_TEXTURE_2D,shopSignTexture);pActiveTexture(0x84C0);}
   else glBindTexture(GL_TEXTURE_2D,shopSignTexture);
  }
- glCallList(listWorld);
+ glCallList(listWorld);drawGrass();drawFallingLeaves();
  if(shopSignTexture){
   if(fancy&&pActiveTexture){pActiveTexture(K_TEXTURE1);glBindTexture(GL_TEXTURE_2D,0);pActiveTexture(0x84C0);}
   else glBindTexture(GL_TEXTURE_2D,0);
@@ -3150,6 +3160,7 @@ static void update(float dt){
  }}
  bool aPressed=aDown&&!controllerAWasDown;
   if(aPressed&&!shopBrowseActive&&!inventoryOpenTarget&&inventoryAnim<.01f&&!boardOpen&&!cafeMenuOpen){if(conversationActive)chooseConversationReply();else performInteraction();}controllerAWasDown=aDown;
+ windStrength=.30f+.48f*(.5f+.5f*std::sin(gTime*.19f)+.22f*std::sin(gTime*.071f+1.7f));float gust=std::sin(gTime*.31f)+.42f*std::sin(gTime*.73f+2.1f);windX=gust*windStrength;windZ=std::cos(gTime*.23f+1.2f)*windStrength*.48f;
  const float promptTarget=interactionHint()?1.0f:0.0f;
  interactionPromptAlpha+=(promptTarget-interactionPromptAlpha)*(1.0f-std::exp(-dt*8.0f));
  if(sleepActive){
