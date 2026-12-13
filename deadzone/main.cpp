@@ -1055,6 +1055,7 @@ static void drawApartment(const CityBlock&B){
    float wx=B.x+side*W*.31f;
    cube(wx,wy,B.z+D*.5f+.075f,1.46f,1.36f,.12f,.92f,.88f,.80f);
    cube(wx,wy,B.z+D*.5f+.15f,1.16f,1.06f,.045f,.98f,.78f,.46f,.14f);
+   addWorldLight(wx,wy,B.z+D*.5f+.24f,.78f,.55f,.34f);
    cube(wx,wy,B.z+D*.5f+.19f,.075f,1.08f,.035f,.28f,.25f,.22f);
    cube(wx,wy,B.z+D*.5f+.19f,1.18f,.075f,.035f,.28f,.25f,.22f);
    cube(wx,wy-.78f,B.z+D*.5f+.43f,1.58f,.13f,.82f,.48f,.46f,.42f);
