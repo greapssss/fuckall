@@ -3080,8 +3080,8 @@ static void drawCharacterContactShadows(){
  glEnable(GL_BLEND);glBlendFunc(GL_ZERO,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);
  auto shadow=[](float x,float z,float rx,float rz,float alpha){
   float y=snowSurface(x,z)+.026f;
-  glColor4f(0.0f,0.0f,0.0f,alpha);
-  glBegin(GL_TRIANGLE_FAN);glVertex3f(x,y,z);
+  glBegin(GL_TRIANGLE_FAN);glColor4f(0.0f,0.0f,0.0f,alpha);glVertex3f(x,y,z);
+  glColor4f(0.0f,0.0f,0.0f,0.0f);
   for(int j=0;j<=20;++j){float a=2.0f*PI*float(j)/20.0f;glVertex3f(x+std::cos(a)*rx,y,z+std::sin(a)*rz);}
   glEnd();
  };
