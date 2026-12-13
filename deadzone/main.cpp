@@ -130,7 +130,7 @@ static unsigned char texPix[128*128*4];
 static void uploadTex128(GLuint& id){
  glGenTextures(1,&id);glBindTexture(GL_TEXTURE_2D,id);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,0x2901);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,0x2901);
- glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,0x2703);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,0x2601);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,0x2703);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,0x2600);
  glPixelStorei(GL_UNPACK_ALIGNMENT,1);
  int s=128;
  for(int lvl=0;s>=1;++lvl){
@@ -160,47 +160,96 @@ static void genTex128(GLuint& id,Fn fn){
  }
  uploadTex128(id);
 }
+static float tmix(float a,float b,float t){return a+(b-a)*t;}
+// Tileable value noise (px,py = lattice period) and a 4-octave fbm over the [0,1) texture square.
+static float tnoise(float x,float y,int px,int py,unsigned seed){
+ int xi=int(std::floor(x)),yi=int(std::floor(y));float fx=x-float(xi),fy=y-float(yi);
+ auto h=[&](int a,int b){a=((a%px)+px)%px;b=((b%py)+py)%py;return texRand(a,b,seed);};
+ float u=fx*fx*(3.0f-2.0f*fx),v=fy*fy*(3.0f-2.0f*fy);
+ return tmix(tmix(h(xi,yi),h(xi+1,yi),u),tmix(h(xi,yi+1),h(xi+1,yi+1),u),v);
+}
+static float tfbm(float u,float v,int fx,int fy,unsigned seed){
+ float a=.5f,s=0,t=0;
+ for(int o=0;o<4;++o){int px=fx<<o,py=fy<<o;s+=a*tnoise(u*float(px),v*float(py),px,py,seed+unsigned(o)*13u);t+=a;a*=.5f;}
+ return s/t;
+}
+// Tileable Worley noise: distance to nearest / second nearest feature point and the nearest cell id.
+static void tworley(float u,float v,int n,unsigned seed,float&d1,float&d2,int&id){
+ float x=u*float(n),y=v*float(n);int cx=int(std::floor(x)),cy=int(std::floor(y));d1=9.0f;d2=9.0f;id=0;
+ for(int j=-1;j<=1;++j)for(int i=-1;i<=1;++i){
+  int gx=cx+i,gy=cy+j,wx=((gx%n)+n)%n,wy=((gy%n)+n)%n;
+  float px=float(gx)+0.15f+0.7f*texRand(wx,wy,seed),py=float(gy)+0.15f+0.7f*texRand(wx,wy,seed+7u);
+  float d=std::sqrt((px-x)*(px-x)+(py-y)*(py-y));
+  if(d<d1){d2=d1;d1=d;id=wy*n+wx;}else if(d<d2)d2=d;
+ }
+}
 static void buildProceduralTextures(){
  genTex128(texWhite,[](int,int,float&r,float&g,float&b){r=g=b=1.0f;});
+ // Clapboard siding: per-board tone and warmth, long grain, knots, nail heads, frost lodged in the grooves.
  genTex128(texSiding,[](int x,int y,float&r,float&g,float&b){
-  int row=y>>4,ly=y&15;
-  float v=0.95f+0.07f*texRand(row,7,11);
-  float seam=(ly<2)?0.70f:((ly==2)?1.06f:(0.92f+0.08f*(float(ly)/15.0f)));
-  float grain=0.97f+0.03f*std::sin(float(x)*0.196f+texRand(x>>2,row,19)*1.5f);
-  float k=v*seam*grain;r=k;g=k;b=k;
+  float u=float(x)/128.0f,v=float(y)/128.0f;int row=y>>4,ly=y&15;
+  float bt=0.84f+0.20f*texRand(row,3,11),warm=texRand(row,5,17)-0.5f;
+  float gr=tfbm(u,v,2,28,23u);
+  float edge=(ly<2)?0.48f:((ly==2)?1.10f:(0.84f+0.16f*float(ly)/15.0f));
+  float k=bt*edge*(0.82f+0.34f*gr);
+  float kx=float(int(texRand(row,9,31)*96.0f)+16),ky=float(row*16+8);
+  float kd=std::hypot(float(x)-kx,(float(y)-ky)*1.6f);
+  if(kd<4.5f&&texRand(row,2,37)>0.55f)k*=0.80f+0.04f*kd;
+  if(ly==9&&((x+row*13)&31)==4)k*=0.62f;
+  float fr=(ly<2)?0.10f:0.0f;
+  r=k*(1.0f+warm*0.06f)+fr;g=k+fr;b=k*(1.0f-warm*0.07f)+fr*1.1f;
  });
+ // Shingles: individual hue/tone, mossy patches, frost on the upper edges.
  genTex128(texRoof,[](int x,int y,float&r,float&g,float&b){
   int row=y>>5,ly=y&31,sx=(x+((row&1)?16:0))&127,col=sx>>5,lx=sx&31;
-  float dx=(float(lx)-15.5f)/15.5f;
-  float curve=28.0f-3.5f*(dx*dx);
-  float tone=0.92f+0.11f*texRand(col,row,29);
-  float shade=0.86f+0.16f*(float(ly)/31.0f);
-  if(float(ly)>curve)shade*=0.62f;
-  else if(float(ly)>curve-2.2f)shade*=1.08f;
-  if(lx<2)shade*=0.84f;
-  float k=tone*shade;r=k;g=k;b=k;
+  float u=float(x)/128.0f,v=float(y)/128.0f;
+  float dx=(float(lx)-15.5f)/15.5f,curve=28.0f-3.5f*dx*dx;
+  float tone=0.74f+0.30f*texRand(col,row,29),hue=texRand(col,row,61)-0.5f;
+  float shade=0.76f+0.26f*float(ly)/31.0f;
+  if(float(ly)>curve)shade*=0.50f;else if(float(ly)>curve-2.2f)shade*=1.10f;
+  if(lx<2)shade*=0.82f;
+  float k=tone*shade*(0.86f+0.28f*tfbm(u,v,8,8,71u));
+  float moss=std::max(0.0f,tfbm(u,v,3,3,89u)-0.60f)*2.4f;
+  float cr=k*(1.0f+hue*0.22f),cg=k,cb=k*(1.0f-hue*0.22f);
+  cr=tmix(cr,cr*0.80f,moss);cg=tmix(cg,cg*1.08f,moss);cb=tmix(cb,cb*0.78f,moss);
+  if(ly<3){cr+=0.05f;cg+=0.06f;cb+=0.08f;}
+  r=cr;g=cg;b=cb;
  });
+ // Cobbles: irregular Worley stones with dark joints and a cold/warm tint per stone.
  genTex128(texStone,[](int x,int y,float&r,float&g,float&b){
-  int row=y>>5,ly=y&31,sx=(x+((row&1)?32:0))&127,col=sx>>6,lx=sx&63;
-  bool mortar=(ly<3||lx<3);
-  float tone=mortar?0.68f:(0.91f+0.11f*texRand(col,row,41));
-  float bevel=(!mortar&&(ly==3||lx==3))?1.08f:((!mortar&&(ly==31||lx==63))?0.86f:1.0f);
-  float speck=mortar?1.0f:(0.96f+0.06f*texRand(x>>1,y>>1,47));
-  float k=tone*bevel*speck;r=k*1.01f;g=k;b=k*0.98f;
+  float u=float(x)/128.0f,v=float(y)/128.0f;float d1,d2;int id;tworley(u,v,6,41u,d1,d2,id);
+  float edge=d2-d1,t=std::min(1.0f,edge*9.0f);
+  float tone=0.74f+0.32f*texRand(id,3,43),hue=texRand(id,8,47)-0.5f;
+  float n=tfbm(u,v,10,10,53u),bev=0.82f+0.22f*std::min(1.0f,edge*5.0f);
+  float k=tmix(0.42f,tone*bev*(0.84f+0.30f*n),t),cold=hue*0.14f*t;
+  r=k*(1.0f+cold);g=k;b=k*(1.0f-cold*0.6f);
  });
+ // Brick: per-brick colour, burnt bricks, sandy mortar, soot, bevels.
  genTex128(texBrick,[](int x,int y,float&r,float&g,float&b){
   int row=y>>4,ly=y&15,sx=(x+((row&1)?16:0))&127,col=sx>>5,lx=sx&31;
-  bool mortar=(ly<2||lx<2);
-  float tone=mortar?0.82f:(0.88f+0.16f*texRand(col,row,53));
-  float k=tone*(mortar?1.0f:(0.95f+0.07f*texRand(x,y,59)));
-  r=mortar?k*1.05f:k*1.04f;g=k;b=mortar?k*0.96f:k*0.92f;
+  float u=float(x)/128.0f,v=float(y)/128.0f;float n=tfbm(u,v,12,12,59u);
+  if(ly<2||lx<2){float k=0.80f+0.10f*n;r=k*1.02f;g=k*0.98f;b=k*0.90f;return;}
+  float tone=0.74f+0.32f*texRand(col,row,53),hue=texRand(col,row,97)-0.5f;
+  float k=tone*(0.92f+0.14f*n)*(0.96f+0.07f*texRand(x,y,59));
+  if(ly==2||lx==2)k*=1.10f;if(ly==15||lx==31)k*=0.84f;
+  float burn=(texRand(col,row,101)>0.90f)?0.80f:1.0f;
+  float soot=std::max(0.0f,tfbm(u,v,2,3,103u)-0.55f)*1.2f;
+  k*=burn*(1.0f-soot*0.35f);
+  r=k*(1.05f+hue*0.10f);g=k*(0.98f-hue*0.04f);b=k*(0.90f-hue*0.10f);
  });
+ // Vertical planks: grain rings, knots, nail heads, per-board warmth.
  genTex128(texWood,[](int x,int y,float&r,float&g,float&b){
-  int col=x>>5,lx=x&31;
-  float seam=(lx<2)?0.72f:((lx==2)?1.05f:1.0f);
-  float ring=0.92f+0.10f*std::sin(float(lx)*0.48f+std::sin(float(y)*0.098f)*2.1f+float(col)*1.7f);
-  float tone=0.93f+0.10f*texRand(col,1,67);
-  float k=seam*ring*tone;r=k*1.02f;g=k;b=k*0.95f;
+  float u=float(x)/128.0f,v=float(y)/128.0f;int col=x>>5,lx=x&31;
+  float seam=(lx<2)?0.60f:((lx==2)?1.08f:1.0f);
+  float tone=0.88f+0.18f*texRand(col,1,67),warm=texRand(col,2,71)-0.5f;
+  float gr=tfbm(u,v,36,3,73u);
+  float ring=0.90f+0.12f*std::sin(float(lx)*0.55f+gr*9.0f+float(col)*1.7f);
+  float k=seam*tone*ring*(0.92f+0.14f*gr);
+  float kx=float(col*32+8+int(texRand(col,4,79)*16.0f)),ky=float(int(texRand(col,5,83)*110.0f)+9);
+  float dd=std::hypot(float(x)-kx,(float(y)-ky)*0.7f);
+  if(texRand(col,6,89)>0.45f&&dd<7.0f)k*=0.78f+0.03f*dd+0.07f*std::sin(dd*1.8f);
+  if(lx>=2&&(y==6||y==121)&&(lx==8||lx==24))k*=0.60f;
+  r=k*(1.03f+warm*0.08f);g=k;b=k*(0.94f-warm*0.08f);
  });
  genTex128(texKnit,[](int x,int y,float&r,float&g,float&b){
   int lx=(x&31)-16,ly=(y&31)-16;
@@ -212,16 +261,20 @@ static void buildProceduralTextures(){
   else if(((y>>2)&3)==0)pat=1.06f;
   float k=stitch*pat;r=k;g=k;b=k;
  });
+ // Awning canvas: weave, soft vertical folds, uneven wear, darker hem.
  genTex128(texAwning,[](int x,int y,float&r,float&g,float&b){
-  int stripe=(x>>4)&1;
-  float weave=0.96f+0.04f*float((x^y)&1);
-  float trim=(y>118)?0.78f:1.0f;
-  if(stripe){r=1.08f*weave*trim;g=1.06f*weave*trim;b=1.00f*weave*trim;}
-  else{r=0.78f*weave*trim;g=0.78f*weave*trim;b=0.78f*weave*trim;}
+  float u=float(x)/128.0f,v=float(y)/128.0f;int stripe=(x>>4)&1;
+  float weave=0.95f+0.05f*float((x^y)&1),fold=0.84f+0.16f*std::cos(float(x)*0.19635f);
+  float trim=(y>118)?0.74f:1.0f,k=weave*fold*trim*(0.94f+0.10f*tfbm(u,v,6,6,107u));
+  if(stripe){r=1.08f*k;g=1.06f*k;b=1.00f*k;}else{r=0.80f*k;g=0.80f*k;b=0.80f*k;}
  });
+ // Bark: ridged vertical plates, deep cracks, green moss patches.
  genTex128(texBark,[](int x,int y,float&r,float&g,float&b){
-  float f=0.84f+0.18f*std::sin(float(x)*0.393f+std::sin(float(y)*0.098f)*1.9f)+0.06f*texRand(x>>1,y>>2,83);
-  r=f*1.04f;g=f*0.98f;b=f*0.92f;
+  float u=float(x)/128.0f,v=float(y)/128.0f;
+  float n=tfbm(u,v,20,2,113u),ridge=1.0f-std::fabs(2.0f*n-1.0f);
+  float f=0.40f+0.65f*ridge;if(tfbm(u,v,28,3,127u)<0.36f)f*=0.55f;
+  float moss=std::max(0.0f,tfbm(u,v,3,3,131u)-0.62f)*2.5f;
+  r=f*1.04f*(1.0f-moss*0.25f);g=f*0.98f*(1.0f+moss*0.10f);b=f*0.92f*(1.0f-moss*0.30f);
  });
 }
 
@@ -396,13 +449,41 @@ static void spike(float bx,float by,float bz,float dx,float dy,float dz,float le
 
  // Smooth procedural character & prop primitives (precompiled into GL display lists at startup
  // so per-frame rendering has zero CPU trig overhead and works on any OpenGL 1.1+ GPU).
-static GLuint listSphereHi=0,listSphereLo=0,listFurShell=0,listAcHead=0,listCatHead=0,listBearHead=0,listDogHead=0,listRaccoonHead=0,listSquirrelHead=0,listBunnyHead=0,listAcCoat=0,listCapsule=0,listAcEar=0,listTorus=0;
-static GLuint listSquirrelTail=0,listCurvedTail=0,listAwning=0,listPuffFoliage=0,listPineSkirt=0,listSnowCap=0;
+static GLuint listSphereHi=0,listSphereLo=0,listAcHead=0,listCatHead=0,listBearHead=0,listDogHead=0,listRaccoonHead=0,listSquirrelHead=0,listBunnyHead=0,listAcCoat=0,listCapsule=0,listAcEar=0,listTorus=0;
+static GLuint listSquirrelTail=0,listCurvedTail=0,listAwning=0,listPuffFoliage=0,listPineSkirt=0,listSnowCap=0,listSnowSheet=0;
 static GLuint listPineTree=0,listRoundTree=0,listLamp=0,listBench=0,listMailbox=0,listSnowman=0,listCar=0;
 
 // Forward declaration: the prop display lists use this helper before its definition.
 static void drawListScaled(GLuint list,float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float a=1.0f);
 
+// Lumpy snow blanket: unit sheet over x,z in [-1,1] (y 0..1). The border wobbles inwards, the rim is
+// rounded like a pillow and the top is lumpy; scale it to the roof / ledge it lies on.
+static void buildSnowSheet(){
+ const int N=28;static float P[N+1][N+1][3];
+ auto nz=[](float a,float b){return std::sin(a*3.1f+b*1.7f)*.5f+std::sin(a*7.3f-b*2.9f+1.3f)*.3f+std::sin(b*5.1f+a*.7f+2.1f)*.2f;};
+ for(int j=0;j<=N;++j)for(int i=0;i<=N;++i){
+  float u=-1.0f+2.0f*float(i)/float(N),v=-1.0f+2.0f*float(j)/float(N);
+  float e0=std::max(std::fabs(u),std::fabs(v)),w=std::pow(e0,5.0f);
+  float uu=u*(1.0f-0.09f*w*(0.5f+0.5f*nz(v*3.0f,2.3f))),vv=v*(1.0f-0.09f*w*(0.5f+0.5f*nz(u*3.0f,7.9f)));
+  float t=std::min(1.0f,(1.0f-e0)/0.30f),prof=std::pow(t*t*(3.0f-2.0f*t),0.65f);
+  float h=prof*(0.78f+0.22f*(0.5f+0.5f*nz(uu*2.4f+1.1f,vv*2.0f)))+0.04f*prof*nz(uu*9.0f,vv*9.0f);
+  P[j][i][0]=uu;P[j][i][1]=h;P[j][i][2]=vv;
+ }
+ static float Nn[N+1][N+1][3];
+ for(int j=0;j<=N;++j)for(int i=0;i<=N;++i){
+  int i0=std::max(0,i-1),i1=std::min(N,i+1),j0=std::max(0,j-1),j1=std::min(N,j+1);
+  float tx[3],tz[3];for(int c=0;c<3;++c){tx[c]=P[j][i1][c]-P[j][i0][c];tz[c]=P[j1][i][c]-P[j0][i][c];}
+  float nx=tz[1]*tx[2]-tz[2]*tx[1],ny=tz[2]*tx[0]-tz[0]*tx[2],nz2=tz[0]*tx[1]-tz[1]*tx[0];
+  float l=std::sqrt(nx*nx+ny*ny+nz2*nz2);if(l<1e-6f){nx=0;ny=1;nz2=0;l=1;}
+  if(ny<0){nx=-nx;ny=-ny;nz2=-nz2;}
+  Nn[j][i][0]=nx/l;Nn[j][i][1]=ny/l;Nn[j][i][2]=nz2/l;
+ }
+ listSnowSheet=glGenLists(1);glNewList(listSnowSheet,GL_COMPILE);glBegin(GL_TRIANGLES);
+ auto vtx=[&](int j,int i){glNormal3fv(Nn[j][i]);glVertex3fv(P[j][i]);};
+ for(int j=0;j<N;++j)for(int i=0;i<N;++i){vtx(j,i);vtx(j,i+1);vtx(j+1,i+1);vtx(j,i);vtx(j+1,i+1);vtx(j+1,i);}
+ glEnd();glEndList();
+}
+static void snowOn(float x,float y,float z,float sx,float sy,float sz){drawListScaled(listSnowSheet,x,y,z,sx,sy,sz,.97f,.98f,1.0f);}
 static void buildPropMeshes(){
  // 1. Sculpted snow-laden pine tree
  listPineTree=glGenLists(1);glNewList(listPineTree,GL_COMPILE);
@@ -417,7 +498,7 @@ static void buildPropMeshes(){
    float gr=.13f+.05f*k,gg=.34f+.10f*k,gb=.26f+.05f*k;
    glPushMatrix();glTranslatef(0,yy,0);glRotatef(float(i)*28.0f,0,1,0);
    drawListScaled(listPineSkirt,0,0,0,r,h,r,gr,gg,gb);
-   drawListScaled(listSnowCap,0,h*.44f,0,r*.76f,h*.58f,r*.76f,.95f,.97f,1.0f);
+   drawListScaled(listSnowCap,0,h*.42f,0,r*.84f,h*.62f,r*.84f,.95f,.97f,1.0f);
    glPopMatrix();
    yy+=h*.56f;
   }
@@ -612,44 +693,7 @@ static void buildCharacterMeshes(){
  };
  listSphereHi=makeParamList(16,24,sphereFn);
  listSphereLo=makeParamList(10,14,sphereFn);
- // Dense short 3D fur tufts. Three triangular sides create visible volume,
- // rather than flat single-face needles; all roots sit almost on the undercoat.
- listFurShell=glGenLists(1);glNewList(listFurShell,GL_COMPILE);glBegin(GL_TRIANGLES);
- {
-  const int strands=3600;const float golden=2.39996323f;unsigned int seed=0x6d2b79f5u;
-  auto rnd=[&](){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;return float(seed&0x00ffffffu)/16777215.0f;};
-  for(int i=0;i<strands;++i){
-   float y=1.0f-2.0f*(float(i)+.5f)/float(strands),a=golden*float(i);
-   float rr=std::sqrt(std::max(0.0f,1.0f-y*y)),nx=rr*std::cos(a),nz=rr*std::sin(a);
-   float tx=-nz,tz=nx,tl=std::sqrt(tx*tx+tz*tz);
-   if(tl<.001f){tx=1.0f;tz=0.0f;tl=1.0f;}tx/=tl;tz/=tl;
-   float bx=0.0f,by=-rr,bz=0.0f;
-   if(rr>.001f){bx=y*nx/rr;bz=y*nz/rr;}else{bx=1.0f;by=0.0f;}
-   float root=1.00025f+.00085f*rnd(),len=.026f+.022f*rnd(),width=.020f+.013f*rnd();
-   float flow=.10f+.22f*rnd(),phase=rnd()*2.0f*PI;
-   float rx=nx*root,ry=y*root,rz=nz*root;
-   float tipx=rx+nx*len+tx*std::cos(phase)*len*flow+bx*std::sin(phase)*len*flow;
-   float tipy=ry+y*len+by*std::sin(phase)*len*flow;
-   float tipz=rz+nz*len+tz*std::cos(phase)*len*flow+bz*std::sin(phase)*len*flow;
-   for(int face=0;face<3;++face){
-    float a0=phase+2.0f*PI*float(face)/3.0f,a1=phase+2.0f*PI*float(face+1)/3.0f;
-    float p0x=rx+(tx*std::cos(a0)+bx*std::sin(a0))*width;
-    float p0y=ry+by*std::sin(a0)*width;
-    float p0z=rz+(tz*std::cos(a0)+bz*std::sin(a0))*width;
-    float p1x=rx+(tx*std::cos(a1)+bx*std::sin(a1))*width;
-    float p1y=ry+by*std::sin(a1)*width;
-    float p1z=rz+(tz*std::cos(a1)+bz*std::sin(a1))*width;
-    float ux=p1x-p0x,uy=p1y-p0y,uz=p1z-p0z,vx=tipx-p0x,vy=tipy-p0y,vz=tipz-p0z;
-    float fnx=uy*vz-uz*vy,fny=uz*vx-ux*vz,fnz=ux*vy-uy*vx;
-    float fl=std::sqrt(fnx*fnx+fny*fny+fnz*fnz);
-    if(fl<.000001f)continue;
-    fnx/=fl;fny/=fl;fnz/=fl;
-    if(fnx*nx+fny*y+fnz*nz<0.0f){fnx=-fnx;fny=-fny;fnz=-fnz;std::swap(p0x,p1x);std::swap(p0y,p1y);std::swap(p0z,p1z);}
-    glNormal3f(fnx,fny,fnz);glVertex3f(p0x,p0y,p0z);glVertex3f(p1x,p1y,p1z);glVertex3f(tipx,tipy,tipz);
-   }
-  }
- }
- glEnd();glEndList();
+ // Fur is no longer baked geometry: it is GPU shell fur (see drawFurShells + the uFurShell path in LIT_VS/LIT_FS).
  // Animal Crossing sculpted chibi head: full soft cheeks, smooth dome, gently flattened face.
  listAcHead=makeParamList(18,28,[](float u,float v,float&x,float&y,float&z){
   float su=std::sin(u),cy=std::cos(u),sv=std::sin(v),cv=std::cos(v);
@@ -716,15 +760,15 @@ static void buildCharacterMeshes(){
  // Scalloped evergreen pine bough tier (y in [0..1]).
  listPineSkirt=makeParamList(10,24,[](float u,float v,float&x,float&y,float&z){
   float t=u/PI;
-  float r=std::pow(t,0.82f)*(1.0f+0.11f*std::cos(v*8.0f));
-  float droop=0.06f*t*std::cos(v*8.0f);
+  float r=std::pow(t,0.82f)*(1.0f+0.07f*std::cos(v*8.0f));
+  float droop=0.05f*t*std::cos(v*8.0f);
   x=r*std::cos(v);y=1.0f-t+droop;z=r*std::sin(v);
  });
  // Pillowy rounded snow cap for pine boughs (y in [0..1]).
  listSnowCap=makeParamList(10,24,[](float u,float v,float&x,float&y,float&z){
   float t=u/PI;
-  float r=std::sin(t*PI*0.52f)*(1.0f+0.09f*std::cos(v*8.0f));
-  x=r*std::cos(v);y=std::cos(t*PI*0.5f)*0.95f+0.04f*t*std::cos(v*8.0f);z=r*std::sin(v);
+  float r=std::sin(t*PI*0.52f)*(1.0f+0.05f*std::cos(v*8.0f));
+  x=r*std::cos(v);y=std::cos(t*PI*0.5f)*0.95f+0.03f*t*std::cos(v*8.0f);z=r*std::sin(v);
  });
  // Curved quarter-cylinder shop awning (x in [-0.5..0.5], z in [0..1], y in [0..1]).
  {
@@ -861,6 +905,69 @@ static void snowman(float x,float z){
  float y=snowSurface(x,z);
  glPushMatrix();glTranslatef(x,y,z);glCallList(listSnowman);glPopMatrix();
 }
+static void picketFence(float x0,float z0,float x1,float z1,float r,float g,float b){
+ float dx=x1-x0,dz=z1-z0,len=std::sqrt(dx*dx+dz*dz);int n=std::max(2,int(len/.42f));
+ glPushMatrix();glTranslatef(x0,0,z0);glRotatef(std::atan2(dx,dz)*57.29578f,0,1,0);
+ for(int k=0;k<=n;++k){float z=len*float(k)/float(n),h=.56f+.05f*std::sin(float(k)*1.7f);
+  cube(0,h*.5f,z,.09f,h,.05f,r,g,b);cone(0,h,z,.055f,.12f,4,PI*.25f,r,g,b,.8f);}
+ cube(0,.20f,len*.5f,.05f,.06f,len,r*.9f,g*.9f,b*.9f);cube(0,.42f,len*.5f,.05f,.06f,len,r*.9f,g*.9f,b*.9f);
+ glPopMatrix();
+}
+// Extra carpentry for the detached houses (drawn in the house's own frame, +z = front):
+// curtains + lintels, eave fascia with rafter tails, dormers, gable vents, porch rails + step,
+// wreath, barrel, woodpile and a picket fence around the sides and back.
+static void houseDetails(int i,const House&H,float W,float D,float B,float Ht,float top,float o,float rh,float E,float L,float al){
+ const float fz=D*.5f;useMatTex(0);
+ for(int s=-1;s<=1;s+=2){
+  float wx=s*W*.30f,wy=B+Ht*.58f;int pal=(i+s+2)%3;
+  float cr=pal==0?.80f:(pal==1?.62f:.86f),cg=pal==0?.36f:(pal==1?.74f:.62f),cb=pal==0?.34f:(pal==1?.62f:.30f);
+  cube(wx-.31f,wy+.02f,fz+.085f,.26f,.84f,.025f,cr,cg,cb);cube(wx+.31f,wy+.02f,fz+.085f,.26f,.84f,.025f,cr,cg,cb);
+  cube(wx,wy+.50f,fz+.085f,.92f,.08f,.03f,cr*.8f,cg*.8f,cb*.8f);
+  cube(wx,wy+.66f,fz+.06f,1.34f,.12f,.10f,.60f,.52f,.44f);
+  cube(wx,wy+.745f,fz+.06f,1.40f,.05f,.12f,.97f,.98f,1.0f);
+ }
+ for(int s=-1;s<=1;s+=2){
+  glPushMatrix();glTranslatef(0,top+rh*.5f,s*E*.5f);glRotatef(s*al,1,0,0);
+  cube(0,0,s*(L*.5f-.03f),W+2*o+.04f,.26f,.09f,.34f,.25f,.20f);
+  for(int k=-6;k<=6;++k)cube(float(k)*(W+2*o)/13.0f,-.13f,s*(L*.5f-.20f),.10f,.12f,.46f,.36f,.27f,.21f);
+  glPopMatrix();
+ }
+ const int dn=(i==0)?2:((i==2||i==4)?1:0);
+ for(int k=0;k<dn;++k){
+  float dx=(dn==2)?(k?1.0f:-1.0f)*W*.25f:-W*.20f,zd=E*.50f,ys=top+rh*(1.0f-zd/E);
+  glPushMatrix();glTranslatef(dx,ys,zd);
+  useMatTex(texSiding);cube(0,.22f,0,1.25f,1.40f,1.05f,H.wall[0]*.96f,H.wall[1]*.96f,H.wall[2]*.96f,TEX_A);useMatTex(0);
+  cube(0,.36f,.535f,.84f,.72f,.05f,.95f,.92f,.84f);cube(0,.36f,.56f,.64f,.54f,.03f,1.0f,.78f,.42f,.14f);
+  cube(0,.36f,.585f,.05f,.56f,.02f,.94f,.90f,.84f);cube(0,.36f,.585f,.66f,.05f,.02f,.94f,.90f,.84f);
+  {float cen[3]={0,.9f,0},a[3]={-.625f,.92f,.526f},b[3]={.625f,.92f,.526f},c[3]={0,1.326f,.526f};
+   glColor3f(H.wall[0]*.96f,H.wall[1]*.96f,H.wall[2]*.96f);glBegin(GL_TRIANGLES);tri3(a,b,c,cen);glEnd();}
+  for(int s=-1;s<=1;s+=2){
+   glPushMatrix();glTranslatef(s*.344f,1.107f,0);glRotatef(-s*33.0f,0,0,1);
+   useMatTex(texRoof);cube(0,.04f,0,.82f,.08f,1.30f,H.roof[0],H.roof[1],H.roof[2],TEX_A);useMatTex(0);
+   snowOn(0,.075f,0,.38f,.14f,.62f);
+   glPopMatrix();
+  }
+  glPopMatrix();
+ }
+ for(int s=-1;s<=1;s+=2){
+  cube(s*(W*.5f+.03f),top+.62f,0,.04f,.62f,.62f,.94f,.90f,.84f);
+  drawListScaled(listSphereLo,s*(W*.5f+.06f),top+.62f,0,.03f,.25f,.25f,1.0f,.78f,.42f,.14f);
+ }
+ for(int s=-1;s<=1;s+=2){
+  cube(s*.82f,B+.52f,fz+.55f,.07f,.08f,.96f,.92f,.88f,.80f);cube(s*.82f,B+.28f,fz+.55f,.06f,.06f,.96f,.92f,.88f,.80f);
+  for(int q=0;q<4;++q)cube(s*.82f,B+.40f,fz+.15f+float(q)*.28f,.04f,.30f,.04f,.92f,.88f,.80f);
+ }
+ cube(0,.02f,fz+1.62f,1.5f,.18f,.46f,.54f,.55f,.60f);snowOn(0,.10f,fz+1.62f,.72f,.10f,.22f);
+ for(int k=0;k<12;++k){float a=float(k)*PI/6.0f;drawListScaled(listSphereLo,std::cos(a)*.17f,B+1.12f+std::sin(a)*.17f,fz+.09f,.055f,.055f,.04f,.13f,.40f,.22f);}
+ cube(0,B+.93f,fz+.10f,.16f,.10f,.04f,.80f,.16f,.16f);
+ prism(W*.5f-.45f,0.0f,fz+.75f,.27f,.62f,8,.50f,.34f,.22f);snowOn(W*.5f-.45f,.62f,fz+.75f,.25f,.08f,.25f);
+ {useMatTex(texWood);float wx0=-(W*.5f+.75f),wz0=-D*.15f;
+  for(int r=0;r<3;++r)for(int c=0;c<6-r;++c){float t=float((r*5+c*3)%4)*.03f;
+   cube(wx0,.12f+float(r)*.17f,wz0+(float(c)-float(5-r)*.5f)*.18f,.62f,.16f,.16f,.50f+t,.34f+t,.22f,TEX_A);}
+  useMatTex(0);snowOn(wx0,.50f,wz0,.34f,.12f,.55f);}
+ const float fx=W*.5f+1.55f,fzb=-(D*.5f+1.2f),fzf=fz+1.4f;
+ picketFence(-fx,fzf,-fx,fzb,.90f,.86f,.78f);picketFence(fx,fzf,fx,fzb,.90f,.86f,.78f);picketFence(-fx,fzb,fx,fzb,.90f,.86f,.78f);
+}
 static void drawHouse(int i){
  const House&H=houses[i];float y=snowSurface(H.x,H.z);
  glPushMatrix();glTranslatef(H.x,y,H.z);glRotatef(houseYaw(i)*57.29578f,0,1,0);
@@ -884,7 +991,7 @@ static void drawHouse(int i){
   useMatTex(texRoof);
   cube(0,.08f,0,W+2*o,.16f,L,H.roof[0],H.roof[1],H.roof[2],TEX_A);
   useMatTex(0);
-  drawListScaled(listCapsule,0,.20f,0,(W+2*o)*.5f-.22f,.17f,L*.5f-.20f,.97f,.98f,1.0f);
+  snowOn(0,.07f,0,(W+2*o)*.5f-.05f,.26f,L*.5f-.04f);
   glPopMatrix();
  }
  drawListScaled(listCapsule,0,top+rh+.20f,0,(W+2*o)*.52f,.14f,.24f,.96f,.98f,1.0f);
@@ -918,6 +1025,7 @@ static void drawHouse(int i){
   cube(wx,wy-.50f,D*.5f+.14f,1.16f,.08f,.20f,.95f,.97f,1.0f);
   cube(s*W*.5f+s*.02f,wy,0,.05f,.92f,.92f,1.0f,.78f,.42f,.12f);
  }
+ houseDetails(i,H,W,D,B,Ht,top,o,rh,E,L,al);
  glPopMatrix();
  float lx,lz;doorPos(i,1.6f,lx,lz);addWorldLight(lx,y+1.7f,lz,1.0f,.64f,.30f);
  float mx=H.x+std::sin(houseYaw(i))*(D*.5f+1.6f)+std::cos(houseYaw(i))*(W*.5f+.3f);
@@ -954,8 +1062,11 @@ static void drawApartment(const CityBlock&B){
  }
  useMatTex(texRoof);
  cube(B.x,y+H+.14f,B.z,W+.65f,.30f,D+.65f,.66f,.52f,.64f,TEX_A);
+ useMatTex(texStone);
+ cube(B.x,y+H+.46f,B.z+D*.5f+.24f,W+.50f,.34f,.14f,.60f,.58f,.57f,TEX_A);cube(B.x,y+H+.46f,B.z-D*.5f-.24f,W+.50f,.34f,.14f,.60f,.58f,.57f,TEX_A);
+ cube(B.x+W*.5f+.24f,y+H+.46f,B.z,.14f,.34f,D+.50f,.60f,.58f,.57f,TEX_A);cube(B.x-W*.5f-.24f,y+H+.46f,B.z,.14f,.34f,D+.50f,.60f,.58f,.57f,TEX_A);
  useMatTex(0);
- drawListScaled(listCapsule,B.x,y+H+.36f,B.z,(W+.20f)*.5f,.20f,(D+.20f)*.5f,.97f,.98f,1.0f);
+ snowOn(B.x,y+H+.285f,B.z,(W+.36f)*.5f,.34f,(D+.36f)*.5f);
  useMatTex(texBrick);
  cube(B.x-W*.25f,y+H+.80f,B.z-D*.15f,.90f,1.0f,.90f,.62f,.36f,.30f,TEX_A);
  useMatTex(0);
@@ -965,6 +1076,20 @@ static void drawApartment(const CityBlock&B){
  cube(B.x,y+2.38f,B.z+D*.5f+.42f,1.98f,.08f,.78f,.95f,.97f,1.0f);
  cube(B.x-1.0f,y+2.05f,B.z+D*.5f+.22f,.16f,.34f,.10f,.98f,.76f,.38f,.08f);
  cube(B.x+1.0f,y+2.05f,B.z+D*.5f+.22f,.16f,.34f,.10f,.98f,.76f,.38f,.08f);
+ // belt courses, cornice, corner quoins, window lintels
+ useMatTex(texStone);
+ for(int f=0;f<2;++f)cube(B.x,y+2.74f+float(f)*2.15f,B.z+D*.5f+.035f,W+.06f,.12f,.09f,.66f,.64f,.62f,TEX_A);
+ cube(B.x,y+H-.12f,B.z,W+.34f,.24f,D+.34f,.58f,.56f,.55f,TEX_A);
+ for(int k=0;y+.80f+float(k)*.92f<y+H-.5f;++k)for(int s=-1;s<=1;s+=2){
+  float w=(k%2)?.46f:.30f;cube(B.x+s*(W*.5f-w*.5f+.01f),y+.80f+float(k)*.92f,B.z+D*.5f+.03f,w,.44f,.12f,.70f,.67f,.62f,TEX_A);}
+ for(int f=0;f<3;++f)for(int side=-1;side<=1;++side)cube(B.x+side*W*.31f,y+1.65f+float(f)*2.15f+.80f,B.z+D*.5f+.09f,1.62f,.14f,.14f,.62f,.60f,.58f,TEX_A);
+ useMatTex(0);
+ // rooftop clutter: water tank on legs, A/C unit
+ {float tx=B.x+W*.27f,tz=B.z+D*.12f,ty=y+H+.30f;
+  for(int k=0;k<4;++k){float a=float(k)*PI*.5f+PI*.25f;cube(tx+std::cos(a)*.42f,ty+.28f,tz+std::sin(a)*.42f,.07f,.58f,.07f,.30f,.27f,.25f);}
+  useMatTex(texWood);prism(tx,ty+.55f,tz,.58f,.95f,10,.52f,.38f,.28f);useMatTex(0);
+  cone(tx,ty+1.50f,tz,.64f,.34f,10,0,.34f,.28f,.26f);
+  cube(B.x+W*.12f,y+H+.55f,B.z-D*.28f,.90f,.50f,.62f,.62f,.66f,.70f);prism(B.x+W*.12f,y+H+.80f,B.z-D*.28f,.26f,.06f,10,.26f,.28f,.30f);}
 }
 
 // ---------------------------------------------------------------- compact DZT1 game textures
@@ -1030,8 +1155,14 @@ static void drawShop(const CityBlock&B,int index){
  cube(B.x,y+.36f,B.z,W+.28f,.72f,D+.28f,.48f,.47f,.46f,TEX_A);
  useMatTex(texRoof);
  cube(B.x,y+H+.14f,B.z,W+.52f,.28f,D+.52f,.70f,.46f,.46f,TEX_A);
+ useMatTex(texStone);
+ cube(B.x,y+H+.44f,B.z+D*.5f+.20f,W+.40f,.30f,.12f,.58f,.56f,.55f,TEX_A);cube(B.x,y+H+.44f,B.z-D*.5f-.20f,W+.40f,.30f,.12f,.58f,.56f,.55f,TEX_A);
+ cube(B.x+W*.5f+.20f,y+H+.44f,B.z,.12f,.30f,D+.40f,.58f,.56f,.55f,TEX_A);cube(B.x-W*.5f-.20f,y+H+.44f,B.z,.12f,.30f,D+.40f,.58f,.56f,.55f,TEX_A);
+ for(int k=0;y+.80f+float(k)*.92f<y+H-.4f;++k)for(int s=-1;s<=1;s+=2){
+  float w=(k%2)?.44f:.28f;cube(B.x+s*(W*.5f-w*.5f+.02f),y+.80f+float(k)*.92f,fz+.03f,w,.44f,.12f,.70f,.67f,.62f,TEX_A);}
  useMatTex(0);
- drawListScaled(listCapsule,B.x,y+H+.34f,B.z,(W+.10f)*.5f,.19f,(D+.10f)*.5f,.97f,.98f,1.0f);
+ for(float dxp=-W*.5f+.25f;dxp<W*.5f-.1f;dxp+=.42f)cube(B.x+dxp,y+H-.10f,fz+.10f,.20f,.14f,.14f,.92f,.87f,.76f);
+ snowOn(B.x,y+H+.275f,B.z,(W+.20f)*.5f,.30f,(D+.20f)*.5f);
  for(int edge=-1;edge<=1;edge+=2)
   cube(B.x+edge*(W*.5f-.06f),y+H*.5f,fz+.04f,.24f,H,.14f,.92f,.87f,.76f);
  // Large warm glowing display windows & timber storefront frame.
@@ -1685,6 +1816,13 @@ static void setOutfit(int style){
  PANTS_R=c.pr;PANTS_G=c.pg;PANTS_B=c.pb;
  SHOE_R=c.sr;SHOE_G=c.sg;SHOE_B=c.sb;
 }
+// ---- GPU shell fur ----------------------------------------------------------------------
+// Fur is drawn as stacked copies of the real body mesh, pushed outwards by the vertex shader and
+// cut into strands by the fragment shader. Only active while the main lit shader is bound.
+static bool furShellsReady=false;
+static GLint furLocShell=-1,furLocLen=-1,furLocMask=-1,furLocSc=-1,furLocSeed=-1;
+static void drawFurShells(GLuint list,float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float len,float mask,float seed,int shells);
+static inline float furUnder(bool hiDetail){return(hiDetail&&furShellsReady&&!renderingShadowPass)?.70f:1.0f;}
 static void rigLimb(float x,float y,float z,float upper,float lower,float swing,float r,float g,float b,bool arm,bool hiDetail,const OutfitColors&oc){
  GLuint sph=hiDetail?listSphereHi:listSphereLo;
  glPushMatrix();glTranslatef(x,y,z);glRotatef(swing*57.29578f,1,0,0);
@@ -1696,7 +1834,9 @@ static void rigLimb(float x,float y,float z,float upper,float lower,float swing,
  useMatTex(0);
  if(arm){
   if(hiDetail)drawListScaled(listTorus,0,-lower*.72f,-.006f,.096f,.065f,.096f,.94f,.89f,.78f);
-  drawListScaled(sph,0,-lower*.84f,-.014f,.094f,.086f,.095f,r,g,b);
+  {const float uc=furUnder(hiDetail);
+   drawListScaled(sph,0,-lower*.84f,-.014f,.094f,.086f,.095f,r*uc,g*uc,b*uc,.965f);
+   if(hiDetail)drawFurShells(sph,0,-lower*.84f,-.014f,.094f,.086f,.095f,r,g,b,.016f,0.0f,2.0f+(arm?1.0f:0.0f)*4.0f,10);}
  }else{
   drawListScaled(listCapsule,0,-lower*.78f,-.055f,.137f,.090f,.190f,oc.sr,oc.sg,oc.sb);
   drawListScaled(listCapsule,0,-.86f*lower,-.070f,.139f,.028f,.194f,.13f,.11f,.105f);
@@ -1730,8 +1870,9 @@ static DZ_NOINLINE void drawBackpackMesh(bool hiDetail){
 }
 static DZ_NOINLINE void drawCharacterPaw(float r,float g,float b,bool hiDetail){
  GLuint sph=hiDetail?listSphereHi:listSphereLo;
- drawListScaled(sph,0,-.035f,-.010f,.096f,.085f,.092f,r*.97f,g*.97f,b*.97f,.965f);
- if(hiDetail&&!renderingShadowPass)drawListScaled(listFurShell,0,-.035f,-.010f,.096f,.085f,.092f,r*.97f,g*.97f,b*.97f,.999f);
+ {const float uc=furUnder(hiDetail);
+  drawListScaled(sph,0,-.035f,-.010f,.096f,.085f,.092f,r*.97f*uc,g*.97f*uc,b*.97f*uc,.965f);
+  if(hiDetail)drawFurShells(sph,0,-.035f,-.010f,.096f,.085f,.092f,r*.97f,g*.97f,b*.97f,.016f,0.0f,6.5f,10);}
  if(hiDetail)drawListScaled(sph,0,-.052f,-.055f,.046f,.040f,.040f,r*1.04f,g*1.04f,b*1.04f);
 }
 static void drawAcEyes(float eyeX,float eyeY,float eyeZ,float eyeOpen,bool hiDetail){
@@ -1775,26 +1916,29 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  glPushMatrix();glTranslatef(x,interiorActive?.065f:terrainHeight(x,z)+.065f,z);glRotatef(yaw*180.0f/PI,0,1,0);
  glPushMatrix();glTranslatef(0,bounce+breath,0);glRotatef(-bodyPitch,1,0,0);glRotatef(bodySway,0,0,1);
  drawOutfitTorso(ts,hiDetail,oc);
- drawListScaled(sph,0,1.055f*ts,-.012f,.205f*ts,.155f*ts,.180f*ts,furR,furG,furB,.965f);
-  if(hiDetail&&!renderingShadowPass)drawListScaled(listFurShell,0,1.055f*ts,-.012f,.205f*ts,.155f*ts,.180f*ts,furR,furG,furB,.999f);
+ const float uc=furUnder(hiDetail);
+ drawListScaled(sph,0,1.055f*ts,-.012f,.205f*ts,.155f*ts,.180f*ts,furR*uc,furG*uc,furB*uc,.965f);
+ if(hiDetail)drawFurShells(sph,0,1.055f*ts,-.012f,.205f*ts,.155f*ts,.180f*ts,furR,furG,furB,.026f,0.0f,1.3f+float(species)*5.7f,14);
  if(bagPose>=0.0f){
   glPushMatrix();glTranslatef(-.43f*bagPose,.82f,.315f-.19f*bagPose);
   glRotatef(68.0f*bagPose,0,1,0);glRotatef(15.0f*bagPose,1,0,0);
   drawBackpackMesh(hiDetail);glPopMatrix();
  }
  glPushMatrix();glTranslatef(0,1.475f,-.026f);glRotatef(bodyPitch*.22f+idleNod+15.0f,1,0,0);glRotatef(idleLook,0,1,0);
- drawListScaled(headMesh,0,0,0,hx,hy,hz,headR,headG,headB,.965f);
-  if(hiDetail&&!renderingShadowPass)drawListScaled(listFurShell,0,0,0,hx,hy,hz,headR,headG,headB,.999f);
+ drawListScaled(headMesh,0,0,0,hx,hy,hz,headR*uc,headG*uc,headB*uc,.965f);
+ if(hiDetail)drawFurShells(headMesh,0,0,0,hx,hy,hz,headR,headG,headB,.032f,1.0f,7.7f+float(species)*3.1f,24);
  if(bear){
   for(int side=-1;side<=1;side+=2){
-   drawListScaled(sph,side*.325f,.385f,-.005f,.088f,.088f,.075f,furR*.94f,furG*.94f,furB*.94f,.965f);
+   drawListScaled(sph,side*.325f,.385f,-.005f,.088f,.088f,.075f,furR*.94f*uc,furG*.94f*uc,furB*.94f*uc,.965f);
+   if(hiDetail)drawFurShells(sph,side*.325f,.385f,-.005f,.088f,.088f,.075f,furR*.94f,furG*.94f,furB*.94f,.020f,2.0f,11.0f+side,12);
    if(hiDetail)drawListScaled(sph,side*.325f,.385f,-.068f,.043f,.045f,.020f,.91f,.70f,.56f);
   }
  }else if(bunny){
   for(int side=-1;side<=1;side+=2){
    glPushMatrix();glTranslatef(side*.185f,.335f,.008f);
    glRotatef(float(side)*(-8.0f+walkS*w*.7f+runS*run*1.5f+(idleKind==3?std::sin(idleT*8.0f)*2.8f*idle:0.0f)),0,0,1);
-   drawListScaled(listCapsule,0,.245f,0,.082f,.315f,.064f,furR,furG,furB);
+   drawListScaled(listCapsule,0,.245f,0,.082f,.315f,.064f,furR*uc,furG*uc,furB*uc,.965f);
+   if(hiDetail)drawFurShells(listCapsule,0,.245f,0,.082f,.315f,.064f,furR,furG,furB,.020f,2.0f,13.0f+side,14);
    if(hiDetail)drawListScaled(listCapsule,0,.245f,-.050f,.040f,.235f,.018f,.96f,.66f,.69f);
    glPopMatrix();
   }
@@ -1802,7 +1946,8 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
   for(int side=-1;side<=1;side+=2){
    glPushMatrix();glTranslatef(side*.345f,.185f,.015f);
    glRotatef(float(side)*38.0f+std::sin(idleT*1.7f+side)*2.0f,0,0,1);
-   drawListScaled(listCapsule,0,-.145f,0,.145f,.255f,.105f,.49f,.31f,.20f);
+   drawListScaled(listCapsule,0,-.145f,0,.145f,.255f,.105f,.49f*uc,.31f*uc,.20f*uc,.965f);
+   if(hiDetail)drawFurShells(listCapsule,0,-.145f,0,.145f,.255f,.105f,.49f,.31f,.20f,.022f,0.0f,17.0f+side,14);
    glPopMatrix();
   }
  }else if(raccoon||squirrel||cat){
@@ -1810,7 +1955,8 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
    glPushMatrix();glTranslatef(side*(cat?.292f:(raccoon?.305f:.315f)),cat?.355f:.305f,-.005f);
    glRotatef(float(side)*(cat?-12.0f:(raccoon?-25.0f:8.0f)),0,0,1);
    float ew=cat?.112f:(raccoon?.125f:.145f),eh=cat?.315f:(raccoon?.190f:.225f);
-   drawListScaled(listAcEar,0,0,0,ew,eh,ew*.78f,furR,furG,furB,cat?.965f:1.0f);
+   drawListScaled(listAcEar,0,0,0,ew,eh,ew*.78f,furR*uc,furG*uc,furB*uc,.965f);
+   if(hiDetail)drawFurShells(listAcEar,0,0,0,ew,eh,ew*.78f,furR,furG,furB,.020f,2.0f,19.0f+side,14);
    if(hiDetail)drawListScaled(listAcEar,0,.018f,-ew*.36f,ew*.59f,eh*.70f,ew*.25f,
                                cat?.96f:.94f,cat?.68f:.77f,cat?.70f:.60f,1.0f);
    glPopMatrix();
@@ -2013,6 +2159,9 @@ static void drawFlakes(){
 // ---------------------------------------------------------------- shaders
 static const char* LIT_VS=R"GLSL(#version 120
 uniform mat4 uLight;
+uniform float uFurShell,uFurLen,uFurMask;
+uniform vec3 uUp;
+uniform vec2 uSnap;
 varying vec4 vShadow,vColor;
 varying vec3 vNormal,vPos,vWorld,vFurCoord,vFurT,vFurB,vFurNObj;
 varying vec2 vUV;
@@ -2022,13 +2171,28 @@ void main(){
  vec3 on=normalize(gl_Normal);
  vec3 ot=normalize(cross(on,abs(on.y)<0.90?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0)));
  vec3 ob=normalize(cross(on,ot));
+ if(uFurShell>0.0){
+  // Shell fur: push this layer outwards along the (eye-space) normal, let gravity comb it downwards,
+  // and keep the face short-haired so eyes / muzzle / inner ears stay clean.
+  vec3 nn=normalize(nv);
+  vec3 od=normalize(gl_Vertex.xyz+vec3(0.0,0.0001,0.0));
+  float lm=1.0;
+  if(uFurMask>1.5)lm=1.0-smoothstep(0.10,0.60,-normalize(gl_Normal).z);
+  else if(uFurMask>0.5)lm=mix(1.0,0.30,smoothstep(0.50,0.82,dot(od,normalize(vec3(0.0,-0.06,-1.0)))));
+  vp.xyz+=nn*(uFurLen*uFurShell*lm)-uUp*(0.45*uFurLen*uFurShell*uFurShell*lm);
+ }
  vFurCoord=gl_Vertex.xyz;vFurNObj=on;
  vFurT=normalize((gl_ModelViewMatrix*vec4(ot,0.0)).xyz);
  vFurB=normalize((gl_ModelViewMatrix*vec4(ob,0.0)).xyz);
  vNormal=nv;vPos=vp.xyz;vWorld=gl_Vertex.xyz;
  vColor=gl_Color;vUV=gl_MultiTexCoord0.st;
  vShadow=uLight*vec4(vp.xyz+normalize(nv+vec3(0.0,0.0001,0.0))*0.07,1.0);
- gl_Position=ftransform();
+ // PS1-style vertex snapping: snap the projected xy to the render-target pixel grid (fur layers
+ // reuse the snap offset of the undisplaced vertex so strands never slide off the body).
+ vec4 pb=ftransform();vec2 snapD=vec2(0.0);
+ if(uSnap.x>0.0&&pb.w>0.8){vec2 nd=pb.xy/pb.w;snapD=floor(nd*uSnap+0.5)/uSnap-nd;}
+ if(uFurShell>0.0)gl_Position=gl_ProjectionMatrix*vp;else gl_Position=pb;
+ gl_Position.xy+=snapD*gl_Position.w;
 }
 )GLSL";
 
@@ -2039,12 +2203,42 @@ uniform sampler2D uShadow,uAlbedo;
 uniform int uMode,uUseShadow;
 uniform vec3 uLightDir,uUp,uFogCol;
 uniform float uFogDen,uTime,uShadowTexel,uDaylight,uWarmth;
+uniform float uFurShell,uFurSeed;
+uniform vec3 uFurSc;
 uniform vec3 uLampPos[8],uLampCol[8];
 varying vec4 vShadow,vColor;
 varying vec3 vNormal,vPos,vWorld,vFurCoord,vFurT,vFurB,vFurNObj;
 varying vec2 vUV;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+// ---- shell fur -------------------------------------------------------------------------
+// One jittered strand per lattice cell, evaluated on the plane facing the surface (no UVs needed,
+// so it works on every mesh). Strands have random height and taper to a fine tip; only the 4
+// nearest cells can touch a pixel, so one layer costs 4 hash lookups.
+vec3 furHash(vec2 p){
+ vec3 p3=fract(vec3(p.xyx)*vec3(0.1031,0.1030,0.0973));
+ p3+=dot(p3,p3.yxz+33.33);
+ return fract((p3.xxy+p3.yzz)*p3.zyx);
+}
+float furLayer(vec2 c,float s,float seed,out float tone){
+ vec2 ci=floor(c);
+ vec2 sd=step(vec2(0.5),c-ci)*2.0-1.0;
+ float best=0.0;tone=0.5;
+ for(int k=0;k<4;++k){
+  vec2 id=ci+vec2(mod(float(k),2.0),floor(float(k)*0.5))*sd;
+  vec3 h=furHash(mod(id,251.0)+seed);
+  vec2 pc=id+0.5+(h.xy-0.5)*0.46;
+  float clump=0.5+0.5*sin(id.x*0.83+sin(id.y*0.61)*2.1)*sin(id.y*0.97+sin(id.x*0.57)*1.9);
+  float hh=min((0.42+0.58*sqrt(h.z))*(0.78+0.30*clump),1.0);
+  float u=s/hh;
+  if(u<1.0){
+   float rad=0.60*(1.0-0.80*pow(u,1.3));
+   float a=1.0-smoothstep(rad*0.70,rad,length(c-pc));
+   if(a>best){best=a;tone=fract(h.z*37.17+h.x*5.3);}
+  }
+ }
+ return best;
+}
 float shadowTerm(float ndl){
  vec3 q=vShadow.xyz/vShadow.w*0.5+0.5;
  if(q.x<=0.0||q.x>=1.0||q.y<=0.0||q.y>=1.0||q.z>=1.0)return 1.0;
@@ -2080,6 +2274,32 @@ void main(){
  else{
   float day=uDaylight;
   vec3 l=normalize(uLightDir);
+  float furAO=1.0;vec3 furCol=vColor.rgb;
+  if(uFurShell>0.0){
+   float s=uFurShell;
+   vec3 q=vFurCoord*uFurSc*(1.0/0.0058);
+   // strand pitch follows the pixel footprint (like a mip chain), so fur stays ~1.5-3 px per strand at any zoom
+   float fp=max(length(dFdx(q)),length(dFdy(q)));
+   float lodv=max(0.0,log2(fp*1.6+0.0001));
+   float lv=floor(lodv);float lf=lodv-lv;
+   float sc=exp2(lv);
+   vec3 an=abs(vFurNObj);
+   vec2 c2;float ax;
+   if(an.y>=an.x&&an.y>=an.z){c2=q.xz;ax=0.0;}
+   else if(an.x>=an.z){c2=q.zy;ax=1.0;}
+   else{c2=q.xy;ax=2.0;}
+   float ang=0.62+ax*0.97;
+   c2=vec2(cos(ang)*c2.x-sin(ang)*c2.y,sin(ang)*c2.x+cos(ang)*c2.y);
+   float seed=uFurSeed+ax*23.0;
+   float w=smoothstep(0.40,0.70,lf);
+   float a1=0.0,a2=0.0,t1=0.5,t2=0.5;
+   if(w<0.999)a1=furLayer(c2/sc,s,seed,t1);
+   if(w>0.001)a2=furLayer(c2/(sc*2.0),s,seed+11.0,t2);
+   if(mix(a1,a2,w)<0.5)discard;
+   float tone=mix(t1,t2,w);
+   furCol=vColor.rgb*(0.90+0.20*tone)*mix(vec3(1.0),vec3(1.07,1.03,0.95),s);
+   furAO=mix(0.46,1.0,pow(s,0.55));
+  }
   vec3 furT=normalize(vFurT-n*dot(n,vFurT));
   vec3 furB=normalize(vFurB-n*dot(n,vFurB));
   if(vColor.a>0.955&&vColor.a<0.980){
@@ -2118,8 +2338,8 @@ void main(){
   light+=sunCol*sheen;
   float fres=pow(1.0-max(dot(n,viewDir),0.0),2.6);
   vec3 rimCol=mix(vec3(0.30,0.27,0.48),vec3(1.00,0.72,0.52),uWarmth);
-  light+=rimCol*fres*(0.42+0.72*up);
-  vec3 base=vColor.rgb;
+  light+=rimCol*fres*(0.42+0.72*up)*(1.0+1.1*uFurShell);
+  vec3 base=furCol;
   if(vColor.a>0.980&&vColor.a<0.997)base*=texture2D(uAlbedo,vUV).rgb;
   if(uMode==0&&vWorld.y>2.15){
    float capNoise=vnoise(vWorld.xz*1.9+vec2(2.7,8.1));
@@ -2134,8 +2354,12 @@ void main(){
    // soft drifts: pale blue in the hollows, creamy white on the crests
    float m=vnoise(vWorld.xz*0.20)*0.72+vnoise(vWorld.xz*0.58+4.0)*0.28;
    base*=mix(vec3(0.965,0.978,1.00),vec3(1.0,0.998,0.992),smoothstep(0.22,0.78,m));
+   // wind-blown ripples (sastrugi) that fade in and out across the field
+   float rp=sin(dot(vWorld.xz,vec2(0.83,0.56))*2.6+vnoise(vWorld.xz*0.9)*5.0);
+   float rm=smoothstep(0.35,0.9,vnoise(vWorld.xz*0.07+7.0));
+   base*=1.0+0.022*rp*rm;
   }
-  col=base*light;
+  col=base*light*furAO;
   if(uMode==1){
    vec2 cell=floor(vWorld.xz*7.5);float h=hash(cell);
    float tw=step(0.992,h)*(0.55+0.45*sin(uTime*2.4+h*80.0))*(0.35+0.65*lit)*day;
@@ -2214,13 +2438,32 @@ vec3 fxaa(vec2 uv,vec2 px){
  return (lb<lMin||lb>lMax)?aa:bb;
 }
 float hash12(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float bayer4(vec2 p){
+ vec2 a=mod(p,2.0);vec2 b=mod(floor(p*0.5),2.0);
+ float lo=a.x*2.0+a.y*3.0-a.x*a.y*4.0;
+ float hi=b.x*2.0+b.y*3.0-b.x*b.y*4.0;
+ return (lo*4.0+hi+0.5)/16.0;
+}
 void main(){
  vec2 px=1.0/uRes;
- vec2 uv=(uRes.y<600.0)?(floor(vUV*uRes)+0.5)/uRes:vUV;
+ bool low=(uRes.y<600.0);
+ vec2 uv=low?(floor(vUV*uRes)+0.5)/uRes:vUV;
  float sc=uRes.y/720.0;
- vec3 col=(uRes.y<600.0)?texture2D(uTex,uv).rgb:fxaa(uv,px);
- // Keep the full frame in focus; FXAA handles edge smoothing without lens blur.
+ vec3 col=low?texture2D(uTex,uv).rgb:fxaa(uv,px);
  vec2 centered=vUV-0.5;
+ // Lens softness: the further from the centre, the more the picture is smeared (8 spiral taps).
+ vec2 asp=vec2(uRes.x/uRes.y,1.0);
+ float rd=length(centered*asp)/(0.5*length(asp));          // 0 centre .. 1 corner
+ float edge=smoothstep(0.38,1.0,rd);
+ if(edge>0.002){
+  float rad=edge*edge*(low?2.0:2.6*sc);
+  vec3 acc=col;float tw=1.0;
+  for(int i=0;i<8;++i){
+   float ang=float(i)*2.39996+0.6;float r=sqrt((float(i)+0.5)/8.0)*rad;
+   acc+=texture2D(uTex,vUV+vec2(cos(ang),sin(ang))*r*px).rgb;tw+=1.0;
+  }
+  col=mix(col,acc/tw,clamp(edge*1.25,0.0,1.0));
+ }
  // Soft bloom from emissive alpha and bright snow highlights.
  vec3 bloom=vec3(0.0);float total=0.0;
  for(int i=0;i<12;++i){
@@ -2231,15 +2474,20 @@ void main(){
   bloom+=(sampleCol.rgb*(sampleCol.a*1.1+hi))*weight;total+=weight;
  }
  col+=bloom/max(total,0.001)*0.30;
- // Stronger PS1-era grade: warm mids, cool shadows, denser contrast and restrained chroma.
+ // Grade: warm mids, cool shadows, restrained chroma.
  col=max(col,vec3(0.0));
  col=col/(1.0+0.14*col*col)*1.04;
-  float lum=luma(col);
-  col=mix(vec3(lum),col,1.045);
-  col+=vec3(0.012,0.008,0.020)*(1.0-smoothstep(0.0,0.68,lum));
-  col*=mix(vec3(0.985,0.995,1.015),vec3(1.035,1.012,0.985),smoothstep(0.12,0.88,lum));
-  // Preserve the low-resolution look without synthetic grain, scanlines or harsh dithering.
-  col*=1.0-dot(centered,centered)*0.055;
+ float lum=luma(col);
+ col=mix(vec3(lum),col,1.045);
+ col+=vec3(0.012,0.008,0.020)*(1.0-smoothstep(0.0,0.68,lum));
+ col*=mix(vec3(0.985,0.995,1.015),vec3(1.035,1.012,0.985),smoothstep(0.12,0.88,lum));
+ // Gentle vignette with a faint cool cast in the corners.
+ float vig=smoothstep(0.42,1.05,rd);
+ col*=1.0-vig*0.24;
+ col=mix(col,col*vec3(0.93,0.94,1.0),vig*0.5);
+ // PS1: 15-bit colour (5 bits per channel) with a 4x4 ordered dither.
+ vec2 pp=floor(vUV*uRes);
+ col=floor(clamp(col,0.0,1.0)*31.0+bayer4(pp))/31.0;
  gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
 }
 )GLSL";
@@ -2252,7 +2500,19 @@ static const char* POST_VS="#version 120\nvarying vec2 vUV; void main(){ gl_Posi
 // ---------------------------------------------------------------- render targets + frame
 static GLuint shadowFbo=0,shadowTex=0,rtFbo=0,rtColor=0,rtDepth=0;
 static GLuint progLit=0,progDepth=0,progSky=0,progPost=0;
-static int rtW=0,rtH=0,pixMode=3;static const int pixModes[]={270,360,540,0};
+static void drawFurShells(GLuint list,float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float len,float mask,float seed,int shells){
+ if(!furShellsReady||renderingShadowPass||!list||furLocShell<0)return;
+ // fewer layers when the camera is zoomed out: strands are sub-pixel there anyway
+ const float zs=cameraViewH<=12.0f?1.0f:(cameraViewH<=20.0f?.75f:.55f);
+ const int n=std::max(6,int(float(shells)*zs+.5f));
+ pUniform3f(furLocSc,sx,sy,sz);pUniform1f(furLocLen,len);pUniform1f(furLocMask,mask);pUniform1f(furLocSeed,seed);
+ glColor4f(r,g,b,1.0f);
+ glPushMatrix();glTranslatef(x,y,z);glScalef(sx,sy,sz);
+ for(int i=1;i<=n;++i){pUniform1f(furLocShell,float(i)/float(n));glCallList(list);}
+ pUniform1f(furLocShell,0.0f);
+ glPopMatrix();
+}
+static int rtW=0,rtH=0,pixMode=1;static const int pixModes[]={270,360,540,0};
 static bool fancy=false;
 static constexpr int SHADOW_SIZE=2048;static const float SHADOW_HALF=26.0f;static bool shadowsOn=true;
 static float sunX=-.62f,sunY=.46f,sunZ=.30f;
@@ -2271,7 +2531,7 @@ static void ensureTargets(){
  rtW=lw;rtH=lh;
  if(!rtFbo){pGenFramebuffers(1,&rtFbo);glGenTextures(1,&rtColor);glGenTextures(1,&rtDepth);}
  glBindTexture(GL_TEXTURE_2D,rtColor);
- glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR); // linear: the post shader snaps to texel centres itself and blurs with the in-between taps
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,K_CLAMP_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,K_CLAMP_EDGE);
  glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,rtW,rtH,0,GL_RGBA,GL_UNSIGNED_BYTE,nullptr);
  glBindTexture(GL_TEXTURE_2D,rtDepth);
@@ -2518,22 +2778,6 @@ static void drawChimneySmoke(){
  }
  glDepthMask(GL_TRUE);glPopAttrib();
 }
-static void drawForegroundFrame(){
- if(interiorActive)return;
- glPushAttrib(GL_ENABLE_BIT|GL_CURRENT_BIT|GL_DEPTH_BUFFER_BIT|GL_TEXTURE_BIT);
- glDisable(GL_LIGHTING);glDisable(GL_FOG);glDisable(GL_TEXTURE_2D);
- if(pActiveTexture){pActiveTexture(K_TEXTURE1);glDisable(GL_TEXTURE_2D);pActiveTexture(0x84C0);}
- float fwX=std::sin(camYaw),fwZ=-std::cos(camYaw),rightX=std::cos(camYaw),rightZ=std::sin(camYaw);
- float cp=std::cos(CAM_PITCH*PI/180.0f),eyeX=camX-fwX*cp*cameraViewH,eyeZ=camZ-fwZ*cp*cameraViewH;
- for(int side=-1;side<=1;side+=2){
-  float x=eyeX+fwX*7.8f+rightX*float(side)*4.15f,z=eyeZ+fwZ*7.8f+rightZ*float(side)*4.15f,y=snowSurface(x,z)-.035f;
-  glPushMatrix();glTranslatef(x,y,z);glRotatef(float(side)*90.0f,0,1,0);
-  glColor3f(.13f,.26f,.26f);glPushMatrix();glScalef(1.35f,.34f,.78f);glCallList(listPineSkirt);glPopMatrix();
-  glColor3f(.83f,.89f,.98f);glPushMatrix();glTranslatef(0,.12f,0);glScalef(1.12f,.18f,.64f);glCallList(listSnowCap);glPopMatrix();
-  glPopMatrix();
- }
- glPopAttrib();
-}
 static void promptRoundRect(float x0,float y0,float x1,float y1,float r){
  const float cx=(x0+x1)*.5f,cy=(y0+y1)*.5f;
  glBegin(GL_TRIANGLE_FAN);glVertex2f(cx,cy);
@@ -2670,7 +2914,7 @@ static void render(){
   GLfloat amb[]={.045f+.38f*daylight,.055f+.43f*daylight,.095f+.50f*daylight,1};
   GLfloat dif[]={.20f+.80f*daylight,.22f+.58f*daylight,.30f+.42f*daylight,1};glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);
   glEnable(GL_FOG);glFogi(GL_FOG_MODE,GL_EXP2);glFogf(GL_FOG_DENSITY,.02f);glFogfv(GL_FOG_COLOR,FOG_COL);
-  glEnable(GL_LIGHTING);glCallList(listTerrain);drawSnowTrail();drawWorld();glDisable(GL_LIGHTING);drawLampGroundGlow();drawChimneySmoke();drawForegroundFrame();glDisable(GL_FOG);renderInventoryPanel();renderConversationPanel();renderTownPanels();return;
+  glEnable(GL_LIGHTING);glCallList(listTerrain);drawSnowTrail();drawWorld();glDisable(GL_LIGHTING);drawLampGroundGlow();drawChimneySmoke();glDisable(GL_FOG);renderInventoryPanel();renderConversationPanel();renderTownPanels();return;
  }
  ensureTargets();
  const float sl=std::sqrt(sunX*sunX+sunY*sunY+sunZ*sunZ),sx=sunX/sl,sy=sunY/sl,sz=sunZ/sl;
@@ -2728,6 +2972,7 @@ static void render(){
  pUniformMatrix4fv(pGetUniformLocation(progLit,"uLight"),1,GL_FALSE,lm);
  float ld[3],uv[3];rotV(mv,sx,sy,sz,ld);rotV(mv,0,1,0,uv);
  pUniform3f(pGetUniformLocation(progLit,"uLightDir"),ld[0],ld[1],ld[2]);pUniform3f(pGetUniformLocation(progLit,"uUp"),uv[0],uv[1],uv[2]);
+ pUniform2f(pGetUniformLocation(progLit,"uSnap"),rtH<=600?float(rtW)*.5f:0.0f,rtH<=600?float(rtH)*.5f:0.0f);
  pUniform3f(pGetUniformLocation(progLit,"uFogCol"),FOG_COL[0],FOG_COL[1],FOG_COL[2]);
  pUniform1f(pGetUniformLocation(progLit,"uDaylight"),daylight);pUniform1f(pGetUniformLocation(progLit,"uWarmth"),sunWarm);
  pUniform1i(pGetUniformLocation(progLit,"uUseShadow"),shadowsOn?1:0);pUniform1f(pGetUniformLocation(progLit,"uFogDen"),.0165f+.0055f*(1.0f-daylight));pUniform1f(pGetUniformLocation(progLit,"uTime"),gTime);
@@ -2746,8 +2991,8 @@ static void render(){
  glBindTexture(GL_TEXTURE_2D,shadowTex);
  GLint modeLoc=pGetUniformLocation(progLit,"uMode");
  pUniform1i(modeLoc,1);glCallList(listTerrain);
- pUniform1i(modeLoc,0);drawSnowTrail();drawWorld();
- pUseProgram(0);drawLampGroundGlow();drawChimneySmoke();drawForegroundFrame();drawBreath();pUseProgram(progLit);
+ pUniform1i(modeLoc,0);drawSnowTrail();furShellsReady=(furLocShell>=0);drawWorld();furShellsReady=false;
+ pUseProgram(0);drawLampGroundGlow();drawChimneySmoke();drawBreath();pUseProgram(progLit);
  pUniform1i(modeLoc,2);drawFlakes();
  pUseProgram(0);
  // ---- post: nearest-neighbour upscale, bloom, grade, dither
@@ -2943,11 +3188,14 @@ static void initRenderer(){
  loadShopSignTexture();
  buildCharacterMeshes();
  buildPropMeshes();
+ buildSnowSheet();
  buildWorld();
  if(ok){
   // Shaders in this source are raw NUL-terminated GLSL strings, not packed byte arrays.
   progLit=makeProgram(LIT_VS,LIT_FS);progDepth=makeProgram(DEPTH_VS,DEPTH_FS);progSky=makeProgram(SKY_VS,SKY_FS);progPost=makeProgram(POST_VS,POST_FS);
   if(progLit&&progDepth&&progSky&&progPost){
+   furLocShell=pGetUniformLocation(progLit,"uFurShell");furLocLen=pGetUniformLocation(progLit,"uFurLen");furLocMask=pGetUniformLocation(progLit,"uFurMask");
+   furLocSc=pGetUniformLocation(progLit,"uFurSc");furLocSeed=pGetUniformLocation(progLit,"uFurSeed");
    pGenFramebuffers(1,&shadowFbo);glGenTextures(1,&shadowTex);glBindTexture(GL_TEXTURE_2D,shadowTex);
    glTexImage2D(GL_TEXTURE_2D,0,K_DEPTH24,SHADOW_SIZE,SHADOW_SIZE,0,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,nullptr);
    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
