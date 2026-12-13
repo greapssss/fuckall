@@ -433,7 +433,6 @@ static float terrainHeight(float x,float z){
  for(int i=0;i<NSHOP;++i){float dx=x-shops[i].x,dz=z-shops[i].z;w*=sstep(4.0f,7.5f,std::sqrt(dx*dx+dz*dz));}
  return 0.12f+(h-0.12f)*w;
 }
-static float snowDepth(float,float){return 0.0f;}
 static float snowSurface(float x,float z){return terrainHeight(x,z);}
 
 // ---------------------------------------------------------------- flat-shaded primitives
@@ -2349,52 +2348,6 @@ static void drawCharacters(){
 }
 
 // ---------------------------------------------------------------- footprints + snowfall
-static constexpr int TRAIL_N=256;static float trailX[TRAIL_N]{},trailZ[TRAIL_N]{},trailA[TRAIL_N]{},trailY[TRAIL_N]{},trailDepth[TRAIL_N]{};static int trailCount=0,trailHead=0;static float trailDistance=0;
-static void addTrailPoint(float x,float z,float a){trailX[trailHead]=x;trailZ[trailHead]=z;trailA[trailHead]=a;trailDepth[trailHead]=snowDepth(x,z);trailY[trailHead]=snowSurface(x,z)+.004f;trailHead=(trailHead+1)%TRAIL_N;if(trailCount<TRAIL_N)++trailCount;}
-static void drawSnowTrail(){
- if(trailCount<2)return;
- static const float lateral[11]={-.42f,-.34f,-.25f,-.17f,-.085f,0.0f,.085f,.17f,.25f,.34f,.42f};
- // Rounded shoulders: the packed centre is below the loose snow, with uneven soft edges.
- static const float drop[11]={0.0f,-.008f,.025f,.13f,.285f,.37f,.285f,.13f,.025f,-.008f,0.0f};
- glDepthMask(GL_TRUE);glDepthFunc(GL_ALWAYS);
- for(int i=0;i<trailCount-1;++i){
-  int i0=(trailHead-trailCount+i+TRAIL_N)%TRAIL_N,i1=(i0+1)%TRAIL_N;
-  float dx=trailX[i1]-trailX[i0],dz=trailZ[i1]-trailZ[i0];
-  if(dx*dx+dz*dz>.65f*.65f)continue;
-  float cx=(trailX[i0]+trailX[i1])*.5f-px,cz=(trailZ[i0]+trailZ[i1])*.5f-pz;
-  if(cx*cx+cz*cz>900.0f)continue;
-  const float rx[2]={std::cos(trailA[i0]),std::cos(trailA[i1])};
-  const float rz[2]={-std::sin(trailA[i0]),-std::sin(trailA[i1])};
-  const float scale[2]={trailDepth[i0]/.47f,trailDepth[i1]/.47f};
-  const float width[2]={
-   .83f+.07f*std::sin(trailX[i0]*8.1f+trailZ[i0]*4.7f),
-   .83f+.07f*std::sin(trailX[i1]*8.1f+trailZ[i1]*4.7f)
-  };
-  glBegin(GL_TRIANGLE_STRIP);
-  for(int j=0;j<11;++j){
-   float baseSlope=(drop[std::min(10,j+1)]-drop[std::max(0,j-1)])/
-                   (lateral[std::min(10,j+1)]-lateral[std::max(0,j-1)]);
-   for(int end=0;end<2;++end){
-    int idx=end?i1:i0;
-    float edge=std::fabs(lateral[j])/.42f;
-    float rough=std::sin(trailX[idx]*17.3f+trailZ[idx]*11.1f+j*1.9f);
-    float off=lateral[j]*width[end]+rough*.010f*edge;
-    float x=trailX[idx]+rx[end]*off,z=trailZ[idx]+rz[end]*off;
-    float loose=std::sin(x*21.0f+z*14.0f)*.0045f*edge+
-                std::sin(x*8.0f-z*11.0f)*.0035f;
-    float y=trailY[idx]-drop[j]*scale[end]+loose;
-    float slope=baseSlope*scale[end],nn=1.0f/std::sqrt(1.0f+slope*slope);
-    glNormal3f(-slope*rx[end]*nn,nn,-slope*rz[end]*nn);
-    // Muted blue-grey packed snow instead of a bright white stripe.
-    float grain=rough*.012f;
-    glColor3f(.49f+.13f*edge+grain,.56f+.13f*edge+grain,.68f+.14f*edge+grain);
-    glVertex3f(x,y,z);
-   }
-  }
-  glEnd();
- }
- glDepthFunc(GL_LESS);
-}
 static const int NFLAKE=460;static float flake[NFLAKE][3];static bool flakesInit=false;
 static void updateFlakes(float dt){
  windStrength=.30f+.48f*(.5f+.5f*std::sin(gTime*.19f)+.22f*std::sin(gTime*.071f+1.7f));
@@ -3520,12 +3473,7 @@ static void update(float dt){
  const float speed=(keys[VK_SHIFT]?4.65f:2.65f)*len;
  const float moveBlend=1.0f-std::exp(-dt*(hasInput?10.5f:13.0f));
  moveVX+=(wx*speed-moveVX)*moveBlend;moveVZ+=(wz*speed-moveVZ)*moveBlend;
- float oldX=px,oldZ=pz;px=std::clamp(px+moveVX*dt,-45.0f,45.0f);pz=std::clamp(pz+moveVZ*dt,-45.0f,45.0f);
- float vx=px-oldX,vz=pz-oldZ,moved=std::sqrt(vx*vx+vz*vz);trailDistance+=moved;
- while(trailDistance>=.18f){
-  float back=trailDistance-.18f,d=moved>.00001f?back/moved:0.0f;
-  addTrailPoint(px-vx*d,pz-vz*d,std::atan2(-moveVX,-moveVZ));trailDistance-=.18f;
- }
+  px=std::clamp(px+moveVX*dt,-45.0f,45.0f);pz=std::clamp(pz+moveVZ*dt,-45.0f,45.0f);
  float velocity=std::sqrt(moveVX*moveVX+moveVZ*moveVZ);
  const bool wantsRun=keys[VK_SHIFT]&&velocity>.15f;
  const float targetRun=wantsRun?1.0f:0.0f,targetWalk=(!wantsRun&&velocity>.15f)?1.0f:0.0f;
