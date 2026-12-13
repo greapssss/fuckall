@@ -2706,11 +2706,11 @@ void main(){
  for(int i=0;i<12;++i){
   float ang=float(i)*2.39996;float rad=sqrt((float(i)+0.5)/12.0)*10.0*sc;
   vec4 sampleCol=texture2D(uTex,vUV+vec2(cos(ang),sin(ang))*rad*px);
-  float hi=max(luma(sampleCol.rgb)-0.975,0.0)*1.20;
+  float hi=max(luma(sampleCol.rgb)-0.91,0.0)*1.35;
   float weight=1.0-rad/(11.0*sc);
   bloom+=(sampleCol.rgb*(sampleCol.a*1.1+hi))*weight;total+=weight;
  }
- col+=bloom/max(total,0.001)*0.23;
+ col+=bloom/max(total,0.001)*0.19;
  // Subtle radial shafts from the nearest visible warm light sources.
  vec3 shafts=vec3(0.0);
  for(int src=0;src<8;++src){
@@ -2730,14 +2730,20 @@ void main(){
  col+=shafts;
  // One restrained grade ties the existing lighting and materials together.
  col=max(col,vec3(0.0));
- col=col/(1.0+0.10*col*col)*1.025;
- col=(col-0.46)*1.035+0.46;
+ // Gentle filmic shoulder keeps bright summer sky and sunlit fur from clipping.
+ col=col/(1.0+0.085*col*col)*1.035;
+ col=(col-0.455)*1.055+0.455;
  float lum=luma(col);
- col=mix(vec3(lum),col,1.025);
- col+=vec3(0.006,0.010,0.004)*(1.0-smoothstep(0.02,0.68,lum));
- col*=mix(vec3(0.994,1.002,0.988),vec3(1.025,1.012,0.982),smoothstep(0.20,0.82,lum));
- float vig=smoothstep(0.48,1.08,rd);
- col*=1.0-vig*0.11;
+ // Slightly richer midtone color, warm sunlight and cooler shaded greens.
+ col=mix(vec3(lum),col,1.075);
+ float shadow=smoothstep(0.72,0.12,lum);
+ float highlight=smoothstep(0.38,0.94,lum);
+ col+=vec3(0.008,0.012,0.004)*shadow;
+ col+=vec3(0.014,0.006,-0.006)*highlight;
+ col*=mix(vec3(0.988,1.004,0.992),vec3(1.028,1.014,0.982),highlight);
+ // Preserve a readable centre; only the far corners receive a soft lens falloff.
+ float vig=smoothstep(0.58,1.12,rd);
+ col*=1.0-vig*0.085;
  vec2 pp=floor(vUV*uRes);
  // Soft retro palette: gentle 6-bit channel steps with barely visible ordered dither.
  col=floor(clamp(col,0.0,1.0)*63.0+bayer4(pp)*0.12+0.30)/63.0;
