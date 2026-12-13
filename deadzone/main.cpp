@@ -2418,7 +2418,7 @@ void main(){
  vFurB=normalize((gl_ModelViewMatrix*vec4(ob,0.0)).xyz);
  vNormal=nv;vPos=vp.xyz;vWorld=gl_Vertex.xyz;
  vColor=gl_Color;vUV=gl_MultiTexCoord0.st;
- vShadow=uLight*vec4(vp.xyz+normalize(nv+vec3(0.0,0.0001,0.0))*0.07,1.0);
+ vShadow=uLight*vec4(vp.xyz+normalize(nv+vec3(0.0,0.0001,0.0))*0.12,1.0);
  vec4 pb=ftransform();
  if(uFurShell>0.0)gl_Position=gl_ProjectionMatrix*vp;else gl_Position=pb;
 }
@@ -2479,7 +2479,7 @@ float furLayer(vec2 c,float s,float seed,out float tone){
 float shadowTerm(float ndl){
  vec3 q=vShadow.xyz/vShadow.w*0.5+0.5;
  if(q.x<=0.0||q.x>=1.0||q.y<=0.0||q.y>=1.0||q.z>=1.0)return 1.0;
- float bias=0.0015+0.0024*(1.0-clamp(ndl,0.0,1.0));
+ float bias=0.0038+0.0060*(1.0-clamp(ndl,0.0,1.0));
  // Fixed Poisson orientation avoids per-pixel rotation noise and shimmer.
  const float ca=0.9238795,sa=0.3826834;
  float s=0.0;
@@ -2776,7 +2776,7 @@ static void drawFurShells(GLuint list,float x,float y,float z,float sx,float sy,
 static int rtW=0,rtH=0,pixMode=3;static const int pixModes[]={270,360,540,0};
 
 // 1024x1024 keeps the shadow pass substantially cheaper; 8-tap PCF softens the result.
-static constexpr int SHADOW_SIZE=1024;static const float SHADOW_HALF=26.0f;static bool shadowsOn=true;
+static constexpr int SHADOW_SIZE=2048;static const float SHADOW_HALF=26.0f;static bool shadowsOn=true;
 static float sunX=-.62f,sunY=.46f,sunZ=.30f;
 static float FOG_COL[3]={.80f,.88f,.97f};
 
@@ -3248,14 +3248,14 @@ static void render(){
  pBindFramebuffer(K_FB,shadowFbo);
  glViewport(0,0,SHADOW_SIZE,SHADOW_SIZE);
  glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);glDisable(GL_BLEND);
- glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);glClearDepth(1.0);glClear(GL_DEPTH_BUFFER_BIT);
+ glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(1.1f,2.0f);glClearDepth(1.0);glClear(GL_DEPTH_BUFFER_BIT);
  if(shadowsOn){
   pUseProgram(progDepth);pUniformMatrix4fv(pGetUniformLocation(progDepth,"uLight"),1,GL_FALSE,lightVP);
   glMatrixMode(GL_MODELVIEW);glLoadIdentity();
   glCallList(listWorld);renderingShadowPass=true;drawCharacters();renderingShadowPass=false;
   pUseProgram(0);
  }
- glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
+ glDisable(GL_POLYGON_OFFSET_FILL);glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
 // ---- main pass into the low-res target
  pBindFramebuffer(K_FB,rtFbo);glViewport(0,0,rtW,rtH);glClearColor(FOG_COL[0],FOG_COL[1],FOG_COL[2],0);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  float cy=std::cos(camYaw),sy_=std::sin(camYaw),cp=std::cos(pitchR),sp=std::sin(pitchR);
