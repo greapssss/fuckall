@@ -1836,14 +1836,54 @@ static void drawButterflies(){
  }
  glDepthMask(GL_TRUE);glPopAttrib();
 }
+static float waterWave(float x,float z){return .018f*std::sin(x*.92f+z*.48f+gTime*1.35f)+.011f*std::sin(z*1.7f-x*.36f-gTime*1.9f)+.006f*std::sin(x*2.8f+z*2.1f+gTime*2.6f);}
 static void drawLake(){
+ if(interiorActive)return;
  const float cx=29.0f,cz=-32.0f,rx=8.2f,rz=6.4f,y=.34f;
- glColor3f(.28f,.56f,.72f);glBegin(GL_TRIANGLE_FAN);glNormal3f(0,1,0);glVertex3f(cx,y,cz);
- for(int i=0;i<=48;++i){float a=2*PI*i/48.0f,w=1.0f+.055f*std::sin(a*5.0f)+.035f*std::cos(a*3.0f);
-  glVertex3f(cx+std::cos(a)*rx*w,y+.025f*std::sin(a*4.0f),cz+std::sin(a)*rz*w);}
+ const bool shaderWasOn=fancy&&progLit;
+ if(shaderWasOn)pUseProgram(0);
+ glPushAttrib(GL_ENABLE_BIT|GL_COLOR_BUFFER_BIT|GL_CURRENT_BIT|GL_DEPTH_BUFFER_BIT|GL_TEXTURE_BIT|GL_POLYGON_BIT);
+ glDisable(GL_LIGHTING);glDisable(GL_FOG);glDisable(GL_TEXTURE_2D);
+ if(pActiveTexture){pActiveTexture(K_TEXTURE1);glDisable(GL_TEXTURE_2D);pActiveTexture(0x84C0);}
+ // Sandy, gently varied bed remains visible through the shallow water.
+ glDisable(GL_BLEND);glDepthMask(GL_TRUE);glColor3f(.48f,.43f,.29f);
+ glBegin(GL_TRIANGLE_FAN);glNormal3f(0,1,0);glVertex3f(cx,.205f,cz);
+ for(int i=0;i<=64;++i){float a=2*PI*i/64.0f,w=1.0f+.055f*std::sin(a*5.0f)+.035f*std::cos(a*3.0f);glVertex3f(cx+std::cos(a)*rx*w,.205f,cz+std::sin(a)*rz*w);}glEnd();
+ // A narrow shallow creek leaves the pond and winds toward the eastern tree line.
+ glColor3f(.53f,.47f,.32f);glBegin(GL_TRIANGLE_STRIP);
+ for(int i=0;i<=48;++i){float t=float(i)/48.0f,x=cx+6.3f+t*12.5f,z=cz+std::sin(t*5.4f)*1.25f+t*1.8f,w=1.15f-.34f*t;
+  glVertex3f(x,.19f,z-w);glVertex3f(x,.19f,z+w);}
  glEnd();
- glColor3f(.62f,.82f,.90f);glBegin(GL_TRIANGLE_FAN);glNormal3f(0,1,0);glVertex3f(cx-.8f,y+.035f,cz+.2f);
- for(int i=0;i<=32;++i){float a=2*PI*i/32.0f;glVertex3f(cx-.8f+std::cos(a)*4.2f,y+.04f,cz+.2f+std::sin(a)*2.6f);}glEnd();
+ // Translucent blue-green surface, layered with moving wave normals and sunlit glints.
+ glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);
+ glBegin(GL_TRIANGLE_FAN);glNormal3f(0,1,0);
+ glColor4f(.16f,.53f,.69f,.48f);glVertex3f(cx,y+waterWave(cx,cz),cz);
+ for(int i=0;i<=96;++i){float a=2*PI*i/96.0f,w=1.0f+.055f*std::sin(a*5.0f)+.035f*std::cos(a*3.0f),x=cx+std::cos(a)*rx*w,z=cz+std::sin(a)*rz*w;
+  float edge=.5f+.5f*std::sin(a*7.0f+gTime*.35f);glColor4f(.20f+.035f*edge,.61f+.035f*edge,.77f+.025f*edge,.40f);glVertex3f(x,y+waterWave(x,z),z);}
+ glEnd();
+ // Creek surface strip follows the same current as its shallow bed.
+ glBegin(GL_TRIANGLE_STRIP);
+ for(int i=0;i<=64;++i){float t=float(i)/64.0f,x=cx+6.0f+t*12.8f,z=cz+std::sin(t*5.4f)*1.25f+t*1.8f,w=1.08f-.30f*t;
+  for(int side=-1;side<=1;side+=2){float xx=x,zz=z+float(side)*w,flow=gTime*1.55f-t*13.0f+float(side)*.8f;
+   float shimmer=.5f+.5f*std::sin(flow*2.2f+std::sin(t*31.0f)*1.3f);
+   glColor4f(.18f+.07f*shimmer,.57f+.12f*shimmer,.74f+.13f*shimmer,.46f);
+   glVertex3f(xx,y+waterWave(xx,zz),zz);}
+ }
+ glEnd();
+ // Broken, elongated specular streaks travel over the pond with the current.
+ glBlendFunc(GL_SRC_ALPHA,GL_ONE);
+ for(int i=0;i<17;++i){float t=gTime*(.10f+.008f*float(i))+float(i)*.618f,x=cx+std::sin(t*1.7f+float(i))*5.8f,z=cz+std::cos(t*1.1f+float(i)*.7f)*4.0f;
+  float pulse=.35f+.65f*(.5f+.5f*std::sin(gTime*2.4f+float(i)*2.1f));
+  glColor4f(.72f,.91f,1.0f,.10f+.16f*pulse);glBegin(GL_TRIANGLE_STRIP);
+  for(int k=0;k<=8;++k){float q=float(k)/8.0f,xx=x+(q-.5f)*(.55f+float(i%4)*.12f),zz=z+.055f*std::sin(q*PI*2.0f+t);
+   glVertex3f(xx,y+.025f+waterWave(xx,zz),zz-.035f);glVertex3f(xx,y+.025f+waterWave(xx,zz),zz+.035f);}
+  glEnd();
+ }
+ glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+ // Small concentric ripples near the shore and around submerged stones.
+ for(int i=0;i<5;++i){float t=gTime*.55f+float(i)*1.31f,x=cx+std::sin(t*1.3f)*5.5f,z=cz+std::cos(t*.9f)*4.2f,r=.18f+std::fmod(gTime*.22f+float(i)*.19f,.52f);
+  glColor4f(.75f,.91f,1.0f,.20f);glBegin(GL_LINE_STRIP);for(int k=0;k<=24;++k){float a=2*PI*k/24.0f;glVertex3f(x+std::cos(a)*r,y+.018f+waterWave(x,z),z+std::sin(a)*r*.58f);}glEnd();}
+ glDepthMask(GL_TRUE);glDisable(GL_BLEND);
  // Wooden fishing pier on the west shore.
  useMatTex(texWood);
  cube(cx-rx*.76f,y+.22f,cz,3.2f,.12f,1.65f,.52f,.35f,.22f,TEX_A);
@@ -1851,10 +1891,10 @@ static void drawLake(){
   prism(cx-rx*.76f+px0*1.3f,y-.3f,cz+pz0*.70f,.08f,.88f,8,.38f,.25f,.16f,TEX_A);
  useMatTex(0);
  cube(cx-rx*.76f-1.3f,y+.72f,cz-.70f,.18f,.24f,.18f,1.0f,.78f,.38f,.12f);
- for(int i=0;i<18;++i){float a=2*PI*i/18.0f,x=cx+std::cos(a)*rx*1.04f,z=cz+std::sin(a)*rz*1.04f,gy=snowSurface(x,z);
-  if(i%2==0)rock(x,z,.68f);else bush(x,z,.68f);}
- for(int i=0;i<7;++i){float a=.25f+i*.72f,x=cx+std::cos(a)*7.0f,z=cz+std::sin(a)*5.3f,gy=snowSurface(x,z);
-  for(int k=0;k<3;++k)spike(x+(k-1)*.12f,gy,z,0,1,0,.48f+float(k%2)*.22f,.035f,.46f,.52f,.36f);}
+ for(int i=0;i<22;++i){float a=2*PI*i/22.0f,x=cx+std::cos(a)*rx*1.04f,z=cz+std::sin(a)*rz*1.04f;
+  if(i%3==0)rock(x,z,.58f);else if(i%3==1)bush(x,z,.62f);else rock(x,z,.42f);}
+ glPopAttrib();
+ if(shaderWasOn)pUseProgram(progLit);
 }
 static void drawNoticeBoard(){
  float x=-6.2f,z=-4.2f,y=snowSurface(x,z);
@@ -1916,7 +1956,7 @@ static void buildWorld(){
  for(int i=0;i<NH;++i)drawHouse(i);
  for(int i=0;i<NAPART;++i)drawApartment(apartments[i]);
  for(int i=0;i<NSHOP;++i)drawShop(shops[i],i);
- drawGarageRow();drawStreetProps();drawWasteProps();drawApartmentEntries();drawPark();drawSummerMarket();drawNoticeBoard();drawLake();
+ drawGarageRow();drawStreetProps();drawWasteProps();drawApartmentEntries();drawPark();drawSummerMarket();drawNoticeBoard();
  // Irregular foreground dressing around the spawn plaza, away from the packed-snow route.
   pine(-7.3f,-7.8f,1.18f,.35f);pine(7.6f,-10.8f,1.24f,1.1f,true);
   rock(-5.8f,-8.8f,.92f);bush(5.6f,-6.6f,1.12f);bush(-8.6f,-3.4f,.98f);
@@ -3012,7 +3052,7 @@ static void drawWorld(){
   if(fancy&&pActiveTexture){pActiveTexture(K_TEXTURE1);glBindTexture(GL_TEXTURE_2D,shopSignTexture);pActiveTexture(0x84C0);}
   else glBindTexture(GL_TEXTURE_2D,shopSignTexture);
  }
- glCallList(listWorld);drawGrass();drawFallingLeaves();drawSunbeams();drawButterflies();drawSummerBirds();
+ glCallList(listWorld);drawLake();drawGrass();drawFallingLeaves();drawSunbeams();drawButterflies();drawSummerBirds();
  if(shopSignTexture){
   if(fancy&&pActiveTexture){pActiveTexture(K_TEXTURE1);glBindTexture(GL_TEXTURE_2D,0);pActiveTexture(0x84C0);}
   else glBindTexture(GL_TEXTURE_2D,0);
