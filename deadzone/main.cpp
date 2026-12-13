@@ -389,6 +389,8 @@ static void initPaths(){
  const float spine[][2]={{4,46},{3,30},{-1,18},{0,8},{PLAZA_X,PLAZA_Z}};
  for(int i=0;i<4;++i)segs[segCount++]={spine[i][0],spine[i][1],spine[i+1][0],spine[i+1][1]};
  segs[segCount++]={PLAZA_X,PLAZA_Z,29.0f,-32.0f};
+ // A quiet west-edge spur leads to the small seasonal market.
+ segs[segCount++]={-40.0f,-20.0f,-27.0f,-20.0f};
  for(int i=0;i<NH;++i){float x,z;doorPos(i,1.6f,x,z);segs[segCount++]={PLAZA_X,PLAZA_Z,x,z};}
  for(int i=0;i<NSHOP;++i)segs[segCount++]={PLAZA_X,PLAZA_Z,shops[i].x,shops[i].z+shops[i].d*.5f+1.4f};
  // Direct compacted-snow connectors from every front door to the nearest street.
@@ -422,6 +424,7 @@ static float terrainHeight(float x,float z){
  h+=mound(-8,-10,3.8f,.30f)+mound(8,-12,4.2f,.34f)+mound(10,2,3.6f,.24f);
  h+=mound(-26,-8,6,1.6f)+mound(28,-20,7,2.0f)+mound(-22,16,7,1.5f)+mound(30,10,6,1.4f)+mound(1,30,5,1.2f);
  h+=mound(-42,-32,13,5.5f)+mound(40,-36,14,6.5f)+mound(2,-54,17,8.0f)+mound(-52,6,12,4.5f)+mound(54,2,12,5.0f);
+ h+=mound(-40,-20,8.0f,-1.15f);
  float lakeBlend=1.0f-sstep(.72f,1.18f,std::sqrt((x-29.0f)*(x-29.0f)/(8.2f*8.2f)+(z+32.0f)*(z+32.0f)/(6.4f*6.4f)));h=h*(1.0f-lakeBlend)+(-.12f)*lakeBlend;
  // flatten building sites and the plaza so houses sit on level ground
  float w=sstep(4.0f,9.5f,std::sqrt((x-PLAZA_X)*(x-PLAZA_X)+(z-PLAZA_Z)*(z-PLAZA_Z)));
@@ -1696,6 +1699,102 @@ static void drawPark(){
   }
  }
 }
+static void drawSummerMarket(){
+ // Three compact stalls on the quiet western edge, with a shared garden square.
+ const float cx=-40.0f,cz=-20.0f,gy=snowSurface(cx,cz);
+ useMatTex(texStone);
+ cube(cx,gy+.035f,cz,13.2f,.07f,9.0f,.66f,.59f,.43f,TEX_A);
+ useMatTex(texWood);
+ for(int i=0;i<3;++i){
+  float x=cx-4.0f+float(i)*4.0f,z=cz-1.15f,y=snowSurface(x,z);
+  cube(x,y+.67f,z,2.65f,1.30f,.16f,.48f,.30f,.18f,TEX_A);
+  cube(x,y+1.35f,z,2.95f,.12f,.24f,.40f,.25f,.15f,TEX_A);
+  for(int side=-1;side<=1;side+=2){
+   cube(x+side*1.28f,y+1.62f,z,.10f,.58f,.12f,.40f,.26f,.16f,TEX_A);
+   cube(x+side*1.28f,y+2.10f,z,.10f,.08f,.12f,.40f,.26f,.16f,TEX_A);
+  }
+  useMatTex(texAwning);
+  cube(x,y+1.98f,z,3.15f,.12f,2.15f,
+       i==0?.94f:(i==1?.42f:.94f),i==0?.48f:(i==1?.72f:.78f),i==0?.34f:(i==1?.42f:.34f),TEX_A);
+  cube(x,y+1.82f,z+1.02f,3.15f,.36f,.12f,
+       i==0?.94f:(i==1?.42f:.94f),i==0?.48f:(i==1?.72f:.78f),i==0?.34f:(i==1?.42f:.34f),TEX_A);
+  useMatTex(texWood);
+  cube(x,y+.98f,z+.22f,2.25f,.10f,1.10f,.66f,.43f,.24f,TEX_A);
+  useMatTex(0);
+  // Produce baskets and jars on each counter.
+  for(int k=0;k<4;++k){
+   float bx=x-.78f+float(k)*.52f;
+   drawListScaled(listSphereLo,bx,y+1.20f,z+.16f,.17f,.15f,.16f,
+     (k+i)%3==0?.92f:.96f,(k+i)%3==1?.68f:.34f,(k+i)%3==2?.20f:.16f);
+  }
+ }
+ // Raised herb and flower beds, plus a little communal table.
+ for(int i=0;i<4;++i){
+  float x=cx-5.0f+float(i%2)*10.0f,z=cz+2.8f+float(i/2)*1.6f,y=snowSurface(x,z);
+  useMatTex(texWood);cube(x,y+.20f,z,2.65f,.40f,.88f,.48f,.30f,.17f,TEX_A);
+  useMatTex(texLeaf);
+  for(int k=0;k<5;++k){float bx=x-1.0f+float(k)*.48f;
+   drawListScaled(listPuffFoliage,bx,y+.56f,z,.25f,.27f,.25f,.22f,.48f,.20f,TEX_A);
+   drawListScaled(listSphereLo,bx+.08f,y+.72f,z+.08f,.055f,.055f,.055f,
+     k%2?.98f:.98f,k%2?.68f:.36f,k%2?.24f:.18f);
+  }
+ }
+ useMatTex(texWood);
+ cube(cx,gy+.72f,cz+5.25f,1.55f,.12f,1.05f,.52f,.34f,.20f,TEX_A);
+ for(int side=-1;side<=1;side+=2){
+  cube(cx+side*1.18f,gy+.38f,cz+5.25f,.48f,.72f,.48f,.34f,.23f,.15f,TEX_A);
+  cube(cx+side*1.18f,gy+.76f,cz+5.25f,.62f,.10f,.54f,.66f,.44f,.26f,TEX_A);
+ }
+ useMatTex(0);
+ for(int i=0;i<5;++i){float x=cx-5.0f+float(i)*2.5f;pine(x,cz-4.2f,.68f,float(i)*.8f,true);}
+}
+static void drawSunbeams(){
+ if(interiorActive||daylight<.18f)return;
+ glPushAttrib(GL_ENABLE_BIT|GL_COLOR_BUFFER_BIT|GL_CURRENT_BIT|GL_DEPTH_BUFFER_BIT|GL_TEXTURE_BIT);
+ glDisable(GL_LIGHTING);glDisable(GL_FOG);glDisable(GL_TEXTURE_2D);
+ if(pActiveTexture){pActiveTexture(K_TEXTURE1);glDisable(GL_TEXTURE_2D);pActiveTexture(0x84C0);}
+ glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE);glDepthMask(GL_FALSE);
+ float power=std::clamp((daylight-.18f)*.48f,0.0f,.30f);
+ // Slanted translucent ribbons catch the sun between the park's broadleaf crowns.
+ for(int i=0;i<5;++i){
+  float x=-35.0f+float(i)*3.2f,z=-25.5f+float(i%2)*1.8f;
+  float drift=std::sin(gTime*.12f+float(i))*1.4f;
+  float topX=x+2.8f+drift,topZ=z-1.4f,baseX=x,baseZ=z+2.2f;
+  float topY=snowSurface(x,z)+8.0f,baseY=snowSurface(baseX,baseZ)+.05f;
+  float w=.42f+.10f*std::sin(gTime*.21f+float(i));
+  glBegin(GL_TRIANGLE_STRIP);
+  glColor4f(1.0f,.88f,.55f,0.0f);glVertex3f(topX-w,topY,topZ);glVertex3f(topX+w,topY,topZ);
+  glColor4f(1.0f,.82f,.42f,power*.40f);glVertex3f(baseX-w*2.8f,baseY,baseZ);glVertex3f(baseX+w*2.8f,baseY,baseZ);
+  glEnd();
+ }
+ glDepthMask(GL_TRUE);glPopAttrib();
+}
+static void drawButterflies(){
+ if(interiorActive)return;
+ glPushAttrib(GL_ENABLE_BIT|GL_COLOR_BUFFER_BIT|GL_CURRENT_BIT|GL_DEPTH_BUFFER_BIT|GL_TEXTURE_BIT);
+ glDisable(GL_LIGHTING);glDisable(GL_FOG);glDisable(GL_TEXTURE_2D);
+ if(pActiveTexture){pActiveTexture(K_TEXTURE1);glDisable(GL_TEXTURE_2D);pActiveTexture(0x84C0);}
+ glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);
+ for(int i=0;i<9;++i){
+  float t=gTime*(.62f+.045f*float(i%4))+float(i)*1.91f;
+  float cx=-40.0f+std::sin(t*.72f+float(i))*5.2f;
+  float cz=-20.0f+std::cos(t*.83f+float(i)*.7f)*4.0f;
+  if(i>=5){cx=-30.0f+std::sin(t*.64f)*5.0f;cz=-24.0f+std::cos(t*.72f)*3.0f;}
+  float cy=snowSurface(cx,cz)+1.15f+.45f*(.5f+.5f*std::sin(t*1.7f));
+  float flap=std::fabs(std::sin(t*9.0f))*.34f+.045f;
+  float hue=float(i%3);
+  float r=hue==0?1.0f:(hue==1?.28f:.98f),g=hue==0?.72f:(hue==1?.82f:.48f),b=hue==0?.25f:(hue==1?1.0f:.82f);
+  glPushMatrix();glTranslatef(cx,cy,cz);glRotatef(std::sin(t*.5f)*28.0f,0,1,0);
+  glColor4f(r,g,b,.92f);glBegin(GL_TRIANGLES);
+  glVertex3f(0,0,0);glVertex3f(-.34f,flap,.015f);glVertex3f(-.12f,-.08f,.02f);
+  glVertex3f(0,0,0);glVertex3f(.34f,flap,.015f);glVertex3f(.12f,-.08f,.02f);
+  glColor4f(r*.72f,g*.72f,b*.72f,.86f);
+  glVertex3f(0,0,0);glVertex3f(-.23f,-flap*.48f,-.012f);glVertex3f(-.08f,-.10f,-.02f);
+  glVertex3f(0,0,0);glVertex3f(.23f,-flap*.48f,-.012f);glVertex3f(.08f,-.10f,-.02f);
+  glEnd();glPopMatrix();
+ }
+ glDepthMask(GL_TRUE);glPopAttrib();
+}
 static void drawLake(){
  const float cx=29.0f,cz=-32.0f,rx=8.2f,rz=6.4f,y=.34f;
  glColor3f(.28f,.56f,.72f);glBegin(GL_TRIANGLE_FAN);glNormal3f(0,1,0);glVertex3f(cx,y,cz);
@@ -1736,6 +1835,8 @@ static void drawNoticeBoard(){
 }
 static bool blocked(float x,float z,float m){
  if(std::sqrt(x*x+(z-2)*(z-2))<3.5f)return true;
+ // Keep the market clearing free of procedural trees and shrubs.
+ if(std::fabs(x+40.0f)<7.0f+m&&std::fabs(z+20.0f)<5.5f+m)return true;
  if(((x-29.0f)*(x-29.0f)/(8.8f*8.8f)+(z+32.0f)*(z+32.0f)/(7.0f*7.0f))<1.0f+m*.10f)return true;
  if(pathDist(x,z)<m+1.8f)return true;
   if(std::fabs(x+6.2f)<2.0f+m&&std::fabs(z+4.2f)<1.2f+m)return true;
@@ -1774,7 +1875,7 @@ static void buildWorld(){
  for(int i=0;i<NH;++i)drawHouse(i);
  for(int i=0;i<NAPART;++i)drawApartment(apartments[i]);
  for(int i=0;i<NSHOP;++i)drawShop(shops[i],i);
- drawGarageRow();drawStreetProps();drawWasteProps();drawApartmentEntries();drawPark();drawNoticeBoard();drawLake();
+ drawGarageRow();drawStreetProps();drawWasteProps();drawApartmentEntries();drawPark();drawSummerMarket();drawNoticeBoard();drawLake();
  // Irregular foreground dressing around the spawn plaza, away from the packed-snow route.
   pine(-7.3f,-7.8f,1.18f,.35f);pine(7.6f,-10.8f,1.24f,1.1f,true);
   rock(-5.8f,-8.8f,.92f);bush(5.6f,-6.6f,1.12f);bush(-8.6f,-3.4f,.98f);
@@ -2830,7 +2931,7 @@ static void drawWorld(){
   if(fancy&&pActiveTexture){pActiveTexture(K_TEXTURE1);glBindTexture(GL_TEXTURE_2D,shopSignTexture);pActiveTexture(0x84C0);}
   else glBindTexture(GL_TEXTURE_2D,shopSignTexture);
  }
- glCallList(listWorld);drawGrass();drawFallingLeaves();
+ glCallList(listWorld);drawGrass();drawFallingLeaves();drawSunbeams();drawButterflies();
  if(shopSignTexture){
   if(fancy&&pActiveTexture){pActiveTexture(K_TEXTURE1);glBindTexture(GL_TEXTURE_2D,0);pActiveTexture(0x84C0);}
   else glBindTexture(GL_TEXTURE_2D,0);
