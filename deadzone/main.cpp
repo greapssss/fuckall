@@ -1836,6 +1836,7 @@ static void drawButterflies(){
  }
  glDepthMask(GL_TRUE);glPopAttrib();
 }
+static GLuint progLit;static bool fancy;
 static float waterWave(float x,float z){return .018f*std::sin(x*.92f+z*.48f+gTime*1.35f)+.011f*std::sin(z*1.7f-x*.36f-gTime*1.9f)+.006f*std::sin(x*2.8f+z*2.1f+gTime*2.6f);}
 static void drawLake(){
  if(interiorActive)return;
@@ -2815,7 +2816,7 @@ static const char* POST_VS="#version 120\nvarying vec2 vUV; void main(){ gl_Posi
 
 // ---------------------------------------------------------------- render targets + frame
 static GLuint shadowFbo=0,shadowTex=0,rtFbo=0,rtColor=0,rtDepth=0;
-static GLuint progLit=0,progDepth=0,progSky=0,progPost=0;
+static GLuint progDepth=0,progSky=0,progPost=0;
 static void drawFurShells(GLuint list,float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float len,float mask,float seed,int shells){
  if(!furShellsReady||renderingShadowPass||!list||furLocShell<0)return;
  // fewer layers when the camera is zoomed out: strands are sub-pixel there anyway
@@ -2829,7 +2830,7 @@ static void drawFurShells(GLuint list,float x,float y,float z,float sx,float sy,
  glPopMatrix();
 }
 static int rtW=0,rtH=0,pixMode=1;static const int pixModes[]={270,360,540,0};
-static bool fancy=false;
+
 static constexpr int SHADOW_SIZE=2048;static const float SHADOW_HALF=26.0f;static bool shadowsOn=true;
 static float sunX=-.62f,sunY=.46f,sunZ=.30f;
 static float FOG_COL[3]={.80f,.88f,.97f};
