@@ -2506,8 +2506,8 @@ void main(){
  float vig=smoothstep(0.48,1.08,rd);
  col*=1.0-vig*0.11;
  vec2 pp=floor(vUV*uRes);
- // PS1-style 15-bit RGB: restrained ordered dither avoids visible banding in snow and fog.
- col=floor(clamp(col,0.0,1.0)*31.0+bayer4(pp)*0.24+0.28)/31.0;
+ // Soft retro palette: gentle 6-bit channel steps with barely visible ordered dither.
+ col=floor(clamp(col,0.0,1.0)*63.0+bayer4(pp)*0.12+0.30)/63.0;
  gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
 }
 )GLSL";
