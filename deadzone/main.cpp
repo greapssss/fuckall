@@ -856,10 +856,10 @@ static void facetedBall(float x,float y,float z,float sx,float sy,float sz,float
 struct TreeInfo{float x,z,s;};
 static TreeInfo trees[210];
 static int treeCount=0;
-static float lightsW[24*6]; // x,y,z,r,g,b per light (world)
+static float lightsW[96*6]; // x,y,z,r,g,b per light (world)
 static int lightCount=0;
 static void addWorldLight(float x,float y,float z,float r,float g,float b){
- if(lightCount>=24)return;
+ if(lightCount>=96)return;
  float*L=&lightsW[lightCount++*6];L[0]=x;L[1]=y;L[2]=z;L[3]=r;L[4]=g;L[5]=b;
 }
 
@@ -1028,6 +1028,13 @@ static void drawHouse(int i){
  houseDetails(i,H,W,D,B,Ht,top,o,rh,E,L,al);
  glPopMatrix();
  float lx,lz;doorPos(i,1.6f,lx,lz);addWorldLight(lx,y+1.7f,lz,1.0f,.64f,.30f);
+ // Two separate warm light sources sit just outside the front windows.
+ float hyaw=houseYaw(i);
+ for(int side=-1;side<=1;side+=2){
+  float wx=H.x+std::cos(hyaw)*side*W*.30f+std::sin(hyaw)*(D*.5f+.12f);
+  float wz=H.z-std::sin(hyaw)*side*W*.30f+std::cos(hyaw)*(D*.5f+.12f);
+  addWorldLight(wx,y+.38f+Ht*.58f,wz,.88f,.52f,.28f);
+ }
  float mx=H.x+std::sin(houseYaw(i))*(D*.5f+1.6f)+std::cos(houseYaw(i))*(W*.5f+.3f);
  float mz=H.z+std::cos(houseYaw(i))*(D*.5f+1.6f)-std::sin(houseYaw(i))*(W*.5f+.3f);
  mailbox(mx,mz,houseYaw(i));
@@ -1167,6 +1174,7 @@ static void drawShop(const CityBlock&B,int index){
   cube(B.x+edge*(W*.5f-.06f),y+H*.5f,fz+.04f,.24f,H,.14f,.92f,.87f,.76f);
  // Large warm glowing display windows & timber storefront frame.
  cube(B.x,y+1.38f,fz+.045f,W*.84f,1.98f,.12f,.30f,.22f,.17f);
+ addWorldLight(B.x,y+1.55f,fz+.34f,1.0f,.66f,.34f);
  cube(B.x-.95f,y+1.38f,fz+.12f,1.34f,1.58f,.05f,1.0f,.84f,.52f,.16f);
  cube(B.x+.95f,y+1.38f,fz+.12f,1.34f,1.58f,.05f,1.0f,.84f,.52f,.16f);
  cube(B.x,y+1.38f,fz+.16f,.16f,1.66f,.08f,.92f,.87f,.76f);
@@ -2251,7 +2259,7 @@ float shadowTerm(float ndl){
   float r=sqrt((float(i)+0.5)/8.0);
   float a=float(i)*2.39996;
   vec2 d=vec2(cos(a),sin(a))*r;
-  vec2 o=vec2(d.x*ca-d.y*sa,d.x*sa+d.y*ca)*uShadowTexel*3.05;
+  vec2 o=vec2(d.x*ca-d.y*sa,d.x*sa+d.y*ca)*uShadowTexel*3.65;
   s+=(q.z-bias<=texture2D(uShadow,q.xy+o).r)?1.0:0.0;
  }
  s*=0.125;
@@ -2320,16 +2328,18 @@ void main(){
   vec3 bounce=mix(vec3(0.22,0.20,0.36),vec3(0.92,0.87,0.97),day);
   vec3 amb=mix(bounce,skyTop,smoothstep(0.02,0.98,up))*mix(0.62,0.70,day);
   // Cheap hemisphere cavity approximation: undersides and tight folds receive less ambient fill.
-  float cavity=1.0-0.13*pow(1.0-up,2.0);
+  float cavity=1.0-0.19*pow(1.0-up,2.0);
   amb*=cavity;
   vec3 sunCol=mix(vec3(0.30,0.34,0.62),mix(vec3(1.00,0.94,0.82),vec3(1.00,0.72,0.49),uWarmth*0.78),day)*mix(0.29,0.40,day);
+  amb*=mix(1.0,0.72,1.0-lit);
   vec3 light=amb+sunCol*ramp*lit;
-  // shadows become soft lavender instead of dead grey
-  light+=vec3(0.105,0.080,0.18)*(1.0-ramp*lit)*(0.4+0.6*day);
+  // Cool lavender fill keeps darker contact shadows readable.
+  light+=vec3(0.10,0.075,0.17)*(1.0-ramp*lit)*(0.48+0.52*day);
   for(int i=0;i<8;++i){
    vec3 d=uLampPos[i]-vPos;float r=length(d);
-   float at=1.0/(1.0+r*r*0.16)*(1.0-smoothstep(7.0,14.0,r));
-   light+=uLampCol[i]*at*(dot(n,d/max(r,0.001))*0.5+0.5)*(0.55+2.0*(1.0-day));
+   float flicker=0.965+0.025*sin(uTime*5.7+float(i)*17.3+uLampPos[i].x*0.31)+0.012*sin(uTime*11.9+float(i)*7.1);
+   float at=1.0/(1.0+r*r*0.12)*(1.0-smoothstep(9.0,18.0,r));
+   light+=uLampCol[i]*at*flicker*(dot(n,d/max(r,0.001))*0.5+0.5)*(0.62+2.25*(1.0-day));
   }
   vec3 viewDir=normalize(-vPos);
   // Broad, restrained stylized sheen helps rounded forms read without a costly specular pass.
@@ -2418,6 +2428,7 @@ static const char* POST_FS=R"GLSL(#version 120
 uniform sampler2D uTex;
 uniform vec2 uRes;
 uniform float uTime;
+uniform vec3 uGlowPos[8],uGlowCol[8];
 varying vec2 vUV;
 float luma(vec3 c){return dot(c,vec3(0.299,0.587,0.114));}
 vec3 fxaa(vec2 uv,vec2 px){
@@ -2473,7 +2484,24 @@ void main(){
   float weight=1.0-rad/(11.0*sc);
   bloom+=(sampleCol.rgb*(sampleCol.a*1.1+hi))*weight;total+=weight;
  }
- col+=bloom/max(total,0.001)*0.30;
+ col+=bloom/max(total,0.001)*0.40;
+ // Subtle radial shafts from the nearest visible warm light sources.
+ vec3 shafts=vec3(0.0);
+ for(int src=0;src<8;++src){
+  if(uGlowPos[src].z>0.5){
+   vec2 ray=uGlowPos[src].xy-vUV;
+   float distanceToSource=length(ray);
+   float fade=1.0-smoothstep(0.18,1.05,distanceToSource);
+   float scatter=0.0;
+   for(int tap=0;tap<4;++tap){
+    float t=0.16+0.19*float(tap);
+    vec3 sampleLight=texture2D(uTex,vUV+ray*t).rgb;
+    scatter+=max(luma(sampleLight)-0.48,0.0)*(1.0-0.45*t);
+   }
+   shafts+=uGlowCol[src]*scatter*fade*0.0105;
+  }
+ }
+ col+=shafts;
  // Grade: warm mids, cool shadows, restrained chroma.
  col=max(col,vec3(0.0));
  col=col/(1.0+0.14*col*col)*1.04;
@@ -2748,11 +2776,13 @@ static void drawLampGroundGlow(){
  if(pActiveTexture){pActiveTexture(K_TEXTURE1);glDisable(GL_TEXTURE_2D);pActiveTexture(0x84C0);}
  glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE);glDepthFunc(GL_LEQUAL);glDepthMask(GL_FALSE);
  float power=std::clamp(.24f+.42f*sunWarm+.58f*(1.0f-daylight),.14f,1.0f);
- for(int i=0;i<NLAMP;++i){
-  float x=lampPts[i][0],z=lampPts[i][1],y=snowSurface(x,z)+.022f;
-  float pulse=.95f+.05f*std::sin(gTime*1.8f+float(i)*1.7f),alpha=.18f*power*pulse;
-  glBegin(GL_TRIANGLE_FAN);glColor4f(1.0f,.56f,.31f,alpha);glVertex3f(x,y,z);
-  for(int j=0;j<=40;++j){float a=2.0f*PI*float(j)/40.0f;glColor4f(1.0f,.48f,.25f,0.0f);glVertex3f(x+std::cos(a)*2.7f,y,z+std::sin(a)*2.7f);}
+ for(int i=0;i<lightCount;++i){
+  const float*L=&lightsW[i*6];float x=L[0],z=L[2],y=snowSurface(x,z)+.024f;
+  float h=L[1]-y;float radius=h>2.65f?2.75f:(h>1.45f?2.15f:1.75f);
+  float pulse=.955f+.045f*std::sin(gTime*2.0f+float(i)*1.713f)+.018f*std::sin(gTime*7.1f+float(i)*3.7f);
+  float alpha=(h>2.65f?.145f:.105f)*power*pulse;
+  glBegin(GL_TRIANGLE_FAN);glColor4f(L[3],L[4]*.78f,L[5]*.56f,alpha);glVertex3f(x,y,z);
+  for(int j=0;j<=40;++j){float a=2.0f*PI*float(j)/40.0f;glColor4f(L[3],L[4]*.70f,L[5]*.48f,0.0f);glVertex3f(x+std::cos(a)*radius,y,z+std::sin(a)*radius);}
   glEnd();
  }
  glDepthMask(GL_TRUE);glDepthFunc(GL_LESS);glPopAttrib();
@@ -2977,15 +3007,27 @@ static void render(){
  pUniform1f(pGetUniformLocation(progLit,"uDaylight"),daylight);pUniform1f(pGetUniformLocation(progLit,"uWarmth"),sunWarm);
  pUniform1i(pGetUniformLocation(progLit,"uUseShadow"),shadowsOn?1:0);pUniform1f(pGetUniformLocation(progLit,"uFogDen"),.0165f+.0055f*(1.0f-daylight));pUniform1f(pGetUniformLocation(progLit,"uTime"),gTime);
  pUniform1f(pGetUniformLocation(progLit,"uShadowTexel"),1.0f/SHADOW_SIZE);pUniform1i(pGetUniformLocation(progLit,"uShadow"),0);pUniform1i(pGetUniformLocation(progLit,"uAlbedo"),1);
- // nearest 8 lights, converted to view space
+ // nearest 8 lights, converted to view space and projected for screen-space shafts.
+ float screenGlowPos[24]{},screenGlowCol[24]{};
  {
-  int n=lightCount;bool used[24]={};float lp[24]{},lc[24]{};
+  int n=lightCount;bool used[96]={};float lp[24]{},lc[24]{};
   for(int k=0;k<8&&k<n;++k){
    int best=-1;float bestD=1.0e30f;
    for(int i=0;i<n;++i)if(!used[i]){float dx=lightsW[i*6]-camX,dz=lightsW[i*6+2]-camZ,d2=dx*dx+dz*dz;if(d2<bestD){bestD=d2;best=i;}}
    if(best<0)break;used[best]=true;const float*L=&lightsW[best*6];
    lp[k*3]=mv[0]*L[0]+mv[4]*L[1]+mv[8]*L[2]+mv[12];lp[k*3+1]=mv[1]*L[0]+mv[5]*L[1]+mv[9]*L[2]+mv[13];lp[k*3+2]=mv[2]*L[0]+mv[6]*L[1]+mv[10]*L[2]+mv[14];
-   float fl=1.0f;lc[k*3]=L[3]*fl;lc[k*3+1]=L[4]*fl;lc[k*3+2]=L[5]*fl;}
+   float fl=1.0f;lc[k*3]=L[3]*fl;lc[k*3+1]=L[4]*fl;lc[k*3+2]=L[5]*fl;
+   float vz=lp[k*3+2];
+   if(vz<-.5f){
+    float nx=lp[k*3]/(-vz*tanH*aspect),ny=lp[k*3+1]/(-vz*tanH);
+    float u=.5f+.5f*nx,v=.5f+.5f*ny;
+    if(u>-.15f&&u<1.15f&&v>-.15f&&v<1.15f){
+     screenGlowPos[k*3]=u;screenGlowPos[k*3+1]=v;screenGlowPos[k*3+2]=1.0f;
+     float nightBoost=.28f+.72f*(1.0f-daylight);
+     screenGlowCol[k*3]=L[3]*nightBoost;screenGlowCol[k*3+1]=L[4]*nightBoost;screenGlowCol[k*3+2]=L[5]*nightBoost;
+    }
+   }
+  }
   pUniform3fv(pGetUniformLocation(progLit,"uLampPos"),8,lp);pUniform3fv(pGetUniformLocation(progLit,"uLampCol"),8,lc);
  }
  glBindTexture(GL_TEXTURE_2D,shadowTex);
@@ -3000,6 +3042,8 @@ static void render(){
  glMatrixMode(GL_PROJECTION);glLoadIdentity();glMatrixMode(GL_MODELVIEW);glLoadIdentity();
  pUseProgram(progPost);glBindTexture(GL_TEXTURE_2D,rtColor);
  pUniform1i(pGetUniformLocation(progPost,"uTex"),0);pUniform2f(pGetUniformLocation(progPost,"uRes"),float(rtW),float(rtH));pUniform1f(pGetUniformLocation(progPost,"uTime"),gTime);
+ pUniform3fv(pGetUniformLocation(progPost,"uGlowPos"),8,screenGlowPos);
+ pUniform3fv(pGetUniformLocation(progPost,"uGlowCol"),8,screenGlowCol);
  glBegin(GL_QUADS);glVertex2f(-1,-1);glVertex2f(1,-1);glVertex2f(1,1);glVertex2f(-1,1);glEnd();
  pUseProgram(0);glEnable(GL_DEPTH_TEST);renderInventoryPanel();renderConversationPanel();renderTownPanels();
 }
