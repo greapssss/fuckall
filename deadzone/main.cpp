@@ -114,7 +114,7 @@ static GLuint makeProgram(const char* vs,const char* fs){
 
 // ---------------------------------------------------------------- procedural textures (128x128 tileable, zero external files)
 static constexpr float TEX_A=0.992f;
-static GLuint texWhite=0,texSiding=0,texRoof=0,texStone=0,texBrick=0,texWood=0,texKnit=0,texAwning=0,texBark=0;
+static GLuint texWhite=0,texSiding=0,texRoof=0,texStone=0,texBrick=0,texWood=0,texKnit=0,texAwning=0,texBark=0,texPlaster=0,texConcrete=0,texPaint=0,texMetal=0;
 static GLuint curMatTex=GLuint(-1);
 static void useMatTex(GLuint tex){
  if(curMatTex==tex)return;
@@ -275,6 +275,42 @@ static void buildProceduralTextures(){
   float f=0.40f+0.65f*ridge;if(tfbm(u,v,28,3,127u)<0.36f)f*=0.55f;
   float moss=std::max(0.0f,tfbm(u,v,3,3,131u)-0.62f)*2.5f;
   r=f*1.04f*(1.0f-moss*0.25f);g=f*0.98f*(1.0f+moss*0.10f);b=f*0.92f*(1.0f-moss*0.30f);
+ });
+ // Fine painted plaster: soft trowel variation, subtle hairline cracks and weathered lower edges.
+ genTex128(texPlaster,[](int x,int y,float&r,float&g,float&b){
+  float u=float(x)/128.0f,v=float(y)/128.0f;
+  float broad=tfbm(u,v,3,3,149u),fine=tfbm(u,v,31,27,151u);
+  float grain=.91f+.13f*broad+.045f*fine;
+  float seam=(y%64<2||x%64<2)?.91f:1.0f;
+  float crack=(std::fabs(std::sin(float(x)*.19f+std::sin(float(y)*.07f)*2.0f))<.035f&&fine>.48f)?.82f:1.0f;
+  float k=grain*seam*crack;
+  r=k*1.015f;g=k*1.005f;b=k*.985f;
+ });
+ // Cast concrete / stonework: aggregate specks, broad cloudy tone and shallow block joints.
+ genTex128(texConcrete,[](int x,int y,float&r,float&g,float&b){
+  float u=float(x)/128.0f,v=float(y)/128.0f;
+  float n=tfbm(u,v,13,13,157u),coarse=texRand(x,y,163u);
+  float joint=((y%32)<2||(x%64)<2)?.62f:1.0f;
+  float pit=coarse>.965f?.72f:1.0f;
+  float k=(.78f+.18f*n+.07f*(coarse-.5f))*joint*pit;
+  r=k*.96f;g=k*.985f;b=k*1.025f;
+ });
+ // Painted timber: board seams, worn corners and small chips exposing warm wood.
+ genTex128(texPaint,[](int x,int y,float&r,float&g,float&b){
+  int lx=x&31,ly=y&31;float u=float(x)/128.0f,v=float(y)/128.0f;
+  float n=tfbm(u,v,4,24,167u),grain=tfbm(u,v,30,3,173u);
+  float edge=(lx<2||lx>29||ly<2||ly>29)?.80f:1.0f;
+  float chip=(texRand(x>>1,y>>1,179u)>.975f)?.66f:1.0f;
+  float k=(.88f+.15f*n+.06f*(grain-.5f))*edge*chip;
+  r=k*1.025f;g=k*1.01f;b=k*.985f;
+ });
+ // Enamelled metal: cool brushed finish, rolled seams and tiny rivet marks.
+ genTex128(texMetal,[](int x,int y,float&r,float&g,float&b){
+  float u=float(x)/128.0f,v=float(y)/128.0f;
+  float brush=tfbm(u,v,42,3,181u),panel=(x%32<2)?.70f:1.0f;
+  float rivet=((x%32==4||x%32==28)&&(y%32==5||y%32==27))?.72f:1.0f;
+  float k=(.88f+.12f*brush)*panel*rivet;
+  r=k*.91f;g=k*.965f;b=k*1.04f;
  });
 }
 
@@ -908,10 +944,11 @@ static void snowman(float x,float z){
 static void picketFence(float x0,float z0,float x1,float z1,float r,float g,float b){
  float dx=x1-x0,dz=z1-z0,len=std::sqrt(dx*dx+dz*dz);int n=std::max(2,int(len/.42f));
  glPushMatrix();glTranslatef(x0,0,z0);glRotatef(std::atan2(dx,dz)*57.29578f,0,1,0);
+ useMatTex(texPaint);
  for(int k=0;k<=n;++k){float z=len*float(k)/float(n),h=.56f+.05f*std::sin(float(k)*1.7f);
-  cube(0,h*.5f,z,.09f,h,.05f,r,g,b);cone(0,h,z,.055f,.12f,4,PI*.25f,r,g,b,.8f);}
- cube(0,.20f,len*.5f,.05f,.06f,len,r*.9f,g*.9f,b*.9f);cube(0,.42f,len*.5f,.05f,.06f,len,r*.9f,g*.9f,b*.9f);
- glPopMatrix();
+  cube(0,h*.5f,z,.09f,h,.05f,r,g,b,TEX_A);cone(0,h,z,.055f,.12f,4,PI*.25f,r,g,b,.8f);}
+ cube(0,.20f,len*.5f,.05f,.06f,len,r*.9f,g*.9f,b*.9f,TEX_A);cube(0,.42f,len*.5f,.05f,.06f,len,r*.9f,g*.9f,b*.9f,TEX_A);
+ useMatTex(0);glPopMatrix();
 }
 // Extra carpentry for the detached houses (drawn in the house's own frame, +z = front):
 // curtains + lintels, eave fascia with rafter tails, dormers, gable vents, porch rails + step,
@@ -972,7 +1009,7 @@ static void drawHouse(int i){
  const House&H=houses[i];float y=snowSurface(H.x,H.z);
  glPushMatrix();glTranslatef(H.x,y,H.z);glRotatef(houseYaw(i)*57.29578f,0,1,0);
  const float W=H.w,D=H.d,B=.38f,Ht=H.h,top=B+Ht;
- useMatTex(texStone);
+ useMatTex(texConcrete);
  cube(0,-.22f,0,W+.32f,1.2f,D+.32f,.52f,.53f,.58f,TEX_A);
  cube(0,.16f,D*.5f+.65f,2.1f,.36f,1.35f,.54f,.55f,.60f,TEX_A);
  useMatTex(texSiding);
@@ -1041,9 +1078,9 @@ static void drawHouse(int i){
 }
 static void drawApartment(const CityBlock&B){
  float y=snowSurface(B.x,B.z),W=B.w,D=B.d,H=B.h;
- useMatTex(texBrick);
+ useMatTex((B.b>.78f)?texPlaster:texBrick);
  cube(B.x,y+H*.5f,B.z,W,H,D,B.r*1.22f,B.g*1.20f,B.b*1.18f,TEX_A);
- useMatTex(texStone);
+ useMatTex(texConcrete);
  cube(B.x,y+.24f,B.z,W+.40f,.48f,D+.40f,.44f,.45f,.48f,TEX_A);
  useMatTex(0);
  for(int edge=-1;edge<=1;edge+=2)
@@ -1070,7 +1107,7 @@ static void drawApartment(const CityBlock&B){
  }
  useMatTex(texRoof);
  cube(B.x,y+H+.14f,B.z,W+.65f,.30f,D+.65f,.66f,.52f,.64f,TEX_A);
- useMatTex(texStone);
+ useMatTex(texConcrete);
  cube(B.x,y+H+.46f,B.z+D*.5f+.24f,W+.50f,.34f,.14f,.60f,.58f,.57f,TEX_A);cube(B.x,y+H+.46f,B.z-D*.5f-.24f,W+.50f,.34f,.14f,.60f,.58f,.57f,TEX_A);
  cube(B.x+W*.5f+.24f,y+H+.46f,B.z,.14f,.34f,D+.50f,.60f,.58f,.57f,TEX_A);cube(B.x-W*.5f-.24f,y+H+.46f,B.z,.14f,.34f,D+.50f,.60f,.58f,.57f,TEX_A);
  useMatTex(0);
@@ -1159,7 +1196,7 @@ static void drawShop(const CityBlock&B,int index){
  float y=snowSurface(B.x,B.z),W=B.w,D=B.d,H=B.h,fz=B.z+D*.5f;
  useMatTex(texSiding);
  cube(B.x,y+H*.5f,B.z,W,H,D,B.r*1.18f,B.g*1.16f,B.b*1.14f,TEX_A);
- useMatTex(texStone);
+ useMatTex(texConcrete);
  cube(B.x,y+.36f,B.z,W+.28f,.72f,D+.28f,.48f,.47f,.46f,TEX_A);
  useMatTex(texRoof);
  cube(B.x,y+H+.14f,B.z,W+.52f,.28f,D+.52f,.70f,.46f,.46f,TEX_A);
@@ -1168,8 +1205,9 @@ static void drawShop(const CityBlock&B,int index){
  cube(B.x+W*.5f+.20f,y+H+.44f,B.z,.12f,.30f,D+.40f,.58f,.56f,.55f,TEX_A);cube(B.x-W*.5f-.20f,y+H+.44f,B.z,.12f,.30f,D+.40f,.58f,.56f,.55f,TEX_A);
  for(int k=0;y+.80f+float(k)*.92f<y+H-.4f;++k)for(int s=-1;s<=1;s+=2){
   float w=(k%2)?.44f:.28f;cube(B.x+s*(W*.5f-w*.5f+.02f),y+.80f+float(k)*.92f,fz+.03f,w,.44f,.12f,.70f,.67f,.62f,TEX_A);}
+ useMatTex(texPaint);
+ for(float dxp=-W*.5f+.25f;dxp<W*.5f-.1f;dxp+=.42f)cube(B.x+dxp,y+H-.10f,fz+.10f,.20f,.14f,.14f,.92f,.87f,.76f,TEX_A);
  useMatTex(0);
- for(float dxp=-W*.5f+.25f;dxp<W*.5f-.1f;dxp+=.42f)cube(B.x+dxp,y+H-.10f,fz+.10f,.20f,.14f,.14f,.92f,.87f,.76f);
  snowOn(B.x,y+H+.275f,B.z,(W+.20f)*.5f,.30f,(D+.20f)*.5f);
  for(int edge=-1;edge<=1;edge+=2)
   cube(B.x+edge*(W*.5f-.06f),y+H*.5f,fz+.04f,.24f,H,.14f,.92f,.87f,.76f);
