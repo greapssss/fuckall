@@ -1769,6 +1769,47 @@ static void drawSunbeams(){
  }
  glDepthMask(GL_TRUE);glPopAttrib();
 }
+struct SummerBird{float x,z,y,fromX,fromZ,toX,toZ,phase,wait,yaw;int state,kind;};
+static SummerBird summerBirds[12];static bool summerBirdsReady=false;
+static void initSummerBirds(){
+ static const float homes[12][2]={{27,-28},{31,-30},{34,-33},{25,-35},{-38,-17},{-42,-22},{-36,-24},{-3,-10},{4,-12},{-8,3},{12,8},{-15,17}};
+ for(int i=0;i<12;++i){SummerBird&b=summerBirds[i];b.x=b.fromX=b.toX=homes[i][0];b.z=b.fromZ=b.toZ=homes[i][1];b.y=0.28f;b.phase=float(i)*1.71f;b.wait=rr(0.5f,5.0f);b.yaw=rr(-PI,PI);b.state=0;b.kind=i%3;}
+ summerBirdsReady=true;
+}
+static void updateSummerBirds(float dt){
+ if(!summerBirdsReady)initSummerBirds();
+ for(int i=0;i<12;++i){SummerBird&b=summerBirds[i];b.phase+=dt;
+  float dx=px-b.x,dz=pz-b.z,near=dx*dx+dz*dz;
+  if(!interiorActive&&b.state==0&&near<13.0f){float a=std::atan2(b.z-pz,b.x-px);b.fromX=b.x;b.fromZ=b.z;b.toX=std::clamp(b.x+std::cos(a)*rr(3.0f,5.0f),-52.0f,52.0f);b.toZ=std::clamp(b.z+std::sin(a)*rr(3.0f,5.0f),-52.0f,52.0f);b.state=1;b.wait=rr(3.0f,5.5f);}
+  if(b.state==0){b.wait-=dt;if(b.wait<=0.0f){if(rnd()<.42f){b.state=2;b.wait=rr(1.0f,2.4f);}else{b.fromX=b.x;b.fromZ=b.z;b.toX=b.x+rr(-4.0f,4.0f);b.toZ=b.z+rr(-4.0f,4.0f);b.state=1;b.wait=rr(2.2f,4.5f);}}}
+  else if(b.state==2){b.wait-=dt;if(b.wait<=0.0f){b.state=0;b.wait=rr(2.0f,6.0f);}}
+  else{float d=std::sqrt((b.toX-b.x)*(b.toX-b.x)+(b.toZ-b.z)*(b.toZ-b.z));float step=std::min(d,dt*(b.wait>0.0f?2.8f:2.0f));if(d>.001f){b.x+=(b.toX-b.x)/d*step;b.z+=(b.toZ-b.z)/d*step;b.yaw=std::atan2(-(b.toX-b.x),-(b.toZ-b.z));}b.wait-=dt;if(d<.25f||b.wait<=0.0f){if(near<13.0f&&b.wait>0.0f){b.wait=rr(1.0f,2.0f);}else{b.state=0;b.wait=rr(3.0f,8.0f);b.y=0.28f;}}}
+  float targetY=b.state==1?1.8f+.38f*std::sin(b.phase*3.0f):.28f;
+  b.y+=(targetY-b.y)*(1.0f-std::exp(-dt*3.8f));
+ }
+}
+static void drawSummerBirds(){
+ if(interiorActive)return;if(!summerBirdsReady)initSummerBirds();
+ glPushAttrib(GL_ENABLE_BIT|GL_COLOR_BUFFER_BIT|GL_CURRENT_BIT|GL_DEPTH_BUFFER_BIT|GL_TEXTURE_BIT);
+ glDisable(GL_LIGHTING);glDisable(GL_FOG);glDisable(GL_TEXTURE_2D);
+ if(pActiveTexture){pActiveTexture(K_TEXTURE1);glDisable(GL_TEXTURE_2D);pActiveTexture(0x84C0);}
+ for(int i=0;i<12;++i){const SummerBird&b=summerBirds[i];float flap=b.state==1?std::fabs(std::sin(b.phase*15.0f))*.34f:.035f;
+  float ground=snowSurface(b.x,b.z),y=b.state==1?b.y:ground+b.y;
+  float shade=float(b.kind);float r=b.kind==0?.24f:(b.kind==1?.40f:.30f),g=b.kind==0?.22f:(b.kind==1?.30f:.25f),bl=b.kind==0?.19f:(b.kind==1?.20f:.42f);
+  glPushMatrix();glTranslatef(b.x,y,b.z);glRotatef(b.yaw*57.29578f,0,1,0);
+  glColor3f(r,g,bl);drawListScaled(listSphereLo,0,0,0,.105f,.075f,.18f,1,1,1);
+  glColor3f(r*1.12f,g*1.10f,bl*1.08f);drawListScaled(listSphereLo,0,.045f,-.125f,.073f,.071f,.073f,1,1,1);
+  glColor3f(.96f,.66f,.22f);glBegin(GL_TRIANGLES);glVertex3f(0,.045f,-.190f);glVertex3f(-.025f,.030f,-.265f);glVertex3f(.025f,.030f,-.265f);glEnd();
+  glColor3f(.035f,.030f,.025f);drawListScaled(listSphereLo,-.052f,.065f,-.145f,.012f,.014f,.012f,1,1,1);drawListScaled(listSphereLo,.052f,.065f,-.145f,.012f,.014f,.012f,1,1,1);
+  glColor3f(r*.72f,g*.72f,bl*.72f);glBegin(GL_TRIANGLES);
+  glVertex3f(-.045f,.035f,-.015f);glVertex3f(-.24f,flap,.015f);glVertex3f(-.12f,-.025f,.09f);
+  glVertex3f(.045f,.035f,-.015f);glVertex3f(.24f,flap,.015f);glVertex3f(.12f,-.025f,.09f);
+  glEnd();
+  if(b.state==0||b.state==2){glColor3f(r*.75f,g*.75f,bl*.75f);glBegin(GL_LINES);glVertex3f(-.045f,-.075f,0);glVertex3f(-.045f,-.12f,0);glVertex3f(.045f,-.075f,0);glVertex3f(.045f,-.12f,0);glEnd();}
+  glPopMatrix();
+ }
+ glPopAttrib();
+}
 static void drawButterflies(){
  if(interiorActive)return;
  glPushAttrib(GL_ENABLE_BIT|GL_COLOR_BUFFER_BIT|GL_CURRENT_BIT|GL_DEPTH_BUFFER_BIT|GL_TEXTURE_BIT);
@@ -2315,7 +2356,7 @@ static const int NFLAKE=460;static float flake[NFLAKE][3];static bool flakesInit
 static void updateFlakes(float dt){
  windStrength=.30f+.48f*(.5f+.5f*std::sin(gTime*.19f)+.22f*std::sin(gTime*.071f+1.7f));
  float gust=std::sin(gTime*.31f)+.42f*std::sin(gTime*.73f+2.1f);
- windX=gust*windStrength;windZ=std::cos(gTime*.23f+1.2f)*windStrength*.48f;
+ windX=gust*windStrength;windZ=std::cos(gTime*.23f+1.2f)*windStrength*.48f;updateSummerBirds(dt);
  const float floorY=snowSurface(px,pz)+.08f;
  if(!flakesInit){for(int i=0;i<NFLAKE;++i){flake[i][0]=px+rr(-16,16);flake[i][1]=rr(0,10);flake[i][2]=pz+rr(-16,16);}flakesInit=true;}
  for(int i=0;i<NFLAKE;++i){
@@ -2948,7 +2989,7 @@ static void drawWorld(){
   if(fancy&&pActiveTexture){pActiveTexture(K_TEXTURE1);glBindTexture(GL_TEXTURE_2D,shopSignTexture);pActiveTexture(0x84C0);}
   else glBindTexture(GL_TEXTURE_2D,shopSignTexture);
  }
- glCallList(listWorld);drawGrass();drawFallingLeaves();drawSunbeams();drawButterflies();
+ glCallList(listWorld);drawGrass();drawFallingLeaves();drawSunbeams();drawButterflies();drawSummerBirds();
  if(shopSignTexture){
   if(fancy&&pActiveTexture){pActiveTexture(K_TEXTURE1);glBindTexture(GL_TEXTURE_2D,0);pActiveTexture(0x84C0);}
   else glBindTexture(GL_TEXTURE_2D,0);
