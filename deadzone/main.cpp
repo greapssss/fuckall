@@ -2536,7 +2536,7 @@ void main(){
  vec2 centered=vUV-0.5;
  vec2 asp=vec2(uRes.x/uRes.y,1.0);
  float rd=length(centered*asp)/(0.5*length(asp));
- // Soft bloom from emissive alpha and bright snow highlights.
+ // Soft bloom from emissive alpha and sunlit materials.
  vec3 bloom=vec3(0.0);float total=0.0;
  for(int i=0;i<12;++i){
   float ang=float(i)*2.39996;float rad=sqrt((float(i)+0.5)/12.0)*10.0*sc;
@@ -2569,8 +2569,8 @@ void main(){
  col=(col-0.46)*1.035+0.46;
  float lum=luma(col);
  col=mix(vec3(lum),col,1.025);
- col+=vec3(0.008,0.008,0.014)*(1.0-smoothstep(0.02,0.68,lum));
- col*=mix(vec3(0.992,0.996,1.008),vec3(1.018,1.008,0.995),smoothstep(0.20,0.82,lum));
+ col+=vec3(0.006,0.010,0.004)*(1.0-smoothstep(0.02,0.68,lum));
+ col*=mix(vec3(0.994,1.002,0.988),vec3(1.025,1.012,0.982),smoothstep(0.20,0.82,lum));
  float vig=smoothstep(0.48,1.08,rd);
  col*=1.0-vig*0.11;
  vec2 pp=floor(vUV*uRes);
@@ -3335,7 +3335,7 @@ static LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l){
 int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
  WNDCLASSA wc{};wc.style=CS_OWNDC;wc.lpfnWndProc=WndProc;wc.hInstance=inst;wc.lpszClassName="DEADZONE_WINDOW";wc.hCursor=LoadCursor(nullptr,IDC_ARROW);
  RegisterClassA(&wc);
- g_hwnd=CreateWindowA(wc.lpszClassName,"LITTLE TOWN - prototype",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,1280,720,nullptr,nullptr,inst,nullptr);
+ g_hwnd=CreateWindowA(wc.lpszClassName,"LITTLE TOWN - SUMMER",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,1280,720,nullptr,nullptr,inst,nullptr);
  if(!g_hwnd)return 1;
  RECT rc;GetClientRect(g_hwnd,&rc);width=std::max(1,int(rc.right));height=std::max(1,int(rc.bottom));
  g_dc=GetDC(g_hwnd);
