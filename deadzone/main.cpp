@@ -2776,7 +2776,7 @@ static void drawLampGroundGlow(){
  glDisable(GL_LIGHTING);glDisable(GL_FOG);glDisable(GL_TEXTURE_2D);
  if(pActiveTexture){pActiveTexture(K_TEXTURE1);glDisable(GL_TEXTURE_2D);pActiveTexture(0x84C0);}
  glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE);glDepthFunc(GL_LEQUAL);glDepthMask(GL_FALSE);
- float power=std::clamp(.24f+.42f*sunWarm+.58f*(1.0f-daylight),.14f,1.0f);
+ float power=std::clamp(.20f+.42f*sunWarm+.68f*(1.0f-daylight),.12f,1.0f);
  for(int i=0;i<lightCount;++i){
   const float*L=&lightsW[i*6];float x=L[0],z=L[2],y=snowSurface(x,z)+.024f;
   float h=L[1]-y;float radius=h>2.65f?2.75f:(h>1.45f?2.15f:1.75f);
