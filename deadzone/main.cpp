@@ -312,6 +312,25 @@ static void buildProceduralTextures(){
   float k=(.88f+.12f*brush)*panel*rivet;
   r=k*.91f;g=k*.965f;b=k*1.04f;
  });
+ // Grass: soft colour patches, short blade strokes and tiny dry seed flecks.
+ genTex128(texGrass,[](int x,int y,float&r,float&g,float&b){
+  float u=float(x)/128.0f,v=float(y)/128.0f;
+  float broad=tfbm(u,v,4,4,191u),mid=tfbm(u,v,18,18,193u),fine=tfbm(u,v,52,52,197u);
+  float blade=.5f+.5f*std::sin(float(x)*.71f+std::sin(float(y)*.13f)*2.1f);
+  float dry=std::max(0.0f,tfbm(u,v,3,3,199u)-.69f)*1.5f;
+  float k=.76f+.25f*broad+.13f*mid+.06f*(fine-.5f)+.035f*blade;
+  r=k*(.70f+.18f*dry);g=k*(1.0f-.22f*dry);b=k*(.58f-.12f*dry);
+ });
+ // Leaf clusters: mottled spring-green pigment, branching veins and small sunlit edges.
+ genTex128(texLeaf,[](int x,int y,float&r,float&g,float&b){
+  float u=float(x)/128.0f,v=float(y)/128.0f;
+  float cloud=tfbm(u,v,5,5,211u),grain=tfbm(u,v,27,27,223u);
+  float vein=std::fabs(std::sin(float(x)*.16f+std::sin(float(y)*.07f)*1.7f));
+  float veins=1.0f-.12f*std::pow(1.0f-vein,18.0f);
+  float edge=(x%32<2||y%32<2)?.88f:1.0f;
+  float k=(.80f+.28f*cloud+.10f*(grain-.5f))*veins*edge;
+  r=k*.72f;g=k*1.08f;b=k*.58f;
+ });
 }
 
 // ---------------------------------------------------------------- world layout
