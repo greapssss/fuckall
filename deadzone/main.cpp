@@ -2339,9 +2339,11 @@ static void drawCharacters(){
  drawRigCharacter(playerSpecies,px,pz,facing,walkPhase,runPhase,walkWeight,runWeight,idleVariant[playerSpecies],idleClock[playerSpecies],inventoryAnim,inventoryTime,true,-1);
  for(int i=0;i<TOWN_NPC_COUNT;++i){const TownNPC&n=townNPCs[i];
   if(interiorActive)continue;
-  float moving=n.wait<0.0f?1.0f:0.0f;
   float dx=n.x-camX,dz=n.z-camZ;
-  bool hi=(dx*dx+dz*dz)<22.0f*22.0f;
+  float d2=dx*dx+dz*dz;
+  if(d2>40.0f*40.0f)continue; // NPC simulation continues; skip only invisible distant geometry.
+  float moving=n.wait<0.0f?1.0f:0.0f;
+  bool hi=d2<22.0f*22.0f;
   drawRigCharacter(n.species,n.x,n.z,n.yaw,n.phase,0.0f,moving,0.0f,int(i%4),n.idle,-1.0f,0.0f,hi,i%6);
  }
 }
@@ -2822,7 +2824,7 @@ static void drawFurShells(GLuint list,float x,float y,float z,float sx,float sy,
  if(!furShellsReady||renderingShadowPass||!list||furLocShell<0)return;
  // fewer layers when the camera is zoomed out: strands are sub-pixel there anyway
  const float zs=cameraViewH<=12.0f?1.0f:(cameraViewH<=20.0f?.75f:.55f);
- const int n=std::max(5,int(float(shells)*zs*.78f+.5f));
+ const int n=std::max(4,int(float(shells)*zs*.64f+.5f));
  pUniform3f(furLocSc,sx,sy,sz);pUniform1f(furLocLen,len);pUniform1f(furLocMask,mask);pUniform1f(furLocSeed,seed);
  glColor4f(r,g,b,1.0f);
  glPushMatrix();glTranslatef(x,y,z);glScalef(sx,sy,sz);
