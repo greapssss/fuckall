@@ -2,8 +2,7 @@
 // Win32 + OpenGL 2.1 (GLSL 1.20). Zero external assets: everything is procedural.
 //
 // Look: low-res render target upscaled with nearest filtering (PS1/Easy Delivery Co. feel),
-// warm summer sun with soft green bounce, hemisphere ambient, point lights from lamps and
-// windows, fog that melts into a dusk sky, emissive bloom, snow sparkle, falling snow.
+// warm summer sun with soft green bounce, animated dawn mist, emissive bloom and gentle color grade.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -38,7 +37,7 @@ static float interactionPromptAlpha=0.0f;
 static float controllerMoveX=0.0f,controllerMoveY=0.0f;
 static int width=1280,height=720;
 static float px=0,pz=2,camX=0,camZ=2,camVX=0,camVZ=0,camYaw=0,camYawT=0,facing=0,gTime=0;
-static float worldHour=10.4f,daylight=1.0f,sunWarm=0.0f;static int dayNumber=1;
+static float worldHour=5.0f,daylight=1.0f,sunWarm=0.0f;static int dayNumber=1;
 static bool wardrobeOpen=false,sleepActive=false,sleepSwitched=false;static float sleepTime=0.0f;
 static float cameraViewH=15.0f;               // mouse wheel zoom
 static float moveVX=0,moveVZ=0;
@@ -2502,7 +2501,7 @@ void main(){
 }
 )GLSL";
 
-// Post: FXAA, tilt-shift "miniature" depth of field, soft bloom, dreamy colour grade.
+// Post: FXAA, soft bloom, restrained warm film grade and subtle vignette.
 static const char* POST_FS=R"GLSL(#version 120
 uniform sampler2D uTex;
 uniform vec2 uRes;
@@ -3074,7 +3073,7 @@ static void render(){
  pUniform2f(pGetUniformLocation(progLit,"uSnap"),rtH<=600?float(rtW)*.5f:0.0f,rtH<=600?float(rtH)*.5f:0.0f);
  pUniform3f(pGetUniformLocation(progLit,"uFogCol"),FOG_COL[0],FOG_COL[1],FOG_COL[2]);
  pUniform1f(pGetUniformLocation(progLit,"uDaylight"),daylight);pUniform1f(pGetUniformLocation(progLit,"uWarmth"),sunWarm);
- pUniform1i(pGetUniformLocation(progLit,"uUseShadow"),shadowsOn?1:0);pUniform1f(pGetUniformLocation(progLit,"uFogDen"),.0165f+.0055f*(1.0f-daylight));pUniform1f(pGetUniformLocation(progLit,"uTime"),gTime);
+ float morningMist=1.0f-sstep(5.0f,7.0f,worldHour);float fogDensity=.0165f+.0055f*(1.0f-daylight)+.030f*morningMist;pUniform1i(pGetUniformLocation(progLit,"uUseShadow"),shadowsOn?1:0);pUniform1f(pGetUniformLocation(progLit,"uFogDen"),fogDensity);pUniform1f(pGetUniformLocation(progLit,"uTime"),gTime);
  pUniform1f(pGetUniformLocation(progLit,"uShadowTexel"),1.0f/SHADOW_SIZE);pUniform1i(pGetUniformLocation(progLit,"uShadow"),0);pUniform1i(pGetUniformLocation(progLit,"uAlbedo"),1);
  // nearest 8 lights, converted to view space and projected for screen-space shafts.
  float screenGlowPos[24]{},screenGlowCol[24]{};
@@ -3140,10 +3139,10 @@ static void drawTransitionFade(){
  glPopAttrib();
 }
 static void updateDayLighting(){
- float a=(worldHour-6.0f)*(2.0f*PI/24.0f);
+ float a=(worldHour-5.0f)*(2.0f*PI/24.0f);
  sunY=std::sin(a);sunX=-.78f*std::cos(a);sunZ=.34f;
  daylight=sstep(-.16f,.20f,sunY);
- float dawn= sstep(5.4f,6.8f,worldHour)*(1.0f-sstep(8.0f,9.5f,worldHour));
+ float dawn=sstep(4.65f,6.9f,worldHour)*(1.0f-sstep(8.0f,9.5f,worldHour));
  float dusk= sstep(16.0f,17.5f,worldHour)*(1.0f-sstep(19.0f,20.5f,worldHour));
  sunWarm=std::clamp(std::max(dawn,dusk),0.0f,1.0f);
  float night=1.0f-daylight;
@@ -3169,7 +3168,7 @@ static void update(float dt){
   if(sleepTime>=.90f){sleepActive=false;sleepTime=0.0f;sleepSwitched=false;moveVX=moveVZ=0;}
   return;
  }
- worldHour+=dt*(24.0f/900.0f);if(worldHour>=24.0f)worldHour-=24.0f;
+ worldHour+=dt*(24.0f/600.0f);if(worldHour>=24.0f)worldHour-=24.0f;
  updateDayLighting();
  bool keyY=keys['Y'],keyB=keys['B'];bool keyE=keys['E'],ePressed=keyE&&!conversationKeyEWasDown;conversationKeyEWasDown=keyE;
  bool yPressed=(yDown&&!inventoryYWasDown)||(keyY&&!inventoryKeyYWasDown);
