@@ -45,7 +45,9 @@ static const char* fxNames[9]={"Pixelation","Chromatic aberration","Ordered dith
 static const int fxMax[9]={100,100,100,100,100,100,100,200,100};
 static HWND fxPanel=nullptr,fxLabels[9]{},fxSliders[9]{},fxTitle=nullptr,fxHint=nullptr;
 static HBRUSH fxBrush=nullptr;
-static bool fxOpen=false;
+static bool fxOpen=false,fxDragging=false;
+static int fxDragIndex=-1;
+static GLuint fxFontBase=0;
 
 static float clampf(float x,float a,float b){return std::max(a,std::min(b,x));}
 static float smooth(float a,float b,float x){float t=clampf((x-a)/(b-a),0,1);return t*t*(3-2*t);}
@@ -289,53 +291,70 @@ static void toggleMouse(){
  if(captured){RECT r;GetClientRect(wnd,&r);POINT c{(r.right-r.left)/2,(r.bottom-r.top)/2};ClientToScreen(wnd,&c);SetCursorPos(c.x,c.y);ShowCursor(FALSE);}
  else ShowCursor(TRUE);
 }
-static void updateFxLabel(int i){
- if(!fxLabels[i])return;
- char text[96];std::snprintf(text,sizeof(text),"%s: %d%%",fxNames[i],fxValues[i]);
- SetWindowTextA(fxLabels[i],text);
-}
 static void createFxPanel(){
- INITCOMMONCONTROLSEX icc{sizeof(icc),ICC_BAR_CLASSES};InitCommonControlsEx(&icc);
- fxBrush=CreateSolidBrush(RGB(16,18,19));
- fxPanel=CreateWindowExA(WS_EX_CLIENTEDGE,"STATIC","",WS_CHILD|SS_BLACKRECT,12,12,340,468,wnd,nullptr,nullptr,nullptr);
- fxTitle=CreateWindowExA(0,"STATIC","PSX POST FX  //  F1",WS_CHILD|SS_LEFT,28,22,310,24,wnd,nullptr,nullptr,nullptr);
- for(int i=0;i<9;i++){
-  int y=50+i*43;
-  fxLabels[i]=CreateWindowExA(0,"STATIC","",WS_CHILD|SS_LEFT,28,y,305,18,wnd,nullptr,nullptr,nullptr);
-  fxSliders[i]=CreateWindowExA(0,TRACKBAR_CLASSA,"",WS_CHILD|WS_TABSTOP|TBS_HORZ|TBS_AUTOTICKS,24,y+17,305,24,wnd,(HMENU)(INT_PTR)(2000+i),nullptr,nullptr);
-  SendMessageA(fxSliders[i],TBM_SETRANGE,TRUE,MAKELONG(0,fxMax[i]));
-  SendMessageA(fxSliders[i],TBM_SETPOS,TRUE,fxValues[i]);
-  updateFxLabel(i);
- }
- fxHint=CreateWindowExA(0,"STATIC","F1 close panel  |  Click outside to capture mouse",WS_CHILD|SS_LEFT,28,442,305,20,wnd,nullptr,nullptr,nullptr);
- ShowWindow(fxPanel,SW_HIDE);ShowWindow(fxTitle,SW_HIDE);ShowWindow(fxHint,SW_HIDE);
- for(int i=0;i<9;i++){ShowWindow(fxLabels[i],SW_HIDE);ShowWindow(fxSliders[i],SW_HIDE);}
+ // Use an OpenGL overlay instead of child HWND controls: the scene swaps its own backbuffer every frame.
+ HFONT font=CreateFontA(-15,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,ANSI_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,FF_DONTCARE,"Consolas");
+ HGDIOBJ old=SelectObject(dc,font);
+ fxFontBase=glGenLists(256);
+ if(fxFontBase)wglUseFontBitmapsA(dc,0,256,fxFontBase);
+ SelectObject(dc,old);DeleteObject(font);
+ RegisterHotKey(wnd,1,MOD_NOREPEAT,VK_F1);
 }
 static void toggleFxPanel(){
- fxOpen=!fxOpen;int show=fxOpen?SW_SHOW:SW_HIDE;
- ShowWindow(fxPanel,show);ShowWindow(fxTitle,show);ShowWindow(fxHint,show);
- for(int i=0;i<9;i++){ShowWindow(fxLabels[i],show);ShowWindow(fxSliders[i],show);}
+ fxOpen=!fxOpen;fxDragging=false;
  if(fxOpen&&captured)toggleMouse();
  InvalidateRect(wnd,nullptr,FALSE);
 }
-
+static void fxRect(float x,float y,float w,float h,float r,float g,float b,float a){
+ glColor4f(r,g,b,a);glBegin(GL_QUADS);glVertex2f(x,y);glVertex2f(x+w,y);glVertex2f(x+w,y+h);glVertex2f(x,y+h);glEnd();
+}
+static void fxText(float x,float y,const char* text){
+ if(!fxFontBase)return;glColor3f(.88f,.91f,.86f);glRasterPos2f(x,y);glListBase(fxFontBase);glCallLists((GLsizei)std::strlen(text),GL_UNSIGNED_BYTE,text);
+}
+static void drawFxPanel(){
+ if(!fxOpen)return;
+ glPushAttrib(GL_ALL_ATTRIB_BITS);glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+ glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,ww,wh,0,-1,1);
+ glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
+ fxRect(12,12,370,472,.035f,.043f,.047f,.94f);
+ fxRect(12,12,370,34,.10f,.13f,.14f,.98f);
+ fxText(26,34,"PSX IMAGE SETTINGS  [F1 / P]");
+ for(int i=0;i<9;i++){
+  float y=65.0f+i*43.0f;
+  char label[96];std::snprintf(label,sizeof(label),"%s  %d%%",fxNames[i],fxValues[i]);
+  fxText(27,y,label);
+  fxRect(27,y+9,330,7,.13f,.16f,.16f,1.0f);
+  fxRect(27,y+9,330.0f*fxValues[i]/fxMax[i],7,.43f,.57f,.51f,1.0f);
+  float knob=27.0f+330.0f*fxValues[i]/fxMax[i];
+  fxRect(knob-3,y+5,6,15,.88f,.90f,.82f,1.0f);
+ }
+ fxText(27,461,"Drag sliders to tune. Click outside panel to resume.");
+ glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopAttrib();
+}
+static void changeFxFromMouse(int x){
+ if(fxDragIndex<0||fxDragIndex>=9)return;
+ float t=clampf((float)(x-27)/330.0f,0.0f,1.0f);
+ fxValues[fxDragIndex]=(int)(t*fxMax[fxDragIndex]+.5f);
+}
 static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
  switch(m){
  case WM_CLOSE:alive=false;PostQuitMessage(0);return 0;
  case WM_SIZE:ww=std::max(1,(int)LOWORD(l));wh=std::max(1,(int)HIWORD(l));return 0;
- case WM_CTLCOLORSTATIC:{HDC dcx=(HDC)w;SetTextColor(dcx,RGB(225,229,220));SetBkMode(dcx,TRANSPARENT);return (LRESULT)fxBrush;}
- case WM_HSCROLL:
-  for(int i=0;i<9;i++)if((HWND)l==fxSliders[i]){fxValues[i]=(int)SendMessageA(fxSliders[i],TBM_GETPOS,0,0);updateFxLabel(i);return 0;}
-  return 0;
+ case WM_HOTKEY:if(w==1){toggleFxPanel();return 0;}break;
  case WM_KEYDOWN:
-  if(w==VK_F1){if(!(l&(1L<<30)))toggleFxPanel();return 0;}
+  if(w=='P'&&!(l&(1L<<30))){toggleFxPanel();return 0;}
   if(w<256)keys[w]=true;
   if(w==VK_ESCAPE){if(fxOpen)toggleFxPanel();else if(captured)toggleMouse();else alive=false;}
   if(w=='F'&&!captured&&!fxOpen)toggleMouse();
   return 0;
  case WM_KEYUP:if(w<256)keys[w]=false;return 0;
- case WM_LBUTTONDOWN:if(fxOpen)toggleFxPanel();if(!captured)toggleMouse();return 0;
- case WM_MOUSEMOVE:if(captured){int x=GET_X_LPARAM(l),y=GET_Y_LPARAM(l);if(firstMouse){mouseX=x;mouseY=y;firstMouse=false;}int dx=x-mouseX,dy=y-mouseY;mouseX=x;mouseY=y;yaw-=dx*.0022f;pitch=clampf(pitch+dy*.0020f,-1.35f,1.35f);RECT r;GetClientRect(wnd,&r);POINT c{(r.right-r.left)/2,(r.bottom-r.top)/2};ClientToScreen(wnd,&c);SetCursorPos(c.x,c.y);mouseX=(r.right-r.left)/2;mouseY=(r.bottom-r.top)/2;}return 0;
+ case WM_LBUTTONDOWN:
+  if(fxOpen){int x=GET_X_LPARAM(l),y=GET_Y_LPARAM(l);if(x>=20&&x<=365&&y>=72&&y<72+9*43){fxDragIndex=std::min(8,std::max(0,(y-72)/43));fxDragging=true;mouseY=y;changeFxFromMouse(x);}else if(x>382||y>490){toggleFxPanel();toggleMouse();}return 0;}
+  if(!captured)toggleMouse();return 0;
+ case WM_LBUTTONUP:fxDragging=false;fxDragIndex=-1;return 0;
+ case WM_MOUSEMOVE:
+  if(fxOpen&&fxDragging){mouseY=GET_Y_LPARAM(l);changeFxFromMouse(GET_X_LPARAM(l));return 0;}
+  if(captured){int x=GET_X_LPARAM(l),y=GET_Y_LPARAM(l);if(firstMouse){mouseX=x;mouseY=y;firstMouse=false;}int dx=x-mouseX,dy=y-mouseY;mouseX=x;mouseY=y;yaw-=dx*.0022f;pitch=clampf(pitch+dy*.0020f,-1.35f,1.35f);RECT r;GetClientRect(wnd,&r);POINT c{(r.right-r.left)/2,(r.bottom-r.top)/2};ClientToScreen(wnd,&c);SetCursorPos(c.x,c.y);mouseX=(r.right-r.left)/2;mouseY=(r.bottom-r.top)/2;}return 0;
  }
  return DefWindowProcA(h,m,w,l);
 }
@@ -356,7 +375,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
  while(alive){
   MSG msg;while(PeekMessageA(&msg,nullptr,0,0,PM_REMOVE)){if(msg.message==WM_QUIT)alive=false;TranslateMessage(&msg);DispatchMessageA(&msg);}
   LARGE_INTEGER now;QueryPerformanceCounter(&now);float dt=clampf(float(now.QuadPart-lastTime.QuadPart)/float(timerFreq.QuadPart),0,.05f);lastTime=now;
-  update(dt);drawScene(dt);postProcess(dt);SwapBuffers(dc);
+  update(dt);drawScene(dt);postProcess(dt);drawFxPanel();SwapBuffers(dc);
  }
- if(captured)ShowCursor(TRUE);wglMakeCurrent(nullptr,nullptr);wglDeleteContext(rc);ReleaseDC(wnd,dc);return 0;
+ if(captured)ShowCursor(TRUE);UnregisterHotKey(wnd,1);if(fxFontBase)glDeleteLists(fxFontBase,256);wglMakeCurrent(nullptr,nullptr);wglDeleteContext(rc);ReleaseDC(wnd,dc);return 0;
 }
