@@ -117,20 +117,20 @@ static void walls(){
  for(int z=0;z<6;z++)for(int x=0;x<6;x++)box(-5.0f+x*2.0f,.045f,-5.0f+z*2.0f,1.96f,.07f,1.96f);
  glBindTexture(GL_TEXTURE_2D,ceilTex);glColor3f(.91f,.92f,.89f);
  for(int z=0;z<6;z++)for(int x=0;x<6;x++)box(-5.0f+x*2.0f,4.16f,-5.0f+z*2.0f,1.96f,.08f,1.96f);
- // Individual staggered concrete masonry blocks, each mapped to one full 16x16 tile.
+ // Individual near-cubic concrete blocks, offset by half a block every other course.
  glBindTexture(GL_TEXTURE_2D,wallTex);
- for(int row=0;row<6;row++){
-  float cy=.35f+row*.70f,shift=(row&1)?.75f:0.0f;
-  for(int col=-1;col<=8;col++){
-   float center=-5.25f+col*1.5f+shift;
-   float left=std::max(-6.0f,center-.735f),right=std::min(6.0f,center+.735f);
-   float width=right-left-.035f;if(width<.08f)continue;
+ for(int row=0;row<4;row++){
+  float cy=.525f+row*1.05f,shift=(row&1)?.5f:0.0f;
+  for(int col=-1;col<=12;col++){
+   float center=-5.5f+col+shift;
+   float left=std::max(-6.0f,center-.485f),right=std::min(6.0f,center+.485f);
+   float width=right-left-.025f;if(width<.08f)continue;
    float tint=.84f+float((row*7+col*3+80)%5)*.018f;
    glColor3f(tint,tint,tint);float cx=(left+right)*.5f;
-   box(cx,cy,-5.91f,width,.67f,.16f);
-   box(cx,cy, 5.91f,width,.67f,.16f);
-   box(-5.91f,cy,cx,.16f,.67f,width);
-   box( 5.91f,cy,cx,.16f,.67f,width);
+   box(cx,cy,-5.91f,width,1.02f,.18f);
+   box(cx,cy, 5.91f,width,1.02f,.18f);
+   box(-5.91f,cy,cx,.18f,1.02f,width);
+   box( 5.91f,cy,cx,.18f,1.02f,width);
   }
  }
  glDisable(GL_TEXTURE_2D);
