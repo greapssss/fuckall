@@ -50,33 +50,33 @@ static unsigned texHash(int x,int y,int seed){
  h^=h>>16;h*=0x7feb352du;h^=h>>15;h*=0x846ca68bu;h^=h>>16;return h;
 }
 static float texNoise(int x,int y,int seed){return float(texHash(x,y,seed)&65535u)/65535.0f;}
+static float tileNoise(float x,float y,int cell,int seed){
+ float gx=x*cell/16.0f,gy=y*cell/16.0f;
+ int ix=(int)std::floor(gx),iy=(int)std::floor(gy);
+ float fx=gx-ix,fy=gy-iy;fx=fx*fx*(3-2*fx);fy=fy*fy*(3-2*fy);
+ float a=texNoise(ix,iy,seed),b=texNoise(ix+1,iy,seed),c=texNoise(ix,iy+1,seed),d=texNoise(ix+1,iy+1,seed);
+ float u=a+(b-a)*fx,v=c+(d-c)*fx;return u+(v-u)*fy;
+}
 static void makeTexture(GLuint &id,int seed,int kind){
  unsigned char pix[16*16*4];
  for(int y=0;y<16;y++)for(int x=0;x<16;x++){
-  float n=texNoise(x,y,seed),grain=texNoise(x+5,y+9,seed+31);
-  float wave=.5f+.5f*std::sin((x*1.7f+y*.9f+seed)*PI/8.0f)*std::sin((y*1.3f-x*.55f)*PI/8.0f);
-  float aggregate=0.0f;
-  for(int gy=-1;gy<=1;gy++)for(int gx=-1;gx<=1;gx++){
-   int cx=(x/4+gx+4)%4,cy=(y/4+gy+4)%4;
-   float fx=float(cx*4)+1.0f+texNoise(cx,cy,seed+71)*2.0f;
-   float fy=float(cy*4)+1.0f+texNoise(cx,cy,seed+113)*2.0f;
-   float dx=std::fabs(float(x)-fx),dy=std::fabs(float(y)-fy);
-   dx=std::min(dx,16.0f-dx);dy=std::min(dy,16.0f-dy);
-   float d=std::sqrt(dx*dx+dy*dy);
-   aggregate+=std::max(0.0f,1.0f-d*.55f)*.12f;
-  }
-  float crackLine=std::fabs(std::sin((x*1.1f+y*.37f+seed)*PI/8.0f));
-  float crack=(crackLine<.055f && texNoise(x/2,y/2,seed+9)>.52f)?1.0f:0.0f;
-  float pore=(n>.965f)?1.0f:0.0f;
-  float v=.48f+(wave-.5f)*.16f+(n-.5f)*.17f+(grain-.5f)*.09f+aggregate-crack*.20f-pore*.13f;
-  if(kind==1)v-=.10f;
-  if(kind==2)v+=.075f;
-  v=clampf(v,0,1);
-  float warm=kind==1?-.012f:(kind==2?.006f:0.0f);
+  float broad=tileNoise((float)x,(float)y,4,seed);
+  float medium=tileNoise((float)x,(float)y,8,seed+17);
+  float fine=tileNoise((float)x,(float)y,16,seed+43);
+  float grain=texNoise(x,y,seed+97);
+  // Sparse pinholes and tiny aggregate flecks; every lookup wraps at 16x16.
+  float pit=(grain>.965f)?1.0f:0.0f;
+  float fleck=(texNoise(x+7,y+11,seed+131)>.91f)?1.0f:0.0f;
+  float value=.49f+(broad-.5f)*.34f+(medium-.5f)*.19f+(fine-.5f)*.10f
+             +(grain-.5f)*.10f-pit*.17f+fleck*.075f;
+  if(kind==1)value-=.12f;
+  if(kind==2)value+=.055f;
+  value=clampf(value,.08f,.92f);
+  float base=kind==1?79.0f:(kind==2?112.0f:101.0f);
   int i=(y*16+x)*4;
-  pix[i]=(unsigned char)clampf((kind==1?75.0f:kind==2?112.0f:96.0f)+v*43.0f+warm*255.0f,0,255);
-  pix[i+1]=(unsigned char)clampf((kind==1?77.0f:kind==2?113.0f:99.0f)+v*44.0f,0,255);
-  pix[i+2]=(unsigned char)clampf((kind==1?73.0f:kind==2?109.0f:96.0f)+v*42.0f-warm*100.0f,0,255);
+  pix[i]=(unsigned char)clampf(base+value*42.0f+(kind==2?1.0f:0.0f),0,255);
+  pix[i+1]=(unsigned char)clampf(base+(kind==1?-1.0f:kind==2?1.0f:1.0f)+value*43.0f,0,255);
+  pix[i+2]=(unsigned char)clampf(base+(kind==1?-4.0f:kind==2?-2.0f:-3.0f)+value*41.0f,0,255);
   pix[i+3]=255;
  }
  glGenTextures(1,&id);glBindTexture(GL_TEXTURE_2D,id);
@@ -100,14 +100,14 @@ static void box(float x,float y,float z,float sx,float sy,float sz){
  quad(x0,y0,z0,x1,y0,z0,x1,y0,z1,x0,y0,z1,0,-1,0,sx,sz);
  glEnd();
 }
-static void plane(float x0,float z0,float x1,float z1,float y,GLuint tex,float tile){
+static void plane(float x0,float z0,float x1,float z1,float y,GLuint tex,float tile,float ny=1.0f){
  glBindTexture(GL_TEXTURE_2D,tex);glBegin(GL_QUADS);
- quad(x0,y,z0,x1,y,z0,x1,y,z1,x0,y,z1,0,1,0,(x1-x0)*tile,(z1-z0)*tile);glEnd();
+ quad(x0,y,z0,x1,y,z0,x1,y,z1,x0,y,z1,0,ny,0,(x1-x0)*tile,(z1-z0)*tile);glEnd();
 }
 static void walls(){
  glEnable(GL_TEXTURE_2D);glColor3f(1,1,1);
  plane(-6,-6,6,6,0,floorTex,1.35f);
- plane(-6,-6,6,6,4.2f,ceilTex,1.35f);
+ plane(-6,-6,6,6,4.2f,ceilTex,1.35f,-1.0f);
  glBindTexture(GL_TEXTURE_2D,wallTex);glBegin(GL_QUADS);
  quad(-6,0,-6,6,0,-6,6,4.2f,-6,-6,4.2f,-6,0,0,1,2.4f,1.7f);
  quad(6,0,6,-6,0,6,-6,4.2f,6,6,4.2f,6,0,0,-1,2.4f,1.7f);
@@ -174,7 +174,7 @@ static void initPost(){
  LOAD(UseProgram) LOAD(GetUniformLocation) LOAD(Uniform1i) LOAD(Uniform1f) LOAD(Uniform2f) LOAD(ActiveTexture)
 #undef LOAD
  const char*vs="#version 120\nvarying vec2 uv;void main(){uv=gl_MultiTexCoord0.xy;gl_Position=gl_Vertex;}";
- const char*fs="#version 120\nuniform sampler2D scene;uniform sampler2D history;uniform vec2 resolution;uniform float motion;uniform float time;varying vec2 uv;void main(){vec2 p=uv-.5;float r=dot(p,p);float bend=1.0+.10*r;vec2 q=.5+p*bend;float edge=smoothstep(.22,.72,r);float ca=.0015+edge*.004;vec2 dir=normalize(p+vec2(.0001));vec3 c;c.r=texture2D(scene,q+dir*ca).r;c.g=texture2D(scene,q).g;c.b=texture2D(scene,q-dir*ca).b;vec2 px=1.0/resolution;vec3 blur=(texture2D(scene,q+vec2(px.x,0)).rgb+texture2D(scene,q-vec2(px.x,0)).rgb+texture2D(scene,q+vec2(0,px.y)).rgb+texture2D(scene,q-vec2(0,px.y)).rgb)*.25;c=mix(c,blur,edge*.13);vec3 old=texture2D(history,q).rgb;c=mix(c,old,motion*.12);float vign=1.0-smoothstep(.28,.78,r)*.26;c*=vign;float n=fract(sin(dot(gl_FragCoord.xy+vec2(time,time),vec2(12.9898,78.233)))*43758.5453)-.5;c+=n*.018;gl_FragColor=vec4(c,1.0);}";
+ const char*fs="#version 120\nuniform sampler2D scene;uniform sampler2D history;uniform vec2 resolution;uniform float motion;uniform float time;varying vec2 uv;void main(){vec2 p=uv-.5;float r=dot(p,p);float bend=1.0+.025*r;vec2 q=.5+p*bend;float edge=smoothstep(.22,.72,r);float ca=.00008+edge*.00035;vec2 dir=normalize(p+vec2(.0001));vec3 c;c.r=texture2D(scene,q+dir*ca).r;c.g=texture2D(scene,q).g;c.b=texture2D(scene,q-dir*ca).b;vec2 px=1.0/resolution;vec3 blur=(texture2D(scene,q+vec2(px.x,0)).rgb+texture2D(scene,q-vec2(px.x,0)).rgb+texture2D(scene,q+vec2(0,px.y)).rgb+texture2D(scene,q-vec2(0,px.y)).rgb)*.25;c=mix(c,blur,edge*.04);vec3 old=texture2D(history,q).rgb;c=mix(c,old,motion*.12);float vign=1.0-smoothstep(.28,.78,r)*.26;c*=vign;float n=fract(sin(dot(gl_FragCoord.xy+vec2(time,time),vec2(12.9898,78.233)))*43758.5453)-.5;c+=n*.006;gl_FragColor=vec4(c,1.0);}";
  GLuint a=shader(0x8B31,vs),b=shader(0x8B30,fs);if(!a||!b)return;
  postProgram=pCreateProgram();pAttachShader(postProgram,a);pAttachShader(postProgram,b);pLinkProgram(postProgram);GLint ok=0;pGetProgramiv(postProgram,0x8B82,&ok);if(!ok)return;
  glGenTextures(1,&sceneTex);glBindTexture(GL_TEXTURE_2D,sceneTex);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,0x812F);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,0x812F);glTexImage2D(GL_TEXTURE_2D,0,GL_RGB,RW,RH,0,GL_RGB,GL_UNSIGNED_BYTE,nullptr);
@@ -252,14 +252,14 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
  case WM_KEYDOWN:if(w<256)keys[w]=true;if(w==VK_ESCAPE){if(captured)toggleMouse();else alive=false;}if(w=='F'&&!captured)toggleMouse();return 0;
  case WM_KEYUP:if(w<256)keys[w]=false;return 0;
  case WM_LBUTTONDOWN:if(!captured)toggleMouse();return 0;
- case WM_MOUSEMOVE:if(captured){int x=GET_X_LPARAM(l),y=GET_Y_LPARAM(l);if(firstMouse){mouseX=x;mouseY=y;firstMouse=false;}int dx=x-mouseX,dy=y-mouseY;mouseX=x;mouseY=y;yaw-=dx*.0022f;pitch=clampf(pitch+dy*.0020f,-1.35f,1.35f);RECT r;GetClientRect(wnd,&r);POINT c{(r.right-r.left)/2,(r.bottom-r.top)/2};ClientToScreen(wnd,&c);SetCursorPos(c.x,c.y);mouseX=(r.right-r.left)/2;mouseY=(r.bottom-r.top)/2;}return 0;
+ case WM_MOUSEMOVE:if(captured){int x=GET_X_LPARAM(l),y=GET_Y_LPARAM(l);if(firstMouse){mouseX=x;mouseY=y;firstMouse=false;}int dx=x-mouseX,dy=y-mouseY;mouseX=x;mouseY=y;yaw-=dx*.0022f;pitch=clampf(pitch-dy*.0020f,-1.35f,1.35f);RECT r;GetClientRect(wnd,&r);POINT c{(r.right-r.left)/2,(r.bottom-r.top)/2};ClientToScreen(wnd,&c);SetCursorPos(c.x,c.y);mouseX=(r.right-r.left)/2;mouseY=(r.bottom-r.top)/2;}return 0;
  }
  return DefWindowProcA(h,m,w,l);
 }
 static bool initWindow(HINSTANCE inst){
  WNDCLASSA wc{};wc.style=CS_OWNDC;wc.lpfnWndProc=proc;wc.hInstance=inst;wc.lpszClassName="TinyRoomWindow";wc.hCursor=LoadCursor(nullptr,IDC_ARROW);RegisterClassA(&wc);
  RECT r{0,0,1280,720};AdjustWindowRect(&r,WS_OVERLAPPEDWINDOW,FALSE);
- wnd=CreateWindowA(wc.lpszClassName,"TINYROOM // click to capture | WASD move | SHIFT run | F capture | ESC release/quit",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,r.right-r.left,r.bottom-r.top,nullptr,nullptr,inst,nullptr);if(!wnd)return false;
+ wnd=CreateWindowA(wc.lpszClassName,"TINYROOM // WASD move | mouse look | SHIFT run | F capture | ESC release/quit",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,r.right-r.left,r.bottom-r.top,nullptr,nullptr,inst,nullptr);if(!wnd)return false;
  dc=GetDC(wnd);PIXELFORMATDESCRIPTOR pfd{sizeof(pfd),1,PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER,PFD_TYPE_RGBA,24,0,0,0,0,0,0,0,0,0,0,0,0,24,8,0,PFD_MAIN_PLANE,0,0,0,0};
  int pf=ChoosePixelFormat(dc,&pfd);if(!pf||!SetPixelFormat(dc,pf,&pfd))return false;
  rc=wglCreateContext(dc);if(!rc||!wglMakeCurrent(dc,rc))return false;
