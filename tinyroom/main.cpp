@@ -101,27 +101,46 @@ static void plane(float x0,float z0,float x1,float z1,float y,GLuint tex,float t
  quad(x0,y,z0,x1,y,z0,x1,y,z1,x0,y,z1,0,ny,0,(x1-x0)*tile,(z1-z0)*tile);glEnd();
 }
 static void walls(){
- glEnable(GL_TEXTURE_2D);glColor3f(1,1,1);
- plane(-6,-6,6,6,0,floorTex,1.35f);
- plane(-6,-6,6,6,4.2f,ceilTex,1.35f,-1.0f);
+ glEnable(GL_TEXTURE_2D);
+ // Base concrete/mortar remains visible through the narrow joints.
+ glColor3f(.42f,.43f,.41f);
+ plane(-6,-6,6,6,0,floorTex,1.0f);
+ plane(-6,-6,6,6,4.2f,ceilTex,1.0f,-1.0f);
  glBindTexture(GL_TEXTURE_2D,wallTex);glBegin(GL_QUADS);
- quad(-6,0,-6,6,0,-6,6,4.2f,-6,-6,4.2f,-6,0,0,1,2.4f,1.7f);
- quad(6,0,6,-6,0,6,-6,4.2f,6,6,4.2f,6,0,0,-1,2.4f,1.7f);
- quad(-6,0,6,-6,0,-6,-6,4.2f,-6,-6,4.2f,6,1,0,0,2.4f,1.7f);
- quad(6,0,-6,6,0,6,6,4.2f,6,6,4.2f,-6,-1,0,0,2.4f,1.7f);
- glEnd();glDisable(GL_TEXTURE_2D);
- // Restrained architectural panel joints: continuous, low-contrast seams rather than scattered scratches.
- glDisable(GL_LIGHTING);glColor3f(.34f,.35f,.33f);glLineWidth(1);
- glBegin(GL_LINES);
- glVertex3f(-5.985f,2.1f,-5.985f);glVertex3f(5.985f,2.1f,-5.985f);
- glVertex3f(5.985f,2.1f,-5.985f);glVertex3f(5.985f,2.1f,5.985f);
- for(int x=-4;x<=4;x+=4){
-  glVertex3f((float)x,.02f,-5.985f);glVertex3f((float)x,4.18f,-5.985f);
-  glVertex3f(5.985f,.02f,(float)x);glVertex3f(5.985f,4.18f,(float)x);
+ quad(-6,0,-6,6,0,-6,6,4.2f,-6,-6,4.2f,-6,0,0,1,8,6);
+ quad(6,0,6,-6,0,6,-6,4.2f,6,6,4.2f,6,0,0,-1,8,6);
+ quad(-6,0,6,-6,0,-6,-6,4.2f,-6,-6,4.2f,6,1,0,0,8,6);
+ quad(6,0,-6,6,0,6,6,4.2f,6,6,4.2f,-6,-1,0,0,8,6);
+ glEnd();
+ // Floor/ceiling slabs in a 2m grid.
+ glBindTexture(GL_TEXTURE_2D,floorTex);glColor3f(.84f,.85f,.82f);
+ for(int z=0;z<6;z++)for(int x=0;x<6;x++)box(-5.0f+x*2.0f,.045f,-5.0f+z*2.0f,1.96f,.07f,1.96f);
+ glBindTexture(GL_TEXTURE_2D,ceilTex);glColor3f(.91f,.92f,.89f);
+ for(int z=0;z<6;z++)for(int x=0;x<6;x++)box(-5.0f+x*2.0f,4.16f,-5.0f+z*2.0f,1.96f,.08f,1.96f);
+ // Individual staggered concrete masonry blocks, each mapped to one full 16x16 tile.
+ glBindTexture(GL_TEXTURE_2D,wallTex);
+ for(int row=0;row<6;row++){
+  float cy=.35f+row*.70f,shift=(row&1)?.75f:0.0f;
+  for(int col=-1;col<=8;col++){
+   float center=-5.25f+col*1.5f+shift;
+   float left=std::max(-6.0f,center-.735f),right=std::min(6.0f,center+.735f);
+   float width=right-left-.035f;if(width<.08f)continue;
+   float tint=.84f+float((row*7+col*3+80)%5)*.018f;
+   glColor3f(tint,tint,tint);float cx=(left+right)*.5f;
+   box(cx,cy,-5.91f,width,.67f,.16f);
+   box(cx,cy, 5.91f,width,.67f,.16f);
+   box(-5.91f,cy,cx,.16f,.67f,width);
+   box( 5.91f,cy,cx,.16f,.67f,width);
+  }
  }
- glEnd();glEnable(GL_LIGHTING);
- // Ceiling fixtures.
- for(int i=0;i<3;i++){float x=(i-1)*3.3f;glPushMatrix();glTranslatef(x,4.13f,-.5f);glDisable(GL_LIGHTING);glColor3f(.75f,.78f,.73f);glBegin(GL_QUADS);glVertex3f(-.48f,0,-.18f);glVertex3f(.48f,0,-.18f);glVertex3f(.48f,0,.18f);glVertex3f(-.48f,0,.18f);glEnd();glEnable(GL_LIGHTING);glPopMatrix();}
+ glDisable(GL_TEXTURE_2D);
+ // Keep the three original ceiling lights.
+ for(int i=0;i<3;i++){
+  float x=(i-1)*3.3f;glPushMatrix();glTranslatef(x,4.105f,-.5f);
+  glDisable(GL_LIGHTING);glColor3f(.92f,.88f,.72f);
+  glBegin(GL_QUADS);glVertex3f(-.48f,0,-.18f);glVertex3f(.48f,0,-.18f);glVertex3f(.48f,0,.18f);glVertex3f(-.48f,0,.18f);glEnd();
+  glEnable(GL_LIGHTING);glPopMatrix();
+ }
 }
 static void shadowDisc(float x,float z,float rx,float rz,float alpha){
  glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
@@ -141,13 +160,26 @@ static void castBoxShadow(float x,float z,float sx,float topY,float sz,float lx,
  }
 }
 static void props(){
- // Procedural architectural blockouts; no imported meshes or model files.
- glBindTexture(GL_TEXTURE_2D,wallTex);glEnable(GL_TEXTURE_2D);glColor3f(.75f,.77f,.74f);
- box(-3.85f,1.0f,-2.0f,.35f,2.0f,1.3f);box(3.85f,1.0f,2.2f,.35f,2.0f,1.3f);
+ glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,wallTex);glColor3f(.86f,.87f,.84f);
+ box(-3.85f,1.0f,-2.0f,.35f,2.0f,1.3f);
+ box( 3.85f,1.0f, 2.2f,.35f,2.0f,1.3f);
  glDisable(GL_TEXTURE_2D);
- shadowDisc(-3.5f,-2.0f,.9f,.8f,.42f);shadowDisc(3.3f,2.2f,.9f,.8f,.42f);
- glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);
- for(int i=0;i<3;i++){float lx=(i-1)*3.3f;castBoxShadow(-3.85f,-2.0f,.35f,2.0f,1.3f,lx,3.8f,-.5f);castBoxShadow(3.85f,2.2f,.35f,2.0f,1.3f,lx,3.8f,-.5f);}
+ // Compact elongated workbench: warm thick top, four dark legs and a stretcher.
+ glDisable(GL_LIGHTING);glColor3f(.34f,.23f,.14f);
+ box(0,.94f,-2.75f,2.0f,.14f,.88f);
+ glColor3f(.16f,.18f,.18f);
+ for(int sx=-1;sx<=1;sx+=2)for(int sz=-1;sz<=1;sz+=2)
+  box(sx*.82f,.46f,-2.75f+sz*.32f,.11f,.86f,.11f);
+ box(0,.40f,-2.75f,1.68f,.09f,.08f);
+ glEnable(GL_LIGHTING);
+ glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);
+ glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);
+ for(int i=0;i<3;i++){
+  float lx=(i-1)*3.3f;
+  castBoxShadow(-3.85f,-2.0f,.35f,2.0f,1.3f,lx,3.8f,-.5f);
+  castBoxShadow(3.85f,2.2f,.35f,2.0f,1.3f,lx,3.8f,-.5f);
+  castBoxShadow(0,-2.75f,2.0f,1.0f,.88f,lx,3.8f,-.5f);
+ }
  glDepthMask(GL_TRUE);glDisable(GL_BLEND);glEnable(GL_LIGHTING);
 }
 static void setupLights(){
