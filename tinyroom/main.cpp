@@ -6,6 +6,8 @@
 #include <cmath>
 #include <cstring>
 #include <algorithm>
+#include <cstdio>
+#include <commctrl.h>
 
 #pragma comment(lib,"opengl32.lib")
 #pragma comment(lib,"user32.lib")
@@ -38,6 +40,12 @@ static bool loadGL(void**p,const char*n){*p=(void*)wglGetProcAddress(n);return *
 static constexpr GLenum FBO=0x8D40,COLOR0=0x8CE0,DEPTH=0x8D00,RENDERBUFFER=0x8D41,DEPTH24=0x81A6;
 static GLuint fbo=0,sceneTex=0,depthBuf=0,postProgram=0,oldTex=0;
 static bool postOK=false;
+static int fxValues[9]={55,24,58,68,30,22,20,115,25};
+static const char* fxNames[9]={"Pixelation","Chromatic aberration","Ordered dithering","Color depth","Vignette","Lens distortion","Film grain","Saturation","Motion blur"};
+static const int fxMax[9]={100,100,100,100,100,100,100,200,100};
+static HWND fxPanel=nullptr,fxLabels[9]{},fxSliders[9]{},fxTitle=nullptr,fxHint=nullptr;
+static HBRUSH fxBrush=nullptr;
+static bool fxOpen=false;
 
 static float clampf(float x,float a,float b){return std::max(a,std::min(b,x));}
 static float smooth(float a,float b,float x){float t=clampf((x-a)/(b-a),0,1);return t*t*(3-2*t);}
@@ -49,34 +57,21 @@ static unsigned texHash(int x,int y,int seed){
  unsigned h=(unsigned)(x*0x45d9f3b+y*0x119de1f3+seed*0x3449);
  h^=h>>16;h*=0x7feb352du;h^=h>>15;h*=0x846ca68bu;h^=h>>16;return h;
 }
-static float texNoise(int x,int y,int seed){return float(texHash(x,y,seed)&65535u)/65535.0f;}
-static float tileNoise(float x,float y,int cell,int seed){
- float gx=x*cell/16.0f,gy=y*cell/16.0f;
- int ix=(int)std::floor(gx),iy=(int)std::floor(gy);
- float fx=gx-ix,fy=gy-iy;fx=fx*fx*(3-2*fx);fy=fy*fy*(3-2*fy);
- float a=texNoise(ix,iy,seed),b=texNoise(ix+1,iy,seed),c=texNoise(ix,iy+1,seed),d=texNoise(ix+1,iy+1,seed);
- float u=a+(b-a)*fx,v=c+(d-c)*fx;return u+(v-u)*fy;
-}
 static void makeTexture(GLuint &id,int seed,int kind){
+ // Actual 16x16 texels: restrained concrete grain, tiny pores and sparse aggregate.
  unsigned char pix[16*16*4];
+ const int bases[3]={121,108,128};
  for(int y=0;y<16;y++)for(int x=0;x<16;x++){
-  float broad=tileNoise((float)x,(float)y,4,seed);
-  float medium=tileNoise((float)x,(float)y,8,seed+17);
-  float fine=tileNoise((float)x,(float)y,16,seed+43);
-  float grain=texNoise(x,y,seed+97);
-  // Sparse pinholes and tiny aggregate flecks; every lookup wraps at 16x16.
-  float pit=(grain>.965f)?1.0f:0.0f;
-  float fleck=(texNoise(x+7,y+11,seed+131)>.91f)?1.0f:0.0f;
-  float value=.49f+(broad-.5f)*.34f+(medium-.5f)*.19f+(fine-.5f)*.10f
-             +(grain-.5f)*.10f-pit*.17f+fleck*.075f;
-  if(kind==1)value-=.12f;
-  if(kind==2)value+=.055f;
-  value=clampf(value,.08f,.92f);
-  float base=kind==1?79.0f:(kind==2?112.0f:101.0f);
-  int i=(y*16+x)*4;
-  pix[i]=(unsigned char)clampf(base+value*42.0f+(kind==2?1.0f:0.0f),0,255);
-  pix[i+1]=(unsigned char)clampf(base+(kind==1?-1.0f:kind==2?1.0f:1.0f)+value*43.0f,0,255);
-  pix[i+2]=(unsigned char)clampf(base+(kind==1?-4.0f:kind==2?-2.0f:-3.0f)+value*41.0f,0,255);
+  unsigned h=texHash(x,y,seed),h2=texHash(x+5,y+11,seed+43),h3=texHash(x+9,y+3,seed+97);
+  int shade=bases[kind]+int(h%11u)-5;
+  if((h2%37u)==0u)shade-=9;
+  if((h3%53u)==0u)shade+=6;
+  if((h%127u)==0u)shade-=17;
+  shade=std::max(72,std::min(154,shade));
+  int i=(y*16+x)*4,warm=kind==1?-2:(kind==2?1:0);
+  pix[i]=(unsigned char)shade;
+  pix[i+1]=(unsigned char)std::max(0,std::min(255,shade+1+warm));
+  pix[i+2]=(unsigned char)std::max(0,std::min(255,shade-2+warm));
   pix[i+3]=255;
  }
  glGenTextures(1,&id);glBindTexture(GL_TEXTURE_2D,id);
@@ -92,12 +87,13 @@ static void quad(float ax,float ay,float az,float bx,float by,float bz,float cx,
 static void box(float x,float y,float z,float sx,float sy,float sz){
  float x0=x-sx*.5f,x1=x+sx*.5f,y0=y-sy*.5f,y1=y+sy*.5f,z0=z-sz*.5f,z1=z+sz*.5f;
  glBegin(GL_QUADS);
- quad(x0,y0,z1,x1,y0,z1,x1,y1,z1,x0,y1,z1,0,0,1,sx,sy);
- quad(x1,y0,z0,x0,y0,z0,x0,y1,z0,x1,y1,z0,0,0,-1,sx,sy);
- quad(x0,y0,z0,x0,y0,z1,x0,y1,z1,x0,y1,z0,-1,0,0,sz,sy);
- quad(x1,y0,z1,x1,y0,z0,x1,y1,z0,x1,y1,z1,1,0,0,sz,sy);
- quad(x0,y1,z1,x1,y1,z1,x1,y1,z0,x0,y1,z0,0,1,0,sx,sz);
- quad(x0,y0,z0,x1,y0,z0,x1,y0,z1,x0,y0,z1,0,-1,0,sx,sz);
+ // Each cuboid face receives the complete 16x16 concrete tile.
+ quad(x0,y0,z1,x1,y0,z1,x1,y1,z1,x0,y1,z1,0,0,1,1,1);
+ quad(x1,y0,z0,x0,y0,z0,x0,y1,z0,x1,y1,z0,0,0,-1,1,1);
+ quad(x0,y0,z0,x0,y0,z1,x0,y1,z1,x0,y1,z0,-1,0,0,1,1);
+ quad(x1,y0,z1,x1,y0,z0,x1,y1,z0,x1,y1,z1,1,0,0,1,1);
+ quad(x0,y1,z1,x1,y1,z1,x1,y1,z0,x0,y1,z0,0,1,0,1,1);
+ quad(x0,y0,z0,x1,y0,z0,x1,y0,z1,x0,y0,z1,0,-1,0,1,1);
  glEnd();
 }
 static void plane(float x0,float z0,float x1,float z1,float y,GLuint tex,float tile,float ny=1.0f){
