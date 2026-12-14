@@ -2427,7 +2427,8 @@ void main(){
 // Animal-Crossing style lighting: bright pastel hemisphere light, soft sun ramp, lavender shadows,
 // warm lamp glow at night, soft PCF shadows and a gentle fresnel glow on silhouettes.
 static const char* LIT_FS=R"GLSL(#version 120
-uniform sampler2D uShadow,uShadow2,uAlbedo;
+uniform sampler2DShadow uShadow,uShadow2;
+uniform sampler2D uAlbedo;
 uniform int uMode,uUseShadow;
 uniform vec3 uLightDir,uUp,uFogCol;
 uniform float uFogDen,uTime,uShadowTexel,uDaylight,uWarmth;
@@ -2467,21 +2468,11 @@ float furLayer(vec2 c,float s,float seed,out float tone){
  }
  return best;
 }
-float shadowCmp(vec2 uv,float z){return (z<=texture2D(uShadow,uv).r)?1.0:0.0;}
-float shadowCmp2(vec2 uv,float z){return (z<=texture2D(uShadow2,uv).r)?1.0:0.0;}
-float shadowTapN(vec2 uv,float z){
- vec2 t=uv/uShadowTexel-0.5;vec2 f=fract(t);vec2 b=(floor(t)+0.5)*uShadowTexel;
- float a=shadowCmp2(b,z),bb=shadowCmp2(b+vec2(uShadowTexel,0.0),z);
- float c=shadowCmp2(b+vec2(0.0,uShadowTexel),z),d=shadowCmp2(b+vec2(uShadowTexel),z);
- return mix(mix(a,bb,f.x),mix(c,d,f.x),f.y);
-}
-// bilinear-filtered depth compare: removes the stair-stepped texel edges of a plain PCF tap
-float shadowTap(vec2 uv,float z){
- vec2 t=uv/uShadowTexel-0.5;vec2 f=fract(t);vec2 b=(floor(t)+0.5)*uShadowTexel;
- float a=shadowCmp(b,z),bb=shadowCmp(b+vec2(uShadowTexel,0.0),z);
- float c=shadowCmp(b+vec2(0.0,uShadowTexel),z),d=shadowCmp(b+vec2(uShadowTexel),z);
- return mix(mix(a,bb,f.x),mix(c,d,f.x),f.y);
-}
+// OpenGL's filtered depth comparison performs the same 2x2 PCF operation in the texture unit.
+// Keeping the four Poisson offsets below preserves the soft penumbra while avoiding 4 shader
+// texture reads for every individual PCF tap.
+float shadowTapN(vec2 uv,float z){return shadow2D(uShadow2,vec3(uv,z)).r;}
+float shadowTap(vec2 uv,float z){return shadow2D(uShadow,vec3(uv,z)).r;}
 float shadowFar(float ndl){
  vec3 q=vShadow2.xyz/vShadow2.w*0.5+0.5;
  if(q.x<=0.0||q.x>=1.0||q.y<=0.0||q.y>=1.0||q.z>=1.0)return 1.0;
@@ -3371,19 +3362,19 @@ GLfloat lightVP[16],lightVP2[16];
  SHADOW_HALF=std::clamp(cameraViewH*1.6f,15.0f,28.0f); // near cascade follows the zoom: close-ups get finer texels
  buildLight(SHADOW_HALF,40.0f,90.0f,lightVP);
  buildLight(SHADOW_FAR_HALF,70.0f,150.0f,lightVP2);
-  // Cache the world-space shadow maps. They are refreshed only after meaningful camera/sun movement;
- // the cached light matrices stay paired with the cached depth textures between updates.
+  // Cache the world-space shadow maps. The generous travel / sun-angle thresholds avoid rebuilding
+ // both 2048px cascades every fraction of a second; each map remains paired with its cached matrix.
  const float nearMoveX=camX-nearShadowX,nearMoveZ=camZ-nearShadowZ;
  const float nearSunDX=sx-nearSunX,nearSunDY=sy-nearSunY,nearSunDZ=sz-nearSunZ;
  const float farMoveX=camX-farShadowX,farMoveZ=camZ-farShadowZ;
  const float farSunDX=sx-farSunX,farSunDY=sy-farSunY,farSunDZ=sz-farSunZ;
  bool refreshNear=shadowsOn&&(!shadowNearValid||!shadowCacheWasEnabled||
-  nearMoveX*nearMoveX+nearMoveZ*nearMoveZ>0.30f*0.30f||
+  nearMoveX*nearMoveX+nearMoveZ*nearMoveZ>0.85f*0.85f||
   std::fabs(tgtY-nearShadowY)>0.22f||std::fabs(SHADOW_HALF-nearShadowHalf)>0.20f||
-  nearSunDX*nearSunDX+nearSunDY*nearSunDY+nearSunDZ*nearSunDZ>0.0012f*0.0012f);
+  nearSunDX*nearSunDX+nearSunDY*nearSunDY+nearSunDZ*nearSunDZ>0.0060f*0.0060f);
  bool refreshFar=shadowFbo2&&shadowsOn&&(!shadowFarValid||!shadowCacheWasEnabled||
-  farMoveX*farMoveX+farMoveZ*farMoveZ>2.2f*2.2f||
-  farSunDX*farSunDX+farSunDY*farSunDY+farSunDZ*farSunDZ>0.0045f*0.0045f);
+  farMoveX*farMoveX+farMoveZ*farMoveZ>6.0f*6.0f||
+  farSunDX*farSunDX+farSunDY*farSunDY+farSunDZ*farSunDZ>0.015f*0.015f);
  if(!shadowsOn)shadowCacheWasEnabled=false;else shadowCacheWasEnabled=true;
  if(shadowsOn&&!refreshNear&&shadowNearValid)memcpy(lightVP,cachedShadowVP,sizeof(lightVP));
  if(shadowsOn&&!refreshFar&&shadowFarValid)memcpy(lightVP2,cachedShadowVP2,sizeof(lightVP2));
@@ -3685,19 +3676,21 @@ static void initRenderer(){
    furLocSc=pGetUniformLocation(progLit,"uFurSc");furLocSeed=pGetUniformLocation(progLit,"uFurSeed");
    pGenFramebuffers(1,&shadowFbo);glGenTextures(1,&shadowTex);glBindTexture(GL_TEXTURE_2D,shadowTex);
    glTexImage2D(GL_TEXTURE_2D,0,K_DEPTH24,SHADOW_SIZE,SHADOW_SIZE,0,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,nullptr);
-   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,0x812D);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,0x812D);
    const GLfloat shadowBorder[4]={1.0f,1.0f,1.0f,1.0f};glTexParameterfv(GL_TEXTURE_2D,0x1004,shadowBorder);
-   glTexParameteri(GL_TEXTURE_2D,0x884C,0);
+   glTexParameteri(GL_TEXTURE_2D,0x884C,0x884E); // GL_TEXTURE_COMPARE_MODE = GL_COMPARE_R_TO_TEXTURE
+   glTexParameteri(GL_TEXTURE_2D,0x884D,GL_LEQUAL); // GL_TEXTURE_COMPARE_FUNC
    pBindFramebuffer(K_FB,shadowFbo);glDrawBuffer(GL_NONE);glReadBuffer(GL_NONE);
    pFramebufferTexture2D(K_FB,K_DEPTH_ATT,GL_TEXTURE_2D,shadowTex,0);
    fancy=pCheckFramebufferStatus(K_FB)==K_FB_OK;pBindFramebuffer(K_FB,0);
    if(fancy){
     pGenFramebuffers(1,&shadowFbo2);glGenTextures(1,&shadowTex2);glBindTexture(GL_TEXTURE_2D,shadowTex2);
     glTexImage2D(GL_TEXTURE_2D,0,K_DEPTH24,SHADOW_SIZE,SHADOW_SIZE,0,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,nullptr);
-    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,0x812D);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,0x812D);
-    const GLfloat sb2[4]={1.0f,1.0f,1.0f,1.0f};glTexParameterfv(GL_TEXTURE_2D,0x1004,sb2);glTexParameteri(GL_TEXTURE_2D,0x884C,0);
+    const GLfloat sb2[4]={1.0f,1.0f,1.0f,1.0f};glTexParameterfv(GL_TEXTURE_2D,0x1004,sb2);
+    glTexParameteri(GL_TEXTURE_2D,0x884C,0x884E);glTexParameteri(GL_TEXTURE_2D,0x884D,GL_LEQUAL);
     pBindFramebuffer(K_FB,shadowFbo2);glDrawBuffer(GL_NONE);glReadBuffer(GL_NONE);
     pFramebufferTexture2D(K_FB,K_DEPTH_ATT,GL_TEXTURE_2D,shadowTex2,0);
     if(pCheckFramebufferStatus(K_FB)!=K_FB_OK){shadowFbo2=0;}
