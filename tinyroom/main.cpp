@@ -31,7 +31,7 @@ typedef char GLchar;
  X(GLuint,CreateProgram,(void)) X(void,AttachShader,(GLuint,GLuint)) X(void,LinkProgram,(GLuint)) \
  X(void,GetProgramiv,(GLuint,GLenum,GLint*)) X(void,GetProgramInfoLog,(GLuint,GLsizei,GLsizei*,GLchar*)) \
  X(void,UseProgram,(GLuint)) X(GLint,GetUniformLocation,(GLuint,const GLchar*)) \
- X(void,Uniform1i,(GLint,GLint)) X(void,Uniform1f,(GLint,GLfloat)) X(void,Uniform2f,(GLint,GLfloat,GLfloat))
+ X(void,Uniform1i,(GLint,GLint)) X(void,Uniform1f,(GLint,GLfloat)) X(void,Uniform2f,(GLint,GLfloat,GLfloat)) X(void,ActiveTexture,(GLenum))
 #define DECL(ret,name,args) static ret (APIENTRY *p##name) args=nullptr;
 GLFN(DECL)
 static bool loadGL(void**p,const char*n){*p=(void*)wglGetProcAddress(n);return *p&&*p!=(void*)1&&*p!=(void*)2&&*p!=(void*)3&&*p!=(void*)-1;}
@@ -136,10 +136,10 @@ static void initPost(){
  LOAD(GenRenderbuffers) LOAD(BindRenderbuffer) LOAD(RenderbufferStorage) LOAD(FramebufferRenderbuffer)
  LOAD(CreateShader) LOAD(ShaderSource) LOAD(CompileShader) LOAD(GetShaderiv) LOAD(GetShaderInfoLog)
  LOAD(CreateProgram) LOAD(AttachShader) LOAD(LinkProgram) LOAD(GetProgramiv) LOAD(GetProgramInfoLog)
- LOAD(UseProgram) LOAD(GetUniformLocation) LOAD(Uniform1i) LOAD(Uniform1f) LOAD(Uniform2f)
+ LOAD(UseProgram) LOAD(GetUniformLocation) LOAD(Uniform1i) LOAD(Uniform1f) LOAD(Uniform2f) LOAD(ActiveTexture)
 #undef LOAD
  const char*vs="#version 120\nvarying vec2 uv;void main(){uv=gl_MultiTexCoord0.xy;gl_Position=gl_Vertex;}";
- const char*fs="#version 120\nuniform sampler2D scene;uniform sampler2D history;uniform vec2 resolution;uniform float motion;uniform float time;varying vec2 uv;void main(){vec2 p=uv-.5;float r=dot(p,p);float bend=1.0+.10*r;vec2 q=.5+p*bend;float edge=smoothstep(.22,.72,r);float ca=.0015+edge*.004;vec2 dir=normalize(p+vec2(.0001));vec3 c;c.r=texture2D(scene,q+dir*ca).r;c.g=texture2D(scene,q).g;c.b=texture2D(scene,q-dir*ca).b;vec2 px=1.0/resolution;vec3 blur=(texture2D(scene,q+vec2(px.x,0)).rgb+texture2D(scene,q-vec2(px.x,0)).rgb+texture2D(scene,q+vec2(0,px.y)).rgb+texture2D(scene,q-vec2(0,px.y)).rgb)*.25;c=mix(c,blur,edge*.13);vec3 old=texture2D(history,q).rgb;c=mix(c,old,motion*.12);float vign=1.0-smoothstep(.28,.78,r)*.26;c*=vign;float n=fract(sin(dot(gl_FragCoord.xy+time,vec2(12.9898,78.233)))*43758.5453)-.5;c+=n*.018;gl_FragColor=vec4(c,1.0);}";
+ const char*fs="#version 120\nuniform sampler2D scene;uniform sampler2D history;uniform vec2 resolution;uniform float motion;uniform float time;varying vec2 uv;void main(){vec2 p=uv-.5;float r=dot(p,p);float bend=1.0+.10*r;vec2 q=.5+p*bend;float edge=smoothstep(.22,.72,r);float ca=.0015+edge*.004;vec2 dir=normalize(p+vec2(.0001));vec3 c;c.r=texture2D(scene,q+dir*ca).r;c.g=texture2D(scene,q).g;c.b=texture2D(scene,q-dir*ca).b;vec2 px=1.0/resolution;vec3 blur=(texture2D(scene,q+vec2(px.x,0)).rgb+texture2D(scene,q-vec2(px.x,0)).rgb+texture2D(scene,q+vec2(0,px.y)).rgb+texture2D(scene,q-vec2(0,px.y)).rgb)*.25;c=mix(c,blur,edge*.13);vec3 old=texture2D(history,q).rgb;c=mix(c,old,motion*.12);float vign=1.0-smoothstep(.28,.78,r)*.26;c*=vign;float n=fract(sin(dot(gl_FragCoord.xy+vec2(time,time),vec2(12.9898,78.233)))*43758.5453)-.5;c+=n*.018;gl_FragColor=vec4(c,1.0);}";
  GLuint a=shader(0x8B31,vs),b=shader(0x8B30,fs);if(!a||!b)return;
  postProgram=pCreateProgram();pAttachShader(postProgram,a);pAttachShader(postProgram,b);pLinkProgram(postProgram);GLint ok=0;pGetProgramiv(postProgram,0x8B82,&ok);if(!ok)return;
  glGenTextures(1,&sceneTex);glBindTexture(GL_TEXTURE_2D,sceneTex);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexImage2D(GL_TEXTURE_2D,0,GL_RGB,RW,RH,0,GL_RGB,GL_UNSIGNED_BYTE,nullptr);
@@ -152,7 +152,7 @@ static void perspective(float fov,float aspect,float n,float f){
  float top=n*std::tan(fov*PI/360.0f),right=top*aspect;glFrustum(-right,right,-top,top,n,f);
 }
 static void drawScene(float dt){
- if(postOK)pBindFramebuffer(FBO,fbo);else glBindFramebufferEXT(0x8D40,0);
+ if(postOK)pBindFramebuffer(FBO,fbo);else {}
  glViewport(0,0,postOK?RW:ww,postOK?RH:wh);glClearColor(.055f,.065f,.062f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  glMatrixMode(GL_PROJECTION);glLoadIdentity();perspective(82.0f,float(postOK?RW:ww)/float(postOK?RH:wh),.05f,40);
  glMatrixMode(GL_MODELVIEW);glLoadIdentity();
@@ -169,8 +169,8 @@ static void drawScene(float dt){
 static void postProcess(float dt){
  glViewport(0,0,ww,wh);glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);
  if(postOK){
-  pUseProgram(postProgram);glActiveTexture(0x84C0);glBindTexture(GL_TEXTURE_2D,sceneTex);pUniform1i(pGetUniformLocation(postProgram,"scene"),0);
-  glActiveTexture(0x84C1);glBindTexture(GL_TEXTURE_2D,oldTex);pUniform1i(pGetUniformLocation(postProgram,"history"),1);
+  pUseProgram(postProgram);pActiveTexture(0x84C0);glBindTexture(GL_TEXTURE_2D,sceneTex);pUniform1i(pGetUniformLocation(postProgram,"scene"),0);
+  pActiveTexture(0x84C1);glBindTexture(GL_TEXTURE_2D,oldTex);pUniform1i(pGetUniformLocation(postProgram,"history"),1);
   glActiveTexture(0x84C0);pUniform2f(pGetUniformLocation(postProgram,"resolution"),(float)RW,(float)RH);
   pUniform1f(pGetUniformLocation(postProgram,"motion"),clampf(std::fabs(velX)+std::fabs(velZ),0,1));
   pUniform1f(pGetUniformLocation(postProgram,"time"),clockSec);
@@ -231,7 +231,7 @@ static bool initWindow(HINSTANCE inst){
 int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
  if(!initWindow(inst))return 1;
  makeTexture(wallTex,13,0);makeTexture(floorTex,29,1);makeTexture(ceilTex,51,2);initPost();
- glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glEnable(GL_CULL_FACE);glCullFace(GL_BACK);glClearDepth(1);
+ glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDisable(GL_CULL_FACE);glClearDepth(1);
  QueryPerformanceFrequency(&timerFreq);QueryPerformanceCounter(&lastTime);
  while(alive){
   MSG msg;while(PeekMessageA(&msg,nullptr,0,0,PM_REMOVE)){if(msg.message==WM_QUIT)alive=false;TranslateMessage(&msg);DispatchMessageA(&msg);}
