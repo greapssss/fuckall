@@ -155,21 +155,21 @@ static void castBoxShadow(float x,float z,float sx,float topY,float sz,float lx,
  // Several translucent silhouettes approximate a soft penumbra without a shadow-map dependency.
  for(int layer=5;layer>=0;--layer){
   float expand=1.0f+layer*.075f,alpha=.018f+(5-layer)*.006f;
-  glColor4f(.008f,.010f,.011f,alpha);glBegin(GL_TRIANGLE_FAN);glVertex3f(cx,.022f,cz);
-  for(int i=0;i<=4;i++){int k=i&3;glVertex3f(cx+(qx[k]-cx)*expand,.022f,cz+(qz[k]-cz)*expand);}glEnd();
+  glColor4f(.008f,.010f,.011f,alpha);glBegin(GL_TRIANGLE_FAN);glVertex3f(cx,.082f,cz);
+  for(int i=0;i<=4;i++){int k=i&3;glVertex3f(cx+(qx[k]-cx)*expand,.082f,cz+(qz[k]-cz)*expand);}glEnd();
  }
 }
 static void props(){
  glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,wallTex);glColor3f(.86f,.87f,.84f);
- box(-3.85f,1.0f,-2.0f,.35f,2.0f,1.3f);
- box( 3.85f,1.0f, 2.2f,.35f,2.0f,1.3f);
+ box(-3.85f,1.04f,-2.0f,.35f,2.0f,1.3f);
+ box( 3.85f,1.04f, 2.2f,.35f,2.0f,1.3f);
  glDisable(GL_TEXTURE_2D);
  // Compact elongated workbench: warm thick top, four dark legs and a stretcher.
  glDisable(GL_LIGHTING);glColor3f(.34f,.23f,.14f);
  box(0,.94f,-2.75f,2.0f,.14f,.88f);
  glColor3f(.16f,.18f,.18f);
  for(int sx=-1;sx<=1;sx+=2)for(int sz=-1;sz<=1;sz+=2)
-  box(sx*.82f,.46f,-2.75f+sz*.32f,.11f,.86f,.11f);
+  box(sx*.82f,.50f,-2.75f+sz*.32f,.11f,.86f,.11f);
  box(0,.40f,-2.75f,1.68f,.09f,.08f);
  glEnable(GL_LIGHTING);
  glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);
