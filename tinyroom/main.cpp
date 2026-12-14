@@ -206,7 +206,7 @@ static void initPost(){
  LOAD(UseProgram) LOAD(GetUniformLocation) LOAD(Uniform1i) LOAD(Uniform1f) LOAD(Uniform2f) LOAD(ActiveTexture)
 #undef LOAD
  const char*vs="#version 120\nvarying vec2 uv;void main(){uv=gl_MultiTexCoord0.xy;gl_Position=gl_Vertex;}";
- const char*fs="#version 120\nuniform sampler2D scene;uniform sampler2D history;uniform vec2 resolution;uniform float motion;uniform float time;varying vec2 uv;void main(){vec2 p=uv-.5;float r=dot(p,p);float bend=1.0+.025*r;vec2 q=.5+p*bend;float edge=smoothstep(.22,.72,r);float ca=.00008+edge*.00035;vec2 dir=normalize(p+vec2(.0001));vec3 c;c.r=texture2D(scene,q+dir*ca).r;c.g=texture2D(scene,q).g;c.b=texture2D(scene,q-dir*ca).b;vec2 px=1.0/resolution;vec3 blur=(texture2D(scene,q+vec2(px.x,0)).rgb+texture2D(scene,q-vec2(px.x,0)).rgb+texture2D(scene,q+vec2(0,px.y)).rgb+texture2D(scene,q-vec2(0,px.y)).rgb)*.25;c=mix(c,blur,edge*.04);vec3 old=texture2D(history,q).rgb;c=mix(c,old,motion*.12);float vign=1.0-smoothstep(.28,.78,r)*.26;c*=vign;float n=fract(sin(dot(gl_FragCoord.xy+vec2(time,time),vec2(12.9898,78.233)))*43758.5453)-.5;c+=n*.006;gl_FragColor=vec4(c,1.0);}";
+ const char*fs="#version 120\nuniform sampler2D scene;uniform sampler2D history;uniform vec2 resolution;uniform float motion;uniform float time;\nuniform float pixelation;uniform float chroma;uniform float dither;uniform float colorDepth;uniform float vignette;uniform float lens;uniform float grain;uniform float saturation;uniform float motionBlur;\nvarying vec2 uv;\nfloat bayer4(vec2 p){float x=mod(floor(p.x),4.0);float y=mod(floor(p.y),4.0);float a=mod(x+2.0*y,4.0);float b=mod(2.0*x+y,4.0);return (a*4.0+b)/16.0;}\nvoid main(){vec2 p=uv-.5;float r=dot(p,p);float edge=smoothstep(.18,.70,r);vec2 q=.5+p*(1.0+lens*.0010*r);\nvec2 grid=resolution*mix(1.0,.38,pixelation);q=(floor(q*grid)+.5)/grid;vec2 dir=normalize(p+vec2(.0001));float ca=chroma*.000022*(.25+edge);\nvec3 c;c.r=texture2D(scene,q+dir*ca).r;c.g=texture2D(scene,q).g;c.b=texture2D(scene,q-dir*ca).b;vec2 px=1.0/resolution;\nvec3 blur=(texture2D(scene,q+vec2(px.x,0)).rgb+texture2D(scene,q-vec2(px.x,0)).rgb+texture2D(scene,q+vec2(0,px.y)).rgb+texture2D(scene,q-vec2(0,px.y)).rgb)*.25;c=mix(c,blur,edge*.10);\nvec3 old=texture2D(history,q).rgb;c=mix(c,old,motion*motionBlur*.22);float gray=dot(c,vec3(.299,.587,.114));c=mix(vec3(gray),c,saturation);\nfloat levels=exp2(mix(8.0,4.0,colorDepth))-1.0;float threshold=bayer4(gl_FragCoord.xy)-.5;c+=threshold*dither*.035;c=floor(clamp(c,0.0,1.0)*levels+.5)/levels;\nfloat vig=1.0-smoothstep(.20,.78,r)*vignette*.42;c*=vig;float n=fract(sin(dot(floor(gl_FragCoord.xy)+vec2(time,time),vec2(12.9898,78.233)))*43758.5453)-.5;c+=n*grain*.016;\nfloat scan=0.994+0.006*sin(gl_FragCoord.y*3.14159);c*=mix(1.0,scan,pixelation*.55);gl_FragColor=vec4(clamp(c,0.0,1.0),1.0);}";
  GLuint a=shader(0x8B31,vs),b=shader(0x8B30,fs);if(!a||!b)return;
  postProgram=pCreateProgram();pAttachShader(postProgram,a);pAttachShader(postProgram,b);pLinkProgram(postProgram);GLint ok=0;pGetProgramiv(postProgram,0x8B82,&ok);if(!ok)return;
  glGenTextures(1,&sceneTex);glBindTexture(GL_TEXTURE_2D,sceneTex);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,0x812F);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,0x812F);glTexImage2D(GL_TEXTURE_2D,0,GL_RGB,RW,RH,0,GL_RGB,GL_UNSIGNED_BYTE,nullptr);
@@ -241,6 +241,15 @@ static void postProcess(float dt){
   pActiveTexture(0x84C0);pUniform2f(pGetUniformLocation(postProgram,"resolution"),(float)RW,(float)RH);
   pUniform1f(pGetUniformLocation(postProgram,"motion"),clampf(std::fabs(velX)+std::fabs(velZ),0,1));
   pUniform1f(pGetUniformLocation(postProgram,"time"),clockSec);
+  pUniform1f(pGetUniformLocation(postProgram,"pixelation"),fxValues[0]*.01f);
+  pUniform1f(pGetUniformLocation(postProgram,"chroma"),fxValues[1]*.01f);
+  pUniform1f(pGetUniformLocation(postProgram,"dither"),fxValues[2]*.01f);
+  pUniform1f(pGetUniformLocation(postProgram,"colorDepth"),fxValues[3]*.01f);
+  pUniform1f(pGetUniformLocation(postProgram,"vignette"),fxValues[4]*.01f);
+  pUniform1f(pGetUniformLocation(postProgram,"lens"),fxValues[5]*.01f);
+  pUniform1f(pGetUniformLocation(postProgram,"grain"),fxValues[6]*.01f);
+  pUniform1f(pGetUniformLocation(postProgram,"saturation"),fxValues[7]*.01f);
+  pUniform1f(pGetUniformLocation(postProgram,"motionBlur"),fxValues[8]*.01f);
   glBegin(GL_QUADS);glTexCoord2f(0,0);glVertex2f(-1,-1);glTexCoord2f(1,0);glVertex2f(1,-1);glTexCoord2f(1,1);glVertex2f(1,1);glTexCoord2f(0,1);glVertex2f(-1,1);glEnd();
   pUseProgram(0);
   glBindTexture(GL_TEXTURE_2D,oldTex);glCopyTexImage2D(GL_TEXTURE_2D,0,GL_RGB,0,0,RW,RH,0);
