@@ -49,7 +49,7 @@ static void makeTexture(GLuint &id,int seed,int kind){
  for(int y=0;y<16;y++)for(int x=0;x<16;x++){
   float n=(noise()-.5f)*.105f;
   float ax=2.0f*PI*float(x)/16.0f,ay=2.0f*PI*float(y)/16.0f;
-  float low=.5f+.18f*std::sin(ax+ay*.35f+seed*.07f)*std::cos(ay-ax*.25f);
+  float low=.5f+.18f*std::sin(ax+2.0f*ay+seed*.07f)*std::cos(ay-3.0f*ax);
   float v=clampf(low+n,0,1);
   if(kind==1){v=clampf(.66f+n*.9f+.06f*std::sin(ax)*std::sin(ay),0,1);}
   if(kind==2){v=clampf(.47f+n*1.5f+.07f*std::sin(ax+ay),0,1);}
@@ -191,6 +191,10 @@ static void update(float dt){
  float tx=(fx*mz+rx*mx)*speed,tz=(fz*mz+rz*mx)*speed;
  float accel=1.0f-std::exp(-dt*12.0f);velX+=(tx-velX)*accel;velZ+=(tz-velZ)*accel;
  float nx=px+velX*dt,nz=pz+velZ*dt;
+ if(std::fabs(nx+3.85f)<.48f&&std::fabs(nz+2.0f)<.93f)nx=px;
+ if(std::fabs(nx-3.85f)<.48f&&std::fabs(nz-2.2f)<.93f)nx=px;
+ if(std::fabs(nz+2.0f)<.93f&&std::fabs(nx+3.85f)<.48f)nz=pz;
+ if(std::fabs(nz-2.2f)<.93f&&std::fabs(nx-3.85f)<.48f)nz=pz;
  if(std::fabs(nx)<5.55f)px=nx;else velX=0;
  if(std::fabs(nz)<5.55f)pz=nz;else velZ=0;
  float moving=clampf(std::sqrt(velX*velX+velZ*velZ)/speed,0,1);
