@@ -114,11 +114,15 @@ static void walls(){
  quad(-6,0,6,-6,0,-6,-6,4.2f,-6,-6,4.2f,6,1,0,0,2.4f,1.7f);
  quad(6,0,-6,6,0,6,6,4.2f,6,6,4.2f,-6,-1,0,0,2.4f,1.7f);
  glEnd();glDisable(GL_TEXTURE_2D);
- // Expansion joints and restrained industrial trim, generated from line segments.
- glDisable(GL_LIGHTING);glColor3f(.25f,.27f,.26f);glLineWidth(1);
+ // Restrained architectural panel joints: continuous, low-contrast seams rather than scattered scratches.
+ glDisable(GL_LIGHTING);glColor3f(.34f,.35f,.33f);glLineWidth(1);
  glBegin(GL_LINES);
- for(int y=1;y<4;y++)for(int x=-5;x<=5;x+=2){glVertex3f((float)x,y,-5.985f);glVertex3f((float)x+1.5f,y,-5.985f);glVertex3f(5.985f,y,(float)x);glVertex3f(5.985f,y,(float)x+1.5f);}
- for(int x=-4;x<=4;x+=4){glVertex3f((float)x,0,-5.98f);glVertex3f((float)x,4.2f,-5.98f);glVertex3f(5.98f,0,(float)x);glVertex3f(5.98f,4.2f,(float)x);}
+ glVertex3f(-5.985f,2.1f,-5.985f);glVertex3f(5.985f,2.1f,-5.985f);
+ glVertex3f(5.985f,2.1f,-5.985f);glVertex3f(5.985f,2.1f,5.985f);
+ for(int x=-4;x<=4;x+=4){
+  glVertex3f((float)x,.02f,-5.985f);glVertex3f((float)x,4.18f,-5.985f);
+  glVertex3f(5.985f,.02f,(float)x);glVertex3f(5.985f,4.18f,(float)x);
+ }
  glEnd();glEnable(GL_LIGHTING);
  // Ceiling fixtures.
  for(int i=0;i<3;i++){float x=(i-1)*3.3f;glPushMatrix();glTranslatef(x,4.13f,-.5f);glDisable(GL_LIGHTING);glColor3f(.75f,.78f,.73f);glBegin(GL_QUADS);glVertex3f(-.48f,0,-.18f);glVertex3f(.48f,0,-.18f);glVertex3f(.48f,0,.18f);glVertex3f(-.48f,0,.18f);glEnd();glEnable(GL_LIGHTING);glPopMatrix();}
