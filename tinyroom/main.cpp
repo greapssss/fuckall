@@ -143,7 +143,7 @@ static void initPost(){
  GLuint a=shader(0x8B31,vs),b=shader(0x8B30,fs);if(!a||!b)return;
  postProgram=pCreateProgram();pAttachShader(postProgram,a);pAttachShader(postProgram,b);pLinkProgram(postProgram);GLint ok=0;pGetProgramiv(postProgram,0x8B82,&ok);if(!ok)return;
  glGenTextures(1,&sceneTex);glBindTexture(GL_TEXTURE_2D,sceneTex);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,0x812F);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,0x812F);glTexImage2D(GL_TEXTURE_2D,0,GL_RGB,RW,RH,0,GL_RGB,GL_UNSIGNED_BYTE,nullptr);
- glGenTextures(1,&oldTex);glBindTexture(GL_TEXTURE_2D,oldTex);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexImage2D(GL_TEXTURE_2D,0,GL_RGB,RW,RH,0,GL_RGB,GL_UNSIGNED_BYTE,nullptr);
+ glGenTextures(1,&oldTex);glBindTexture(GL_TEXTURE_2D,oldTex);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,0x812F);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,0x812F);glTexImage2D(GL_TEXTURE_2D,0,GL_RGB,RW,RH,0,GL_RGB,GL_UNSIGNED_BYTE,nullptr);
  pGenFramebuffers(1,&fbo);pBindFramebuffer(FBO,fbo);pFramebufferTexture2D(FBO,COLOR0,GL_TEXTURE_2D,sceneTex,0);
  pGenRenderbuffers(1,&depthBuf);pBindRenderbuffer(RENDERBUFFER,depthBuf);pRenderbufferStorage(RENDERBUFFER,DEPTH24,RW,RH);pFramebufferRenderbuffer(FBO,DEPTH,RENDERBUFFER,depthBuf);
  postOK=pCheckFramebufferStatus(FBO)==0x8CD5;pBindFramebuffer(FBO,0);
@@ -171,13 +171,13 @@ static void postProcess(float dt){
  if(postOK){
   pUseProgram(postProgram);pActiveTexture(0x84C0);glBindTexture(GL_TEXTURE_2D,sceneTex);pUniform1i(pGetUniformLocation(postProgram,"scene"),0);
   pActiveTexture(0x84C1);glBindTexture(GL_TEXTURE_2D,oldTex);pUniform1i(pGetUniformLocation(postProgram,"history"),1);
-  glActiveTexture(0x84C0);pUniform2f(pGetUniformLocation(postProgram,"resolution"),(float)RW,(float)RH);
+  pActiveTexture(0x84C0);pUniform2f(pGetUniformLocation(postProgram,"resolution"),(float)RW,(float)RH);
   pUniform1f(pGetUniformLocation(postProgram,"motion"),clampf(std::fabs(velX)+std::fabs(velZ),0,1));
   pUniform1f(pGetUniformLocation(postProgram,"time"),clockSec);
   glBegin(GL_QUADS);glTexCoord2f(0,0);glVertex2f(-1,-1);glTexCoord2f(1,0);glVertex2f(1,-1);glTexCoord2f(1,1);glVertex2f(1,1);glTexCoord2f(0,1);glVertex2f(-1,1);glEnd();
   pUseProgram(0);
   glBindTexture(GL_TEXTURE_2D,oldTex);glCopyTexImage2D(GL_TEXTURE_2D,0,GL_RGB,0,0,RW,RH,0);
-  glActiveTexture(0x84C0);
+  pActiveTexture(0x84C0);
  }
  glEnable(GL_DEPTH_TEST);glEnable(GL_LIGHTING);
 }
