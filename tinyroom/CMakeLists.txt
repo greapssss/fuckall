@@ -3,6 +3,7 @@ project(TINYROOM LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_executable(TINYROOM WIN32 main.cpp)
+# comctl32 provides the native in-game PSX slider controls.
 target_link_libraries(TINYROOM PRIVATE opengl32 user32 gdi32 comctl32)
 if(MSVC)
   target_compile_options(TINYROOM PRIVATE /W4 /O1 /GL /Gy /Gw /GF /Zc:inline)
