@@ -2297,9 +2297,13 @@ static void addTrailPoint(float x,float z,float a){trailX[trailHead]=x;trailZ[tr
 static void drawSnowTrail(){
  if(trailCount<2)return;
  static const float lateral[11]={-.42f,-.34f,-.25f,-.17f,-.085f,0.0f,.085f,.17f,.25f,.34f,.42f};
- // Rounded shoulders: the packed centre is below the loose snow, with uneven soft edges.
  static const float drop[11]={0.0f,-.008f,.025f,.13f,.285f,.37f,.285f,.13f,.025f,-.008f,0.0f};
- glDepthMask(GL_TRUE);glDepthFunc(GL_ALWAYS);
+ struct TrailVertex{float x,y,z,nx,ny,nz,r,g,b;};
+ auto emit=[](const TrailVertex&v){
+  glNormal3f(v.nx,v.ny,v.nz);glColor3f(v.r,v.g,v.b);glVertex3f(v.x,v.y,v.z);
+ };
+ glDepthMask(GL_TRUE);glDepthFunc(GL_ALWAYS);glBegin(GL_TRIANGLE_STRIP);
+ bool started=false;TrailVertex previousLast{};
  for(int i=0;i<trailCount-1;++i){
   int i0=(trailHead-trailCount+i+TRAIL_N)%TRAIL_N,i1=(i0+1)%TRAIL_N;
   float dx=trailX[i1]-trailX[i0],dz=trailZ[i1]-trailZ[i0];
@@ -2313,13 +2317,12 @@ static void drawSnowTrail(){
    .83f+.07f*std::sin(trailX[i0]*8.1f+trailZ[i0]*4.7f),
    .83f+.07f*std::sin(trailX[i1]*8.1f+trailZ[i1]*4.7f)
   };
-  glBegin(GL_TRIANGLE_STRIP);
+  TrailVertex vertices[22];int vi=0;
   for(int j=0;j<11;++j){
    float baseSlope=(drop[std::min(10,j+1)]-drop[std::max(0,j-1)])/
                    (lateral[std::min(10,j+1)]-lateral[std::max(0,j-1)]);
    for(int end=0;end<2;++end){
-    int idx=end?i1:i0;
-    float edge=std::fabs(lateral[j])/.42f;
+    int idx=end?i1:i0;float edge=std::fabs(lateral[j])/.42f;
     float rough=std::sin(trailX[idx]*17.3f+trailZ[idx]*11.1f+j*1.9f);
     float off=lateral[j]*width[end]+rough*.010f*edge;
     float x=trailX[idx]+rx[end]*off,z=trailZ[idx]+rz[end]*off;
@@ -2327,16 +2330,16 @@ static void drawSnowTrail(){
                 std::sin(x*8.0f-z*11.0f)*.0035f;
     float y=trailY[idx]-drop[j]*scale[end]+loose;
     float slope=baseSlope*scale[end],nn=1.0f/std::sqrt(1.0f+slope*slope);
-    glNormal3f(-slope*rx[end]*nn,nn,-slope*rz[end]*nn);
-    // Muted blue-grey packed snow instead of a bright white stripe.
     float grain=rough*.012f;
-    glColor3f(.49f+.13f*edge+grain,.56f+.13f*edge+grain,.68f+.14f*edge+grain);
-    glVertex3f(x,y,z);
+    vertices[vi++]={x,y,z,-slope*rx[end]*nn,nn,-slope*rz[end]*nn,
+                    .49f+.13f*edge+grain,.56f+.13f*edge+grain,.68f+.14f*edge+grain};
    }
   }
-  glEnd();
+  if(started){emit(previousLast);emit(vertices[0]);emit(vertices[0]);}
+  for(int k=started?1:0;k<22;++k)emit(vertices[k]);
+  previousLast=vertices[21];started=true;
  }
- glDepthFunc(GL_LESS);
+ glEnd();glDepthFunc(GL_LESS);
 }
 static float windX=0.0f,windZ=0.0f,windStrength=0.0f;
 static const int NFLAKE=460;static float flake[NFLAKE][3];static bool flakesInit=false;
@@ -2430,7 +2433,7 @@ uniform vec3 uLightDir,uUp,uFogCol;
 uniform float uFogDen,uTime,uShadowTexel,uDaylight,uWarmth;
 uniform float uFurShell,uFurSeed;
 uniform vec3 uFurSc;
-uniform vec3 uLampPos[12],uLampCol[12];
+uniform vec3 uLampPos[8],uLampCol[8];
 varying vec4 vShadow,vShadow2,vColor;
 varying vec3 vNormal,vPos,vWorld,vFurCoord,vFurT,vFurB,vFurNObj;
 varying vec2 vUV;
@@ -2616,7 +2619,7 @@ void main(){
   vec3 light=amb+sunCol*ramp*lit*dirAO;
   // Cool lavender fill keeps darker contact shadows readable.
   light+=vec3(0.075,0.065,0.115)*(1.0-ramp*lit)*(0.42+0.48*day);
-  for(int i=0;i<12;++i){
+  for(int i=0;i<8;++i){
    vec3 d=uLampPos[i]-vPos;float r=length(d);
    if(r<34.0){
    float flicker=0.965+0.025*sin(uTime*5.7+float(i)*17.3+uLampPos[i].x*0.31)+0.012*sin(uTime*11.9+float(i)*7.1);
@@ -3169,15 +3172,22 @@ static void drawLampGroundGlow(){
  if(pActiveTexture){pActiveTexture(K_TEXTURE1);glDisable(GL_TEXTURE_2D);pActiveTexture(0x84C0);}
  glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE);glDepthFunc(GL_LEQUAL);glDepthMask(GL_FALSE);
  float power=std::clamp(.20f+.42f*sunWarm+.68f*(1.0f-daylight),.12f,1.0f);
+ glBegin(GL_TRIANGLES);
  for(int i=0;i<lightCount;++i){
-  const float*L=&lightsW[i*6];float x=L[0],z=L[2],y=snowSurface(x,z)+.024f;
-  float h=L[1]-y;float radius=h>2.65f?2.48f:(h>1.45f?1.98f:1.62f);
+  const float*L=&lightsW[i*6];float x=L[0],z=L[2];
+  float dx=x-camX,dz=z-camZ;if(dx*dx+dz*dz>40.0f*40.0f)continue;
+  float y=snowSurface(x,z)+.024f,h=L[1]-y;
+  float radius=h>2.65f?2.48f:(h>1.45f?1.98f:1.62f);
   float pulse=.975f+.025f*std::sin(gTime*2.0f+float(i)*1.713f)+.010f*std::sin(gTime*7.1f+float(i)*3.7f);
   float alpha=(h>2.65f?.118f:.086f)*power*pulse;
-  glBegin(GL_TRIANGLE_FAN);glColor4f(L[3],L[4]*.78f,L[5]*.56f,alpha);glVertex3f(x,y,z);
-  for(int j=0;j<=40;++j){float a=2.0f*PI*float(j)/40.0f;glColor4f(L[3],L[4]*.70f,L[5]*.48f,0.0f);glVertex3f(x+std::cos(a)*radius,y,z+std::sin(a)*radius);}
-  glEnd();
+  for(int j=0;j<20;++j){
+   float a0=2.0f*PI*float(j)/20.0f,a1=2.0f*PI*float(j+1)/20.0f;
+   glColor4f(L[3],L[4]*.78f,L[5]*.56f,alpha);glVertex3f(x,y,z);
+   glColor4f(L[3],L[4]*.70f,L[5]*.48f,0.0f);glVertex3f(x+std::cos(a0)*radius,y,z+std::sin(a0)*radius);
+   glColor4f(L[3],L[4]*.70f,L[5]*.48f,0.0f);glVertex3f(x+std::cos(a1)*radius,y,z+std::sin(a1)*radius);
+  }
  }
+ glEnd();
  glDepthMask(GL_TRUE);glDepthFunc(GL_LESS);glPopAttrib();
 }
 static void drawChimneySmoke(){
@@ -3432,10 +3442,10 @@ GLfloat lightVP[16],lightVP2[16];
  pUniform1i(pGetUniformLocation(progLit,"uUseShadow"),shadowsOn?1:0);pUniform1f(pGetUniformLocation(progLit,"uFogDen"),.0098f+.0040f*(1.0f-daylight));pUniform1f(pGetUniformLocation(progLit,"uTime"),gTime);
  pUniform1f(pGetUniformLocation(progLit,"uShadowTexel"),1.0f/SHADOW_SIZE);pUniform1i(pGetUniformLocation(progLit,"uShadow"),0);pUniform1i(pGetUniformLocation(progLit,"uAlbedo"),1);
  // nearest 8 lights, converted to view space and projected for screen-space shafts.
- float screenGlowPos[24]{},screenGlowCol[24]{};float lampScr[36]{};
+ float screenGlowPos[24]{},screenGlowCol[24]{};float lampScr[24]{};
  {
-  int n=lightCount;bool used[96]={};float lp[36]{},lc[36]{};
-  for(int k=0;k<12&&k<n;++k){
+  int n=lightCount;bool used[96]={};float lp[24]{},lc[24]{};
+  for(int k=0;k<8&&k<n;++k){
    int best=-1;float bestD=1.0e30f;
    for(int i=0;i<n;++i)if(!used[i]){float dx=lightsW[i*6]-camX,dz=lightsW[i*6+2]-camZ,d2=dx*dx+dz*dz;if(d2<bestD){bestD=d2;best=i;}}
    if(best<0)break;used[best]=true;const float*L=&lightsW[best*6];
@@ -3452,8 +3462,8 @@ GLfloat lightVP[16],lightVP2[16];
     }
    }
   }
-  pUniform3fv(pGetUniformLocation(progLit,"uLampPos"),12,lp);pUniform3fv(pGetUniformLocation(progLit,"uLampCol"),12,lc);
-  memcpy(gLampE,lp,sizeof(lp));memcpy(gLampC,lc,sizeof(lc));gLampN=std::min(n,12);{float sd[3];rotV(mv,sx,sy,sz,sd);memcpy(gSunE,sd,sizeof(sd));float uu[3];rotV(mv,0,1,0,uu);memcpy(gUpE,uu,sizeof(uu));}
+  pUniform3fv(pGetUniformLocation(progLit,"uLampPos"),8,lp);pUniform3fv(pGetUniformLocation(progLit,"uLampCol"),8,lc);
+  memcpy(gLampE,lp,sizeof(lp));memcpy(gLampC,lc,sizeof(lc));gLampN=std::min(n,8);{float sd[3];rotV(mv,sx,sy,sz,sd);memcpy(gSunE,sd,sizeof(sd));float uu[3];rotV(mv,0,1,0,uu);memcpy(gUpE,uu,sizeof(uu));}
  }
  glBindTexture(GL_TEXTURE_2D,shadowTex);
  GLint modeLoc=pGetUniformLocation(progLit,"uMode");
