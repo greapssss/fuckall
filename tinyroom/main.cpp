@@ -48,10 +48,10 @@ static void makeTexture(GLuint &id,int seed,int kind){
  unsigned char pix[16*16*4];rng=0x9e3779b9u^(unsigned)seed;
  for(int y=0;y<16;y++)for(int x=0;x<16;x++){
   float n=(noise()-.5f)*.105f;
-  float low=.5f+.18f*std::sin((x*1.7f+y*.9f+seed)*.42f)*std::cos((y*1.4f-x*.5f)*.37f);
+  float ax=2.0f*PI*float(x)/16.0f,ay=2.0f*PI*float(y)/16.0f;\n  float low=.5f+.18f*std::sin(ax+ay*.35f+seed*.07f)*std::cos(ay-ax*.25f);
   float v=clampf(low+n,0,1);
-  if(kind==1){v=clampf(.66f+n*.9f+.06f*std::sin(x*1.1f)*std::sin(y*.8f),0,1);}
-  if(kind==2){v=clampf(.47f+n*1.5f+.07f*std::sin((x+y)*.7f),0,1);}
+  if(kind==1){v=clampf(.66f+n*.9f+.06f*std::sin(ax)*std::sin(ay),0,1);}
+  if(kind==2){v=clampf(.47f+n*1.5f+.07f*std::sin(ax+ay),0,1);}
   int i=(y*16+x)*4;
   if(kind==0){pix[i]=(unsigned char)(91+v*42);pix[i+1]=(unsigned char)(96+v*43);pix[i+2]=(unsigned char)(94+v*41);}
   else if(kind==1){pix[i]=(unsigned char)(67+v*50);pix[i+1]=(unsigned char)(69+v*48);pix[i+2]=(unsigned char)(65+v*46);}
@@ -157,7 +157,7 @@ static void drawScene(float dt){
  glMatrixMode(GL_PROJECTION);glLoadIdentity();perspective(82.0f,float(postOK?RW:ww)/float(postOK?RH:wh),.05f,40);
  glMatrixMode(GL_MODELVIEW);glLoadIdentity();
  float dirX=std::sin(yaw),dirZ=-std::cos(yaw);
- glRotatef(-(pitch*57.29578f+headY),1,0,0);glRotatef(-(yaw*57.29578f+headX),0,1,0);
+ glRotatef(roll*3.0f,0,0,1);glRotatef(-(pitch*57.29578f+headY),1,0,0);glRotatef(-(yaw*57.29578f+headX),0,1,0);
  glTranslatef(-px,-py,-pz);
  setupLights();walls();props();
  glDisable(GL_LIGHTING);
@@ -178,8 +178,6 @@ static void postProcess(float dt){
   pUseProgram(0);
   glBindTexture(GL_TEXTURE_2D,oldTex);glCopyTexImage2D(GL_TEXTURE_2D,0,GL_RGB,0,0,RW,RH,0);
   glActiveTexture(0x84C0);
- }else{
-  glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,sceneTex);glBegin(GL_QUADS);glTexCoord2f(0,0);glVertex2f(-1,-1);glTexCoord2f(1,0);glVertex2f(1,-1);glTexCoord2f(1,1);glVertex2f(1,1);glTexCoord2f(0,1);glVertex2f(-1,1);glEnd();glDisable(GL_TEXTURE_2D);
  }
  glEnable(GL_DEPTH_TEST);glEnable(GL_LIGHTING);
 }
