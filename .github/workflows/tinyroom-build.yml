@@ -1,7 +1,7 @@
 name: TinyRoom Windows build
 on:
   push:
-    branches: [experiment/tiny-procedural-game]
+    branches: [experiment/tiny-procedural-game, experiment/infinite-tycoon]
     paths:
       - "tinyroom/**"
       - ".github/workflows/tinyroom-build.yml"
