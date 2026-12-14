@@ -334,7 +334,7 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
   if(w=='F'&&!captured&&!fxOpen)toggleMouse();
   return 0;
  case WM_KEYUP:if(w<256)keys[w]=false;return 0;
- case WM_LBUTTONDOWN:if(!captured)toggleMouse();return 0;
+ case WM_LBUTTONDOWN:if(fxOpen)toggleFxPanel();if(!captured)toggleMouse();return 0;
  case WM_MOUSEMOVE:if(captured){int x=GET_X_LPARAM(l),y=GET_Y_LPARAM(l);if(firstMouse){mouseX=x;mouseY=y;firstMouse=false;}int dx=x-mouseX,dy=y-mouseY;mouseX=x;mouseY=y;yaw-=dx*.0022f;pitch=clampf(pitch+dy*.0020f,-1.35f,1.35f);RECT r;GetClientRect(wnd,&r);POINT c{(r.right-r.left)/2,(r.bottom-r.top)/2};ClientToScreen(wnd,&c);SetCursorPos(c.x,c.y);mouseX=(r.right-r.left)/2;mouseY=(r.bottom-r.top)/2;}return 0;
  }
  return DefWindowProcA(h,m,w,l);
