@@ -270,6 +270,9 @@ static void update(float dt){
  if(std::fabs(nx-3.85f)<.48f&&std::fabs(nz-2.2f)<.93f)nx=px;
  if(std::fabs(nz+2.0f)<.93f&&std::fabs(nx+3.85f)<.48f)nz=pz;
  if(std::fabs(nz-2.2f)<.93f&&std::fabs(nx-3.85f)<.48f)nz=pz;
+ // Keep the player outside the workbench footprint.
+ if(std::fabs(nx)<1.12f&&std::fabs(nz+2.75f)<.66f)nx=px;
+ if(std::fabs(nz+2.75f)<.66f&&std::fabs(nx)<1.12f)nz=pz;
  if(std::fabs(nx)<5.55f)px=nx;else velX=0;
  if(std::fabs(nz)<5.55f)pz=nz;else velZ=0;
  float moving=clampf(std::sqrt(velX*velX+velZ*velZ)/speed,0,1);
@@ -277,8 +280,8 @@ static void update(float dt){
  float bobTarget=moving*(keys[VK_SHIFT]?.045f:.022f)*std::sin(bob);
  py=1.68f+bobTarget;
  float turn=clampf((yaw-prevYaw)*18.0f,-1,1);roll+=(turn-roll)*clampf(dt*8,0,1);roll*=.995f;
- headX+=(yaw-prevYaw)*-2.0f;headY+=(pitch-prevPitch)*-1.6f;
- headX*=std::exp(-dt*7);headY*=std::exp(-dt*7);
+ headX+=(yaw-prevYaw)*-1.2f;
+ headX*=std::exp(-dt*7);headY=0.0f;
  prevYaw=yaw;prevPitch=pitch;
 }
 static void toggleMouse(){
@@ -286,25 +289,64 @@ static void toggleMouse(){
  if(captured){RECT r;GetClientRect(wnd,&r);POINT c{(r.right-r.left)/2,(r.bottom-r.top)/2};ClientToScreen(wnd,&c);SetCursorPos(c.x,c.y);ShowCursor(FALSE);}
  else ShowCursor(TRUE);
 }
+static void updateFxLabel(int i){
+ if(!fxLabels[i])return;
+ char text[96];std::snprintf(text,sizeof(text),"%s: %d%%",fxNames[i],fxValues[i]);
+ SetWindowTextA(fxLabels[i],text);
+}
+static void createFxPanel(){
+ INITCOMMONCONTROLSEX icc{sizeof(icc),ICC_BAR_CLASSES};InitCommonControlsEx(&icc);
+ fxBrush=CreateSolidBrush(RGB(16,18,19));
+ fxPanel=CreateWindowExA(WS_EX_CLIENTEDGE,"STATIC","",WS_CHILD|SS_BLACKRECT,12,12,340,468,wnd,nullptr,nullptr,nullptr);
+ fxTitle=CreateWindowExA(0,"STATIC","PSX POST FX  //  F1",WS_CHILD|SS_LEFT,28,22,310,24,wnd,nullptr,nullptr,nullptr);
+ for(int i=0;i<9;i++){
+  int y=50+i*43;
+  fxLabels[i]=CreateWindowExA(0,"STATIC","",WS_CHILD|SS_LEFT,28,y,305,18,wnd,nullptr,nullptr,nullptr);
+  fxSliders[i]=CreateWindowExA(0,TRACKBAR_CLASSA,"",WS_CHILD|WS_TABSTOP|TBS_HORZ|TBS_AUTOTICKS,24,y+17,305,24,wnd,(HMENU)(INT_PTR)(2000+i),nullptr,nullptr);
+  SendMessageA(fxSliders[i],TBM_SETRANGE,TRUE,MAKELONG(0,fxMax[i]));
+  SendMessageA(fxSliders[i],TBM_SETPOS,TRUE,fxValues[i]);
+  updateFxLabel(i);
+ }
+ fxHint=CreateWindowExA(0,"STATIC","F1 close panel  |  Click outside to capture mouse",WS_CHILD|SS_LEFT,28,442,305,20,wnd,nullptr,nullptr,nullptr);
+ ShowWindow(fxPanel,SW_HIDE);ShowWindow(fxTitle,SW_HIDE);ShowWindow(fxHint,SW_HIDE);
+ for(int i=0;i<9;i++){ShowWindow(fxLabels[i],SW_HIDE);ShowWindow(fxSliders[i],SW_HIDE);}
+}
+static void toggleFxPanel(){
+ fxOpen=!fxOpen;int show=fxOpen?SW_SHOW:SW_HIDE;
+ ShowWindow(fxPanel,show);ShowWindow(fxTitle,show);ShowWindow(fxHint,show);
+ for(int i=0;i<9;i++){ShowWindow(fxLabels[i],show);ShowWindow(fxSliders[i],show);}
+ if(fxOpen&&captured)toggleMouse();
+ InvalidateRect(wnd,nullptr,FALSE);
+}
+
 static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
  switch(m){
  case WM_CLOSE:alive=false;PostQuitMessage(0);return 0;
  case WM_SIZE:ww=std::max(1,(int)LOWORD(l));wh=std::max(1,(int)HIWORD(l));return 0;
- case WM_KEYDOWN:if(w<256)keys[w]=true;if(w==VK_ESCAPE){if(captured)toggleMouse();else alive=false;}if(w=='F'&&!captured)toggleMouse();return 0;
+ case WM_CTLCOLORSTATIC:{HDC dcx=(HDC)w;SetTextColor(dcx,RGB(225,229,220));SetBkMode(dcx,TRANSPARENT);return (LRESULT)fxBrush;}
+ case WM_HSCROLL:
+  for(int i=0;i<9;i++)if((HWND)l==fxSliders[i]){fxValues[i]=(int)SendMessageA(fxSliders[i],TBM_GETPOS,0,0);updateFxLabel(i);return 0;}
+  return 0;
+ case WM_KEYDOWN:
+  if(w==VK_F1){if(!(l&(1L<<30)))toggleFxPanel();return 0;}
+  if(w<256)keys[w]=true;
+  if(w==VK_ESCAPE){if(fxOpen)toggleFxPanel();else if(captured)toggleMouse();else alive=false;}
+  if(w=='F'&&!captured&&!fxOpen)toggleMouse();
+  return 0;
  case WM_KEYUP:if(w<256)keys[w]=false;return 0;
  case WM_LBUTTONDOWN:if(!captured)toggleMouse();return 0;
- case WM_MOUSEMOVE:if(captured){int x=GET_X_LPARAM(l),y=GET_Y_LPARAM(l);if(firstMouse){mouseX=x;mouseY=y;firstMouse=false;}int dx=x-mouseX,dy=y-mouseY;mouseX=x;mouseY=y;yaw-=dx*.0022f;pitch=clampf(pitch-dy*.0020f,-1.35f,1.35f);RECT r;GetClientRect(wnd,&r);POINT c{(r.right-r.left)/2,(r.bottom-r.top)/2};ClientToScreen(wnd,&c);SetCursorPos(c.x,c.y);mouseX=(r.right-r.left)/2;mouseY=(r.bottom-r.top)/2;}return 0;
+ case WM_MOUSEMOVE:if(captured){int x=GET_X_LPARAM(l),y=GET_Y_LPARAM(l);if(firstMouse){mouseX=x;mouseY=y;firstMouse=false;}int dx=x-mouseX,dy=y-mouseY;mouseX=x;mouseY=y;yaw-=dx*.0022f;pitch=clampf(pitch+dy*.0020f,-1.35f,1.35f);RECT r;GetClientRect(wnd,&r);POINT c{(r.right-r.left)/2,(r.bottom-r.top)/2};ClientToScreen(wnd,&c);SetCursorPos(c.x,c.y);mouseX=(r.right-r.left)/2;mouseY=(r.bottom-r.top)/2;}return 0;
  }
  return DefWindowProcA(h,m,w,l);
 }
 static bool initWindow(HINSTANCE inst){
  WNDCLASSA wc{};wc.style=CS_OWNDC;wc.lpfnWndProc=proc;wc.hInstance=inst;wc.lpszClassName="TinyRoomWindow";wc.hCursor=LoadCursor(nullptr,IDC_ARROW);RegisterClassA(&wc);
  RECT r{0,0,1280,720};AdjustWindowRect(&r,WS_OVERLAPPEDWINDOW,FALSE);
- wnd=CreateWindowA(wc.lpszClassName,"TINYROOM // WASD move | mouse look | SHIFT run | F capture | ESC release/quit",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,r.right-r.left,r.bottom-r.top,nullptr,nullptr,inst,nullptr);if(!wnd)return false;
+ wnd=CreateWindowA(wc.lpszClassName,"TINYROOM // WASD move | mouse look | SHIFT run | F capture | F1 PSX settings | ESC",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,r.right-r.left,r.bottom-r.top,nullptr,nullptr,inst,nullptr);if(!wnd)return false;
  dc=GetDC(wnd);PIXELFORMATDESCRIPTOR pfd{sizeof(pfd),1,PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER,PFD_TYPE_RGBA,24,0,0,0,0,0,0,0,0,0,0,0,0,24,8,0,PFD_MAIN_PLANE,0,0,0,0};
  int pf=ChoosePixelFormat(dc,&pfd);if(!pf||!SetPixelFormat(dc,pf,&pfd))return false;
  rc=wglCreateContext(dc);if(!rc||!wglMakeCurrent(dc,rc))return false;
- ShowWindow(wnd,SW_SHOW);return true;
+ ShowWindow(wnd,SW_SHOW);createFxPanel();return true;
 }
 int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
  if(!initWindow(inst))return 1;
