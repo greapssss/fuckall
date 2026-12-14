@@ -349,7 +349,7 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
   return 0;
  case WM_KEYUP:if(w<256)keys[w]=false;return 0;
  case WM_LBUTTONDOWN:
-  if(fxOpen){int x=GET_X_LPARAM(l),y=GET_Y_LPARAM(l);if(x>=20&&x<=365&&y>=72&&y<72+9*43){fxDragIndex=std::min(8,std::max(0,(y-72)/43));fxDragging=true;mouseY=y;changeFxFromMouse(x);}else if(x>382||y>490){toggleFxPanel();toggleMouse();}return 0;}
+  if(fxOpen){int x=GET_X_LPARAM(l),y=GET_Y_LPARAM(l);if(x>=20&&x<=365&&y>=72&&y<72+9*43){fxDragIndex=std::min(8,std::max(0,(y-72)/43));fxDragging=true;mouseY=y;changeFxFromMouse(x);}else if(!(x>=12&&x<=382&&y>=12&&y<=484)){toggleFxPanel();toggleMouse();}return 0;}
   if(!captured)toggleMouse();return 0;
  case WM_LBUTTONUP:fxDragging=false;fxDragIndex=-1;return 0;
  case WM_MOUSEMOVE:
