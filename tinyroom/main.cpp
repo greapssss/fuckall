@@ -142,7 +142,7 @@ static void initPost(){
  const char*fs="#version 120\nuniform sampler2D scene;uniform sampler2D history;uniform vec2 resolution;uniform float motion;uniform float time;varying vec2 uv;void main(){vec2 p=uv-.5;float r=dot(p,p);float bend=1.0+.10*r;vec2 q=.5+p*bend;float edge=smoothstep(.22,.72,r);float ca=.0015+edge*.004;vec2 dir=normalize(p+vec2(.0001));vec3 c;c.r=texture2D(scene,q+dir*ca).r;c.g=texture2D(scene,q).g;c.b=texture2D(scene,q-dir*ca).b;vec2 px=1.0/resolution;vec3 blur=(texture2D(scene,q+vec2(px.x,0)).rgb+texture2D(scene,q-vec2(px.x,0)).rgb+texture2D(scene,q+vec2(0,px.y)).rgb+texture2D(scene,q-vec2(0,px.y)).rgb)*.25;c=mix(c,blur,edge*.13);vec3 old=texture2D(history,q).rgb;c=mix(c,old,motion*.12);float vign=1.0-smoothstep(.28,.78,r)*.26;c*=vign;float n=fract(sin(dot(gl_FragCoord.xy+vec2(time,time),vec2(12.9898,78.233)))*43758.5453)-.5;c+=n*.018;gl_FragColor=vec4(c,1.0);}";
  GLuint a=shader(0x8B31,vs),b=shader(0x8B30,fs);if(!a||!b)return;
  postProgram=pCreateProgram();pAttachShader(postProgram,a);pAttachShader(postProgram,b);pLinkProgram(postProgram);GLint ok=0;pGetProgramiv(postProgram,0x8B82,&ok);if(!ok)return;
- glGenTextures(1,&sceneTex);glBindTexture(GL_TEXTURE_2D,sceneTex);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexImage2D(GL_TEXTURE_2D,0,GL_RGB,RW,RH,0,GL_RGB,GL_UNSIGNED_BYTE,nullptr);
+ glGenTextures(1,&sceneTex);glBindTexture(GL_TEXTURE_2D,sceneTex);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,0x812F);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,0x812F);glTexImage2D(GL_TEXTURE_2D,0,GL_RGB,RW,RH,0,GL_RGB,GL_UNSIGNED_BYTE,nullptr);
  glGenTextures(1,&oldTex);glBindTexture(GL_TEXTURE_2D,oldTex);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexImage2D(GL_TEXTURE_2D,0,GL_RGB,RW,RH,0,GL_RGB,GL_UNSIGNED_BYTE,nullptr);
  pGenFramebuffers(1,&fbo);pBindFramebuffer(FBO,fbo);pFramebufferTexture2D(FBO,COLOR0,GL_TEXTURE_2D,sceneTex,0);
  pGenRenderbuffers(1,&depthBuf);pBindRenderbuffer(RENDERBUFFER,depthBuf);pRenderbufferStorage(RENDERBUFFER,DEPTH24,RW,RH);pFramebufferRenderbuffer(FBO,DEPTH,RENDERBUFFER,depthBuf);
@@ -167,7 +167,7 @@ static void drawScene(float dt){
  if(postOK)pBindFramebuffer(FBO,0);
 }
 static void postProcess(float dt){
- glViewport(0,0,ww,wh);glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);
+ glViewport(0,0,ww,wh);glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glMatrixMode(GL_PROJECTION);glLoadIdentity();glMatrixMode(GL_MODELVIEW);glLoadIdentity();
  if(postOK){
   pUseProgram(postProgram);pActiveTexture(0x84C0);glBindTexture(GL_TEXTURE_2D,sceneTex);pUniform1i(pGetUniformLocation(postProgram,"scene"),0);
   pActiveTexture(0x84C1);glBindTexture(GL_TEXTURE_2D,oldTex);pUniform1i(pGetUniformLocation(postProgram,"history"),1);
@@ -220,7 +220,7 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
 static bool initWindow(HINSTANCE inst){
  WNDCLASSA wc{};wc.style=CS_OWNDC;wc.lpfnWndProc=proc;wc.hInstance=inst;wc.lpszClassName="TinyRoomWindow";wc.hCursor=LoadCursor(nullptr,IDC_ARROW);RegisterClassA(&wc);
  RECT r{0,0,1280,720};AdjustWindowRect(&r,WS_OVERLAPPEDWINDOW,FALSE);
- wnd=CreateWindowA(wc.lpszClassName,"TINYROOM // procedural concrete",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,r.right-r.left,r.bottom-r.top,nullptr,nullptr,inst,nullptr);if(!wnd)return false;
+ wnd=CreateWindowA(wc.lpszClassName,"TINYROOM // click to capture | WASD + SHIFT | ESC",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,r.right-r.left,r.bottom-r.top,nullptr,nullptr,inst,nullptr);if(!wnd)return false;
  dc=GetDC(wnd);PIXELFORMATDESCRIPTOR pfd{sizeof(pfd),1,PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER,PFD_TYPE_RGBA,24,0,0,0,0,0,0,0,0,0,0,0,0,24,8,0,PFD_MAIN_PLANE,0,0,0,0};
  int pf=ChoosePixelFormat(dc,&pfd);if(!pf||!SetPixelFormat(dc,pf,&pfd))return false;
  rc=wglCreateContext(dc);if(!rc||!wglMakeCurrent(dc,rc))return false;
