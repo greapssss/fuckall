@@ -2021,6 +2021,7 @@ static void setOutfit(int style){
 // cut into strands by the fragment shader. Only active while the main lit shader is bound.
 static bool furShellsReady=false;
 static GLint furLocShell=-1,furLocLen=-1,furLocMask=-1,furLocSc=-1,furLocSeed=-1;
+static float characterFurScale=1.0f;
 static void drawFurShells(GLuint list,float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float len,float mask,float seed,int shells);
 static inline float furUnder(bool hiDetail){return(hiDetail&&furShellsReady&&!renderingShadowPass)?.70f:1.0f;}
 static void rigLimb(float x,float y,float z,float upper,float lower,float swing,float r,float g,float b,bool arm,bool hiDetail,const OutfitColors&oc){
@@ -2090,6 +2091,9 @@ static void drawAcEyes(float eyeX,float eyeY,float eyeZ,float eyeOpen,bool hiDet
  }
 }
 static void drawRigCharacter(int species,float x,float z,float yaw,float wp,float rp,float walkW,float runW,int idleKind,float idleT,float bagPose=0.0f,float rummageT=0.0f,bool hiDetail=true,int outfitId=-1){
+ const float previousFurScale=characterFurScale;
+ const float charDX=x-camX,charDZ=z-camZ,charDist2=charDX*charDX+charDZ*charDZ;
+ characterFurScale=hiDetail?(charDist2<64.0f?1.0f:(charDist2<225.0f?0.72f:0.52f)):0.0f;
  GLuint sph=hiDetail?listSphereHi:listSphereLo;
  const OutfitColors oc=(outfitId<0)?OutfitColors{JACKET_R,JACKET_G,JACKET_B,PANTS_R,PANTS_G,PANTS_B,SHOE_R,SHOE_G,SHOE_B}:npcOutfits[outfitId%6];
  const float w=std::clamp(walkW,0.0f,1.0f),run=std::clamp(runW,0.0f,1.0f),idle=std::clamp(1.0f-w-run,0.0f,1.0f);
@@ -2240,7 +2244,7 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
   glPushMatrix();glTranslatef(0,.62f,.235f);glRotatef(sw,0,1,0);
   drawListScaled(listCurvedTail,0,0,0,.78f,.96f,.88f,furR,furG,furB);glPopMatrix();
  }
- glPopMatrix();glPopMatrix();
+ glPopMatrix();glPopMatrix();characterFurScale=previousFurScale;
 }
 static void drawHumanShopkeeper(float x,float z,float yaw,float t){
  float breath=std::sin(t*1.6f)*.008f;
@@ -2281,6 +2285,7 @@ static void drawCharacters(){
   if(interiorActive)continue;
   float moving=n.wait<0.0f?1.0f:0.0f;
   float dx=n.x-camX,dz=n.z-camZ;
+  if(dx*dx+dz*dz>52.0f*52.0f)continue;
   bool hi=(dx*dx+dz*dz)<22.0f*22.0f;
   drawRigCharacter(n.species,n.x,n.z,n.yaw,n.phase,0.0f,moving,0.0f,int(i%4),n.idle,-1.0f,0.0f,hi,i%6);
  }
@@ -2497,14 +2502,14 @@ float shadowTerm(float ndl){
  const float ca=0.9238795,sa=0.3826834;
  float s=0.0;
  // Six bilinear Poisson taps (fixed orientation, so no shimmer): soft, smooth penumbrae.
- for(int i=0;i<6;++i){
-  float r=sqrt((float(i)+0.5)/6.0);
+ for(int i=0;i<4;++i){
+  float r=sqrt((float(i)+0.5)/4.0);
   float a=float(i)*2.39996;
   vec2 d=vec2(cos(a),sin(a))*r;
   vec2 o=vec2(d.x*ca-d.y*sa,d.x*sa+d.y*ca)*uShadowTexel*3.2;
   s+=shadowTap(q.xy+o,q.z-bias);
  }
- s*=(1.0/6.0);
+ s*=0.25;
  return mix(farS,s,smoothstep(0.0,0.12,edge));
 }
 void main(){
@@ -2794,8 +2799,8 @@ void main(){
  float rd=length(centered*asp)/(0.5*length(asp));
  // Soft bloom from emissive alpha and bright snow highlights.
  vec3 bloom=vec3(0.0);float total=0.0;
- for(int i=0;i<12;++i){
-  float ang=float(i)*2.39996;float rad=sqrt((float(i)+0.5)/12.0)*10.0*sc;
+ for(int i=0;i<8;++i){
+  float ang=float(i)*2.39996;float rad=sqrt((float(i)+0.5)/8.0)*10.0*sc;
   vec4 sampleCol=texture2D(uTex,vUV+vec2(cos(ang),sin(ang))*rad*px);
   float hi=max(luma(sampleCol.rgb)-0.975,0.0)*1.20;
   float weight=1.0-rad/(11.0*sc);
@@ -2817,8 +2822,8 @@ void main(){
   vec3 vol=vec3(0.0);
   {
    float acc=0.0;
-   for(int i=0;i<20;++i){
-    float t=(float(i)+ign)/20.0*tmax;
+   for(int i=0;i<10;++i){
+    float t=(float(i)+ign)/10.0*tmax;
     vec3 pe=dir*t;
     vec4 c=uLm2*vec4(pe,1.0);vec3 q=c.xyz/c.w*0.5+0.5;
     float sh=1.0;
@@ -2826,13 +2831,13 @@ void main(){
     float wy=uCamY+dot(pe,uUpE);
     acc+=sh*exp(-t*0.008)*exp(-max(wy,0.0)*0.16);
    }
-   acc*=tmax/20.0*dl;
+   acc*=tmax/10.0*dl;
    float cosT=dot(dir/dl,uSunE);
    float g=0.62;
    float hg=(1.0-g*g)/pow(1.0+g*g-2.0*g*cosT,1.5);
    vol+=uSunCol*acc*0.046*(0.30+hg*0.90)*uDay;
   }
-  for(int i=0;i<6;++i){
+  for(int i=0;i<4;++i){
    vec3 lc=uLampC[i];
    if(max(lc.r,max(lc.g,lc.b))>0.005){
     vec3 L=uLampE[i];
@@ -2844,14 +2849,14 @@ void main(){
      float t0=max((-bq-sq)/(2.0*a),0.0),t1=min((-bq+sq)/(2.0*a),zS);
      if(t1>t0){
       float acc=0.0;
-      for(int k=0;k<8;++k){
-       float t=t0+(t1-t0)*((float(k)+ign)/8.0);
+      for(int k=0;k<4;++k){
+       float t=t0+(t1-t0)*((float(k)+ign)/4.0);
        vec3 P=dir*t-L;float r=length(P);
        float fall=1.0/(1.0+r*r*0.30)*(1.0-smoothstep(R*0.45,R,r));
        float cone=mix(0.30,1.0,smoothstep(-0.05,0.75,dot(P/max(r,0.001),-uUpE)));
        acc+=fall*cone;
       }
-      acc*=(t1-t0)/8.0*dl;
+      acc*=(t1-t0)/4.0*dl;
       vol+=lc*acc*(0.007+0.050*(1.0-uDay));
      }
     }
@@ -2870,16 +2875,16 @@ void main(){
    ruv=min(ruv,vec2(0.06));
    float ang0=hash12(floor(vUV*uRes))*6.2831853;
    float occ=0.0;
-   for(int i=0;i<12;++i){
+   for(int i=0;i<8;++i){
     float fi=float(i);
-    float rr=sqrt((fi+0.5)/12.0);
+    float rr=sqrt((fi+0.5)/8.0);
     float a=ang0+fi*2.39996;
     float d1=texture2D(uDepth,vUV+vec2(cos(a),sin(a))*rr*ruv).r;
     float z1=2.0*zn*zf/(zf+zn-(2.0*d1-1.0)*(zf-zn));
     float dz=z0-z1;
     occ+=smoothstep(0.07,0.20,dz)*(1.0-smoothstep(R*0.9,R*2.2,dz));
    }
-   float ao=1.0-clamp(occ/12.0*1.45,0.0,0.80);
+   float ao=1.0-clamp(occ/8.0*1.45,0.0,0.80);
    col*=mix(vec3(0.66,0.63,0.78),vec3(1.0),ao);
   }
  }
@@ -2910,12 +2915,16 @@ static const char* POST_VS="#version 120\nvarying vec2 vUV; void main(){ gl_Posi
 static GLfloat gLm2[16];static float gSunE[3]={0,1,0},gUpE[3]={0,1,0},gLampE[36],gLampC[36];static int gLampN=0;static float gCamY=0;
 static GLuint shadowFbo2=0,shadowTex2=0;static const float SHADOW_FAR_HALF=118.0f;
 static GLuint shadowFbo=0,shadowTex=0,rtFbo=0,rtColor=0,rtDepth=0;
+static GLfloat cachedShadowVP[16]{},cachedShadowVP2[16]{};
+static bool shadowNearValid=false,shadowFarValid=false,shadowCacheWasEnabled=false;
+static float nearShadowX=0,nearShadowY=0,nearShadowZ=0,nearSunX=0,nearSunY=0,nearSunZ=0,nearShadowHalf=0;
+static float farShadowX=0,farShadowZ=0,farSunX=0,farSunY=0,farSunZ=0;
 static GLuint progLit=0,progDepth=0,progSky=0,progPost=0;
 static void drawFurShells(GLuint list,float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float len,float mask,float seed,int shells){
  if(!furShellsReady||renderingShadowPass||!list||furLocShell<0)return;
  // fewer layers when the camera is zoomed out: strands are sub-pixel there anyway
  const float zs=cameraViewH<=12.0f?1.0f:(cameraViewH<=20.0f?.75f:.55f);
- const int n=std::max(6,int(float(shells)*zs+.5f));
+ const int n=std::max(6,int(float(shells)*zs*characterFurScale+.5f));
  pUniform3f(furLocSc,sx,sy,sz);pUniform1f(furLocLen,len);pUniform1f(furLocMask,mask);pUniform1f(furLocSeed,seed);
  glColor4f(r,g,b,1.0f);
  glPushMatrix();glTranslatef(x,y,z);glScalef(sx,sy,sz);
@@ -3352,24 +3361,41 @@ GLfloat lightVP[16],lightVP2[16];
  SHADOW_HALF=std::clamp(cameraViewH*1.6f,15.0f,28.0f); // near cascade follows the zoom: close-ups get finer texels
  buildLight(SHADOW_HALF,40.0f,90.0f,lightVP);
  buildLight(SHADOW_FAR_HALF,70.0f,150.0f,lightVP2);
-  // ---- shadow pass (geometry skipped; lit shader uses full direct light)
- pBindFramebuffer(K_FB,shadowFbo);
- glViewport(0,0,SHADOW_SIZE,SHADOW_SIZE);
- glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);glDisable(GL_BLEND);
- glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);glClearDepth(1.0);glClear(GL_DEPTH_BUFFER_BIT);
- if(shadowsOn){
+  // Cache the world-space shadow maps. They are refreshed only after meaningful camera/sun movement;
+ // the cached light matrices stay paired with the cached depth textures between updates.
+ const float nearMoveX=camX-nearShadowX,nearMoveZ=camZ-nearShadowZ;
+ const float nearSunDX=sx-nearSunX,nearSunDY=sy-nearSunY,nearSunDZ=sz-nearSunZ;
+ const float farMoveX=camX-farShadowX,farMoveZ=camZ-farShadowZ;
+ const float farSunDX=sx-farSunX,farSunDY=sy-farSunY,farSunDZ=sz-farSunZ;
+ bool refreshNear=shadowsOn&&(!shadowNearValid||!shadowCacheWasEnabled||
+  nearMoveX*nearMoveX+nearMoveZ*nearMoveZ>0.30f*0.30f||
+  std::fabs(tgtY-nearShadowY)>0.22f||std::fabs(SHADOW_HALF-nearShadowHalf)>0.20f||
+  nearSunDX*nearSunDX+nearSunDY*nearSunDY+nearSunDZ*nearSunDZ>0.0012f*0.0012f);
+ bool refreshFar=shadowFbo2&&shadowsOn&&(!shadowFarValid||!shadowCacheWasEnabled||
+  farMoveX*farMoveX+farMoveZ*farMoveZ>2.2f*2.2f||
+  farSunDX*farSunDX+farSunDY*farSunDY+farSunDZ*farSunDZ>0.0045f*0.0045f);
+ if(!shadowsOn)shadowCacheWasEnabled=false;else shadowCacheWasEnabled=true;
+ if(shadowsOn&&!refreshNear&&shadowNearValid)memcpy(lightVP,cachedShadowVP,sizeof(lightVP));
+ if(shadowsOn&&!refreshFar&&shadowFarValid)memcpy(lightVP2,cachedShadowVP2,sizeof(lightVP2));
+ if(refreshNear){
+  pBindFramebuffer(K_FB,shadowFbo);glViewport(0,0,SHADOW_SIZE,SHADOW_SIZE);
+  glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);glDisable(GL_BLEND);
+  glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);glClearDepth(1.0);glClear(GL_DEPTH_BUFFER_BIT);
   pUseProgram(progDepth);pUniformMatrix4fv(pGetUniformLocation(progDepth,"uLight"),1,GL_FALSE,lightVP);
-  glMatrixMode(GL_MODELVIEW);glLoadIdentity();
-  glCallList(listWorld);renderingShadowPass=true;drawCharacters();renderingShadowPass=false;
-  pUseProgram(0);
+  glMatrixMode(GL_MODELVIEW);glLoadIdentity();glCallList(listWorld);
+  renderingShadowPass=true;drawCharacters();renderingShadowPass=false;pUseProgram(0);
+  memcpy(cachedShadowVP,lightVP,sizeof(lightVP));shadowNearValid=true;
+  nearShadowX=camX;nearShadowY=tgtY;nearShadowZ=camZ;nearShadowHalf=SHADOW_HALF;
+  nearSunX=sx;nearSunY=sy;nearSunZ=sz;
  }
- // far cascade: the whole district, coarser texels, world geometry only
- if(shadowFbo2){
-  pBindFramebuffer(K_FB,shadowFbo2);glViewport(0,0,SHADOW_SIZE,SHADOW_SIZE);glClear(GL_DEPTH_BUFFER_BIT);
-  if(shadowsOn){
-   pUseProgram(progDepth);pUniformMatrix4fv(pGetUniformLocation(progDepth,"uLight"),1,GL_FALSE,lightVP2);
-   glMatrixMode(GL_MODELVIEW);glLoadIdentity();glCallList(listWorld);pUseProgram(0);
-  }
+ if(refreshFar){
+  pBindFramebuffer(K_FB,shadowFbo2);glViewport(0,0,SHADOW_SIZE,SHADOW_SIZE);
+  glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);glDisable(GL_BLEND);
+  glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);glClearDepth(1.0);glClear(GL_DEPTH_BUFFER_BIT);
+  pUseProgram(progDepth);pUniformMatrix4fv(pGetUniformLocation(progDepth,"uLight"),1,GL_FALSE,lightVP2);
+  glMatrixMode(GL_MODELVIEW);glLoadIdentity();glCallList(listWorld);pUseProgram(0);
+  memcpy(cachedShadowVP2,lightVP2,sizeof(lightVP2));shadowFarValid=true;
+  farShadowX=camX;farShadowZ=camZ;farSunX=sx;farSunY=sy;farSunZ=sz;
  }
  glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
 // ---- main pass into the low-res target
