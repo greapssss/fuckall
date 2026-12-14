@@ -48,7 +48,8 @@ static void makeTexture(GLuint &id,int seed,int kind){
  unsigned char pix[16*16*4];rng=0x9e3779b9u^(unsigned)seed;
  for(int y=0;y<16;y++)for(int x=0;x<16;x++){
   float n=(noise()-.5f)*.105f;
-  float ax=2.0f*PI*float(x)/16.0f,ay=2.0f*PI*float(y)/16.0f;\n  float low=.5f+.18f*std::sin(ax+ay*.35f+seed*.07f)*std::cos(ay-ax*.25f);
+  float ax=2.0f*PI*float(x)/16.0f,ay=2.0f*PI*float(y)/16.0f;
+  float low=.5f+.18f*std::sin(ax+ay*.35f+seed*.07f)*std::cos(ay-ax*.25f);
   float v=clampf(low+n,0,1);
   if(kind==1){v=clampf(.66f+n*.9f+.06f*std::sin(ax)*std::sin(ay),0,1);}
   if(kind==2){v=clampf(.47f+n*1.5f+.07f*std::sin(ax+ay),0,1);}
@@ -160,10 +161,10 @@ static void drawScene(float dt){
  glRotatef(roll*3.0f,0,0,1);glRotatef(-(pitch*57.29578f+headY),1,0,0);glRotatef(-(yaw*57.29578f+headX),0,1,0);
  glTranslatef(-px,-py,-pz);
  setupLights();walls();props();
- glDisable(GL_LIGHTING);
+ glDisable(GL_LIGHTING);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
  // subtle illuminated floor pools under the three ceiling fixtures
  for(int i=0;i<3;i++){float x=(i-1)*3.3f;glBegin(GL_TRIANGLE_FAN);glColor4f(.72f,.70f,.59f,.07f);glVertex3f(x,.018f,-.5f);for(int k=0;k<=24;k++){float a=2*PI*k/24;glColor4f(.65f,.67f,.59f,0);glVertex3f(x+std::cos(a)*1.5f,.018f,-.5f+std::sin(a)*1.5f);}glEnd();}
- glEnable(GL_LIGHTING);
+ glDisable(GL_BLEND);glEnable(GL_LIGHTING);
  if(postOK)pBindFramebuffer(FBO,0);
 }
 static void postProcess(float dt){
