@@ -44,19 +44,39 @@ static float smooth(float a,float b,float x){float t=clampf((x-a)/(b-a),0,1);ret
 static unsigned rng=0x91e10da5u;
 static unsigned rnd(){rng^=rng<<13;rng^=rng>>17;rng^=rng<<5;return rng;}
 static float noise(){return float(rnd()&65535)/65535.0f;}
+static unsigned texHash(int x,int y,int seed){
+ x=(x%16+16)%16;y=(y%16+16)%16;
+ unsigned h=(unsigned)(x*0x45d9f3b+y*0x119de1f3+seed*0x3449);
+ h^=h>>16;h*=0x7feb352du;h^=h>>15;h*=0x846ca68bu;h^=h>>16;return h;
+}
+static float texNoise(int x,int y,int seed){return float(texHash(x,y,seed)&65535u)/65535.0f;}
 static void makeTexture(GLuint &id,int seed,int kind){
- unsigned char pix[16*16*4];rng=0x9e3779b9u^(unsigned)seed;
+ unsigned char pix[16*16*4];
  for(int y=0;y<16;y++)for(int x=0;x<16;x++){
-  float n=(noise()-.5f)*.105f;
-  float ax=2.0f*PI*float(x)/16.0f,ay=2.0f*PI*float(y)/16.0f;
-  float low=.5f+.18f*std::sin(ax+2.0f*ay+seed*.07f)*std::cos(ay-3.0f*ax);
-  float v=clampf(low+n,0,1);
-  if(kind==1){v=clampf(.66f+n*.9f+.06f*std::sin(ax)*std::sin(ay),0,1);}
-  if(kind==2){v=clampf(.47f+n*1.5f+.07f*std::sin(ax+ay),0,1);}
+  float n=texNoise(x,y,seed),grain=texNoise(x+5,y+9,seed+31);
+  float wave=.5f+.5f*std::sin((x*1.7f+y*.9f+seed)*PI/8.0f)*std::sin((y*1.3f-x*.55f)*PI/8.0f);
+  float aggregate=0.0f;
+  for(int gy=-1;gy<=1;gy++)for(int gx=-1;gx<=1;gx++){
+   int cx=(x/4+gx+4)%4,cy=(y/4+gy+4)%4;
+   float fx=float(cx*4)+1.0f+texNoise(cx,cy,seed+71)*2.0f;
+   float fy=float(cy*4)+1.0f+texNoise(cx,cy,seed+113)*2.0f;
+   float dx=std::fabs(float(x)-fx),dy=std::fabs(float(y)-fy);
+   dx=std::min(dx,16.0f-dx);dy=std::min(dy,16.0f-dy);
+   float d=std::sqrt(dx*dx+dy*dy);
+   aggregate+=std::max(0.0f,1.0f-d*.55f)*.12f;
+  }
+  float crackLine=std::fabs(std::sin((x*1.1f+y*.37f+seed)*PI/8.0f));
+  float crack=(crackLine<.055f && texNoise(x/2,y/2,seed+9)>.52f)?1.0f:0.0f;
+  float pore=(n>.965f)?1.0f:0.0f;
+  float v=.48f+(wave-.5f)*.16f+(n-.5f)*.17f+(grain-.5f)*.09f+aggregate-crack*.20f-pore*.13f;
+  if(kind==1)v-=.10f;
+  if(kind==2)v+=.075f;
+  v=clampf(v,0,1);
+  float warm=kind==1?-.012f:(kind==2?.006f:0.0f);
   int i=(y*16+x)*4;
-  if(kind==0){pix[i]=(unsigned char)(91+v*42);pix[i+1]=(unsigned char)(96+v*43);pix[i+2]=(unsigned char)(94+v*41);}
-  else if(kind==1){pix[i]=(unsigned char)(67+v*50);pix[i+1]=(unsigned char)(69+v*48);pix[i+2]=(unsigned char)(65+v*46);}
-  else{pix[i]=(unsigned char)(105+v*45);pix[i+1]=(unsigned char)(108+v*44);pix[i+2]=(unsigned char)(105+v*42);}
+  pix[i]=(unsigned char)clampf((kind==1?75.0f:kind==2?112.0f:96.0f)+v*43.0f+warm*255.0f,0,255);
+  pix[i+1]=(unsigned char)clampf((kind==1?77.0f:kind==2?113.0f:99.0f)+v*44.0f,0,255);
+  pix[i+2]=(unsigned char)clampf((kind==1?73.0f:kind==2?109.0f:96.0f)+v*42.0f-warm*100.0f,0,255);
   pix[i+3]=255;
  }
  glGenTextures(1,&id);glBindTexture(GL_TEXTURE_2D,id);
@@ -109,12 +129,16 @@ static void shadowDisc(float x,float z,float rx,float rz,float alpha){
  for(int i=0;i<=32;i++){float a=2*PI*i/32;glVertex3f(x+std::cos(a)*rx,.012f,z+std::sin(a)*rz);}glEnd();
  glDisable(GL_BLEND);glEnable(GL_LIGHTING);
 }
-static void castBoxShadow(float x,float z,float sx,float sy,float sz,float lx,float ly,float lz){
- float t=ly/(ly-sy),x0=x-sx*.5f,x1=x+sx*.5f,z0=z-sz*.5f,z1=z+sz*.5f;
- glBegin(GL_QUADS);
- const float ox[4]={x0,x1,x1,x0},oz[4]={z0,z0,z1,z1};
- for(int i=0;i<4;i++){float qx=lx+(ox[i]-lx)*t,qz=lz+(oz[i]-lz)*t;glColor4f(.012f,.015f,.014f,.12f);glVertex3f(qx,.021f,qz);}
- glEnd();
+static void castBoxShadow(float x,float z,float sx,float topY,float sz,float lx,float ly,float lz){
+ float t=ly/(ly-topY),x0=x-sx*.5f,x1=x+sx*.5f,z0=z-sz*.5f,z1=z+sz*.5f;
+ float ox[4]={x0,x1,x1,x0},oz[4]={z0,z0,z1,z1},qx[4],qz[4],cx=0,cz=0;
+ for(int i=0;i<4;i++){qx[i]=lx+(ox[i]-lx)*t;qz[i]=lz+(oz[i]-lz)*t;cx+=qx[i]*.25f;cz+=qz[i]*.25f;}
+ // Several translucent silhouettes approximate a soft penumbra without a shadow-map dependency.
+ for(int layer=5;layer>=0;--layer){
+  float expand=1.0f+layer*.075f,alpha=.018f+(5-layer)*.006f;
+  glColor4f(.008f,.010f,.011f,alpha);glBegin(GL_TRIANGLE_FAN);glVertex3f(cx,.022f,cz);
+  for(int i=0;i<=4;i++){int k=i&3;glVertex3f(cx+(qx[k]-cx)*expand,.022f,cz+(qz[k]-cz)*expand);}glEnd();
+ }
 }
 static void props(){
  // Procedural architectural blockouts; no imported meshes or model files.
@@ -128,12 +152,12 @@ static void props(){
 }
 static void setupLights(){
  glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_LIGHT1);glEnable(GL_LIGHT2);
- GLfloat amb[]={.20f,.21f,.20f,1},dif[]={.72f,.73f,.68f,1},pos0[]={-3.3f,3.8f,-.5f,1};
+ GLfloat amb[]={.105f,.112f,.108f,1},dif[]={.92f,.90f,.82f,1},pos0[]={-3.3f,3.8f,-.5f,1};
  glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);
- glLightfv(GL_LIGHT0,GL_POSITION,pos0);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightf(GL_LIGHT0,GL_CONSTANT_ATTENUATION,.55f);glLightf(GL_LIGHT0,GL_LINEAR_ATTENUATION,.12f);
- GLfloat p1[]={0,3.8f,-.5f,1},p2[]={3.3f,3.8f,-.5f,1},warm[]={.55f,.61f,.58f,1};
- glLightfv(GL_LIGHT1,GL_POSITION,p1);glLightfv(GL_LIGHT1,GL_DIFFUSE,warm);glLightf(GL_LIGHT1,GL_LINEAR_ATTENUATION,.12f);
- glLightfv(GL_LIGHT2,GL_POSITION,p2);glLightfv(GL_LIGHT2,GL_DIFFUSE,dif);glLightf(GL_LIGHT2,GL_LINEAR_ATTENUATION,.12f);
+ glLightfv(GL_LIGHT0,GL_POSITION,pos0);glLightfv(GL_LIGHT0,GL_DIFFUSE,dif);glLightf(GL_LIGHT0,GL_CONSTANT_ATTENUATION,.55f);glLightf(GL_LIGHT0,GL_LINEAR_ATTENUATION,.085f);
+ GLfloat p1[]={0,3.8f,-.5f,1},p2[]={3.3f,3.8f,-.5f,1},warm[]={.78f,.82f,.72f,1};
+ glLightfv(GL_LIGHT1,GL_POSITION,p1);glLightfv(GL_LIGHT1,GL_DIFFUSE,warm);glLightf(GL_LIGHT1,GL_LINEAR_ATTENUATION,.085f);
+ glLightfv(GL_LIGHT2,GL_POSITION,p2);glLightfv(GL_LIGHT2,GL_DIFFUSE,dif);glLightf(GL_LIGHT2,GL_LINEAR_ATTENUATION,.085f);
  glEnable(GL_COLOR_MATERIAL);glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
  glEnable(GL_NORMALIZE);glShadeModel(GL_SMOOTH);
 }
@@ -197,7 +221,7 @@ static void update(float dt){
  float mx=0,mz=0;if(keys['W'])mz+=1;if(keys['S'])mz-=1;if(keys['D'])mx+=1;if(keys['A'])mx-=1;
  float l=std::sqrt(mx*mx+mz*mz);if(l>0){mx/=l;mz/=l;}
  float speed=keys[VK_SHIFT]?5.4f:2.8f;
- float fx=std::sin(yaw),fz=-std::cos(yaw),rx=std::cos(yaw),rz=std::sin(yaw);
+ float fx=-std::sin(yaw),fz=-std::cos(yaw),rx=std::cos(yaw),rz=-std::sin(yaw);
  float tx=(fx*mz+rx*mx)*speed,tz=(fz*mz+rz*mx)*speed;
  float accel=1.0f-std::exp(-dt*12.0f);velX+=(tx-velX)*accel;velZ+=(tz-velZ)*accel;
  float nx=px+velX*dt,nz=pz+velZ*dt;
@@ -228,14 +252,14 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
  case WM_KEYDOWN:if(w<256)keys[w]=true;if(w==VK_ESCAPE){if(captured)toggleMouse();else alive=false;}if(w=='F'&&!captured)toggleMouse();return 0;
  case WM_KEYUP:if(w<256)keys[w]=false;return 0;
  case WM_LBUTTONDOWN:if(!captured)toggleMouse();return 0;
- case WM_MOUSEMOVE:if(captured){int x=GET_X_LPARAM(l),y=GET_Y_LPARAM(l);if(firstMouse){mouseX=x;mouseY=y;firstMouse=false;}int dx=x-mouseX,dy=y-mouseY;mouseX=x;mouseY=y;yaw+=dx*.0022f;pitch=clampf(pitch-dy*.0020f,-1.35f,1.35f);RECT r;GetClientRect(wnd,&r);POINT c{(r.right-r.left)/2,(r.bottom-r.top)/2};ClientToScreen(wnd,&c);SetCursorPos(c.x,c.y);mouseX=(r.right-r.left)/2;mouseY=(r.bottom-r.top)/2;}return 0;
+ case WM_MOUSEMOVE:if(captured){int x=GET_X_LPARAM(l),y=GET_Y_LPARAM(l);if(firstMouse){mouseX=x;mouseY=y;firstMouse=false;}int dx=x-mouseX,dy=y-mouseY;mouseX=x;mouseY=y;yaw-=dx*.0022f;pitch=clampf(pitch+dy*.0020f,-1.35f,1.35f);RECT r;GetClientRect(wnd,&r);POINT c{(r.right-r.left)/2,(r.bottom-r.top)/2};ClientToScreen(wnd,&c);SetCursorPos(c.x,c.y);mouseX=(r.right-r.left)/2;mouseY=(r.bottom-r.top)/2;}return 0;
  }
  return DefWindowProcA(h,m,w,l);
 }
 static bool initWindow(HINSTANCE inst){
  WNDCLASSA wc{};wc.style=CS_OWNDC;wc.lpfnWndProc=proc;wc.hInstance=inst;wc.lpszClassName="TinyRoomWindow";wc.hCursor=LoadCursor(nullptr,IDC_ARROW);RegisterClassA(&wc);
  RECT r{0,0,1280,720};AdjustWindowRect(&r,WS_OVERLAPPEDWINDOW,FALSE);
- wnd=CreateWindowA(wc.lpszClassName,"TINYROOM // click to capture | WASD + SHIFT | ESC",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,r.right-r.left,r.bottom-r.top,nullptr,nullptr,inst,nullptr);if(!wnd)return false;
+ wnd=CreateWindowA(wc.lpszClassName,"TINYROOM // click to capture | WASD move | SHIFT run | F capture | ESC release/quit",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,r.right-r.left,r.bottom-r.top,nullptr,nullptr,inst,nullptr);if(!wnd)return false;
  dc=GetDC(wnd);PIXELFORMATDESCRIPTOR pfd{sizeof(pfd),1,PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER,PFD_TYPE_RGBA,24,0,0,0,0,0,0,0,0,0,0,0,0,24,8,0,PFD_MAIN_PLANE,0,0,0,0};
  int pf=ChoosePixelFormat(dc,&pfd);if(!pf||!SetPixelFormat(dc,pf,&pfd))return false;
  rc=wglCreateContext(dc);if(!rc||!wglMakeCurrent(dc,rc))return false;
