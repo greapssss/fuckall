@@ -114,7 +114,7 @@ static GLuint makeProgram(const char* vs,const char* fs){
 
 // ---------------------------------------------------------------- procedural textures (128x128 tileable, zero external files)
 static constexpr float TEX_A=0.992f;
-static GLuint texWhite=0,texSiding=0,texRoof=0,texStone=0,texBrick=0,texWood=0,texKnit=0,texAwning=0,texBark=0,texPlaster=0,texConcrete=0,texPaint=0,texMetal=0;
+static GLuint texWhite=0,texSiding=0,texRoof=0,texStone=0,texBrick=0,texWood=0,texKnit=0,texAwning=0,texBark=0,texPlaster=0,texConcrete=0,texPaint=0,texMetal=0,texNeedle=0,texFoliage=0,texFrost=0;
 static GLuint curMatTex=GLuint(-1);
 static void useMatTex(GLuint tex){
  if(curMatTex==tex)return;
@@ -126,13 +126,39 @@ static unsigned texHash(int x,int y,unsigned s){
  h=(h^(h>>13))*1274126177u;return h^(h>>16);
 }
 static float texRand(int x,int y,unsigned s){return float(texHash(x,y,s)&255u)/255.0f;}
-static unsigned char texPix[128*128*4];
+static unsigned char texPix[256*256*4];static unsigned char texSrc[128*128*4];
 static void uploadTex128(GLuint& id){
  glGenTextures(1,&id);glBindTexture(GL_TEXTURE_2D,id);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,0x2901);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,0x2901);
- glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,0x2703);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,0x2600);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,0x2703);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,0x2601);
+ glTexParameterf(GL_TEXTURE_2D,0x84FE,8.0f); // anisotropic filtering (ignored where unsupported)
  glPixelStorei(GL_UNPACK_ALIGNMENT,1);
- int s=128;
+ // 128 -> 256: tileable Catmull-Rom upsample, then an unsharp pass and fine per-texel grain so materials stay crisp and rich up close
+ memcpy(texSrc,texPix,sizeof(texSrc));
+ {
+  auto cr=[](float a,float b,float c,float d,float t){return 0.5f*((2.0f*b)+(-a+c)*t+(2.0f*a-5.0f*b+4.0f*c-d)*t*t+(-a+3.0f*b-3.0f*c+d)*t*t*t);};
+  static float up[256*256*3];
+  for(int y=0;y<256;++y)for(int x=0;x<256;++x){
+   int sx=x>>1,sy=y>>1;float tx=(x&1)?0.75f:0.25f,ty=(y&1)?0.75f:0.25f;
+   for(int c=0;c<3;++c){
+    float col[4];
+    for(int j=0;j<4;++j){int yy=(sy+j-1)&127;float v[4];for(int i=0;i<4;++i){int xx=(sx+i-1)&127;v[i]=texSrc[(yy*128+xx)*4+c]/255.0f;}col[j]=cr(v[0],v[1],v[2],v[3],tx);}
+    up[(y*256+x)*3+c]=cr(col[0],col[1],col[2],col[3],ty);
+   }
+  }
+  for(int y=0;y<256;++y)for(int x=0;x<256;++x){
+   float g=(float(texHash(x,y,9001u)&255u)/255.0f-0.5f);float g2=(float(texHash(x>>1,y>>1,9002u)&255u)/255.0f-0.5f);
+   for(int c=0;c<3;++c){
+    float v=std::clamp(up[(y*256+x)*3+c],0.0f,1.0f);
+    float bl=0.25f*(up[(y*256+((x+1)&255))*3+c]+up[(y*256+((x+255)&255))*3+c]+up[(((y+1)&255)*256+x)*3+c]+up[(((y+255)&255)*256+x)*3+c]);
+    v+= std::clamp((v-bl)*0.22f,-0.035f,0.035f);   // very light, clamped sharpen: no dark halos around seams or specks
+    v*= 1.0f+g*0.030f+g2*0.0f;                       // fine per-texel grain
+    texPix[(y*256+x)*4+c]=(unsigned char)(std::clamp(v,0.0f,1.0f)*255.0f);
+   }
+   texPix[(y*256+x)*4+3]=255;
+  }
+ }
+ int s=256;
  for(int lvl=0;s>=1;++lvl){
   glTexImage2D(GL_TEXTURE_2D,lvl,GL_RGBA,s,s,0,GL_RGBA,GL_UNSIGNED_BYTE,texPix);
   if(s==1)break;
@@ -299,10 +325,30 @@ static void buildProceduralTextures(){
  genTex128(texPaint,[](int x,int y,float&r,float&g,float&b){
   int lx=x&31,ly=y&31;float u=float(x)/128.0f,v=float(y)/128.0f;
   float n=tfbm(u,v,4,24,167u),grain=tfbm(u,v,30,3,173u);
-  float edge=(lx<2||lx>29||ly<2||ly>29)?.80f:1.0f;
-  float chip=(texRand(x>>1,y>>1,179u)>.975f)?.66f:1.0f;
-  float k=(.88f+.15f*n+.06f*(grain-.5f))*edge*chip;
+  float brush=tfbm(u,v,3,60,181u);                       // long soft brush strokes, no tile seams
+  float k=.90f+.12f*n+.07f*(brush-.5f)+.05f*(grain-.5f);
+  (void)lx;(void)ly;
   r=k*1.025f;g=k*1.01f;b=k*.985f;
+ });
+ // Conifer needles: long streaks along the bough, dark interior, pale frosted tips, tiny twig lines.
+ genTex128(texNeedle,[](int x,int y,float&r,float&g,float&b){
+  float u=float(x)/128.0f,v=float(y)/128.0f;
+  float streak=tfbm(u,v,64,5,211u),fine=tfbm(u,v,96,9,217u),clump=tfbm(u,v,6,3,223u);
+  float k=0.58f+0.50f*streak*0.6f+0.40f*fine*0.5f+0.25f*clump;
+  float tip=std::max(0.0f,v-0.72f)*1.2f;            // tips toward high v are paler
+  float twig=(std::fabs(std::sin(u*40.0f+clump*6.0f))<0.04f)?0.72f:1.0f;
+  k*=twig;
+  r=k*(0.92f+tip*0.30f);g=k*(1.0f+tip*0.14f);b=k*(0.90f+tip*0.34f);
+ });
+ // Broadleaf canopy: small overlapping leaf clusters with dark gaps and sun-bleached highlights.
+ genTex128(texFoliage,[](int x,int y,float&r,float&g,float&b){
+  float u=float(x)/128.0f,v=float(y)/128.0f;float d1,d2;int id;tworley(u,v,28,233u,d1,d2,id);
+  float edge=std::min(1.0f,(d2-d1)*9.0f);
+  float tone=0.70f+0.46f*texRand(id,5,239),hue=texRand(id,9,241)-0.5f;
+  float lobe=0.80f+0.30f*(1.0f-std::min(1.0f,d1*5.0f));
+  float n=tfbm(u,v,14,14,247u);
+  float k=tmix(0.58f,tone*lobe*(0.88f+0.22f*n),edge)*(0.90f+0.20f*tfbm(u,v,5,5,251u));
+  r=k*(1.0f+hue*0.22f);g=k*(1.0f+0.06f*hue);b=k*(1.0f-hue*0.18f);
  });
  // Enamelled metal: cool brushed finish, rolled seams and tiny rivet marks.
  genTex128(texMetal,[](int x,int y,float&r,float&g,float&b){
@@ -487,7 +533,7 @@ static void spike(float bx,float by,float bz,float dx,float dy,float dz,float le
  // so per-frame rendering has zero CPU trig overhead and works on any OpenGL 1.1+ GPU).
 static GLuint listSphereHi=0,listSphereLo=0,listAcHead=0,listCatHead=0,listBearHead=0,listDogHead=0,listRaccoonHead=0,listSquirrelHead=0,listBunnyHead=0,listAcCoat=0,listCapsule=0,listAcEar=0,listTorus=0;
 static GLuint listSquirrelTail=0,listCurvedTail=0,listAwning=0,listPuffFoliage=0,listPineSkirt=0,listSnowCap=0,listSnowSheet=0;
-static GLuint listPineTree=0,listRoundTree=0,listLamp=0,listBench=0,listMailbox=0,listSnowman=0,listCar=0;
+static GLuint listBough=0;static GLuint listPineTree=0,listRoundTree=0,listLamp=0,listBench=0,listMailbox=0,listSnowman=0,listCar=0;
 
 // Forward declaration: the prop display lists use this helper before its definition.
 static void drawListScaled(GLuint list,float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float a=1.0f);
@@ -521,42 +567,73 @@ static void buildSnowSheet(){
 }
 static void snowOn(float x,float y,float z,float sx,float sy,float sz){drawListScaled(listSnowSheet,x,y,z,sx,sy,sz,.97f,.98f,1.0f);}
 static void buildPropMeshes(){
- // 1. Sculpted snow-laden pine tree
+ // 1. Sculpted snow-laden pine tree: trunk, dark inner core and rings of drooping needle boughs with snow clumps
  listPineTree=glGenLists(1);glNewList(listPineTree,GL_COMPILE);
  useMatTex(texBark);
- prism(0,-.12f,0,.22f,.35f,8,.34f,.22f,.16f,TEX_A);
- prism(0,.10f,0,.15f,.95f,8,.36f,.24f,.17f,TEX_A);
+ prism(0,-.12f,0,.24f,.40f,10,.34f,.22f,.16f,TEX_A);
+ prism(0,.10f,0,.15f,1.35f,10,.36f,.24f,.17f,TEX_A);
  useMatTex(0);
  {
-  const int T=4;float yy=.58f;
+  const int T=6;float yy=.46f;unsigned hs=7u;
   for(int i=0;i<T;++i){
-   float k=float(i)/(T-1),r=(1.42f-.82f*k),h=(1.38f-.20f*k);
-   float gr=.13f+.05f*k,gg=.34f+.10f*k,gb=.26f+.05f*k;
-   glPushMatrix();glTranslatef(0,yy,0);glRotatef(float(i)*28.0f,0,1,0);
-   drawListScaled(listPineSkirt,0,0,0,r,h,r,gr,gg,gb);
-   drawListScaled(listSnowCap,0,h*.42f,0,r*.84f,h*.62f,r*.84f,.95f,.97f,1.0f);
+   float k=float(i)/(T-1),r=(1.50f-1.05f*k),h=(1.05f-.20f*k);
+   float gr=.09f+.05f*k,gg=.27f+.10f*k,gb=.20f+.05f*k;
+   useMatTex(texNeedle);
+   glPushMatrix();glTranslatef(0,yy,0);glRotatef(float(i)*31.0f,0,1,0);
+   drawListScaled(listPineSkirt,0,0,0,r*.52f,h*.90f,r*.52f,gr*.55f,gg*.58f,gb*.60f,TEX_A); // dark core hides the gaps
    glPopMatrix();
-   yy+=h*.56f;
+   int nb=int(9+7*(1.0f-k));
+   for(int q=0;q<nb;++q){
+    hs=hs*1664525u+1013904223u;float jr=float((hs>>8)&255u)/255.0f;
+    hs=hs*1664525u+1013904223u;float jl=float((hs>>8)&255u)/255.0f;
+    float ang=(float(q)+0.5f*float(i&1)+jr*.35f)/float(nb)*2.0f*PI;
+    float len=r*(0.78f+0.34f*jl),tilt=-(16.0f+22.0f*(1.0f-k)+10.0f*jr);
+    float tone=0.92f+0.20f*jr;
+    glPushMatrix();glTranslatef(0,yy+h*.08f+jr*.05f,0);glRotatef(-ang*57.29578f,0,1,0);glRotatef(tilt,0,0,1);
+    drawListScaled(listBough,0,0,0,len,len*(0.9f+0.3f*jl),len,gr*tone*1.55f,gg*tone*1.55f,gb*tone*1.40f,TEX_A);
+    useMatTex(0);
+    if((q+i)%3!=0){drawListScaled(listPuffFoliage,len*.56f,len*.085f,0,len*.19f,len*.050f,len*.15f,.96f,.98f,1.0f);}
+    useMatTex(texNeedle);
+    glPopMatrix();
+   }
+   useMatTex(0);
+   // crown snow on the tier
+   glPushMatrix();glTranslatef(0,yy,0);
+   if(i>=T-2)drawListScaled(listSnowCap,0,h*.50f,0,r*.30f,h*.28f,r*.30f,.95f,.97f,1.0f);
+   glPopMatrix();
+   yy+=h*.50f;
   }
+  useMatTex(texNeedle);
+  drawListScaled(listPineSkirt,0,yy-.12f,0,.34f,.80f,.34f,.12f,.34f,.25f,TEX_A);
+  useMatTex(0);
+  drawListScaled(listSnowCap,0,yy+.30f,0,.22f,.40f,.22f,.96f,.98f,1.0f);
  }
  glEndList();
 
- // 2. Animal Crossing fluffy winter canopy tree with berries
+ // 2. Fluffy winter canopy tree: textured leaf clusters with height-graded colour, snow dusting and berries
  listRoundTree=glGenLists(1);glNewList(listRoundTree,GL_COMPILE);
  useMatTex(texBark);
- prism(0,-.12f,0,.25f,.40f,8,.38f,.25f,.18f,TEX_A);
- prism(0,.15f,0,.17f,1.35f,8,.42f,.28f,.20f,TEX_A);
- useMatTex(0);
+ prism(0,-.12f,0,.27f,.42f,10,.38f,.25f,.18f,TEX_A);
+ prism(0,.15f,0,.18f,1.45f,10,.42f,.28f,.20f,TEX_A);
+ for(int br=0;br<4;++br){float a=float(br)*1.57f+.4f;glPushMatrix();glTranslatef(0,1.35f,0);glRotatef(-a*57.29578f,0,1,0);glRotatef(-48.0f,0,0,1);prism(0,0,0,.07f,.78f,6,.40f,.27f,.19f,TEX_A);glPopMatrix();}
  {
-  const float puffs[6][4]={{0,2.25f,0,1.15f},{-.72f,1.88f,.42f,.82f},{.74f,1.92f,.36f,.80f},{.12f,1.90f,-.75f,.84f},{-.52f,2.35f,-.38f,.74f},{.50f,2.38f,-.25f,.72f}};
-  for(int i=0;i<6;++i){
+  const float puffs[14][4]={{0,2.30f,0,1.05f},{-.78f,1.95f,.42f,.80f},{.80f,1.98f,.36f,.78f},{.12f,1.92f,-.78f,.82f},{-.56f,2.46f,-.40f,.72f},{.52f,2.48f,-.28f,.70f},
+   {-.30f,2.78f,.18f,.62f},{.40f,2.72f,.30f,.58f},{-1.02f,1.72f,-.30f,.58f},{1.04f,1.70f,-.12f,.56f},{.02f,1.62f,.78f,.60f},{-.46f,1.66f,-.72f,.54f},{.60f,1.70f,-.66f,.52f},{0.0f,3.00f,-.05f,.46f}};
+  useMatTex(texFoliage);
+  for(int i=0;i<14;++i){
    float px0=puffs[i][0],py0=puffs[i][1],pz0=puffs[i][2],pr=puffs[i][3];
-   drawListScaled(listPuffFoliage,px0,py0,pz0,pr,pr*.84f,pr,.18f+.02f*i,.42f+.02f*i,.32f);
-   drawListScaled(listPuffFoliage,px0,py0+pr*.46f,pz0,pr*.76f,pr*.32f,pr*.76f,.95f,.97f,1.0f);
+   float hgt=std::clamp((py0-1.6f)/1.5f,0.0f,1.0f),jt=0.5f+0.5f*std::sin(float(i)*2.7f);
+   float cr=.26f+.14f*hgt+.05f*jt,cg=.58f+.16f*hgt+.04f*jt,cb=.30f+.03f*hgt;
+   drawListScaled(listPuffFoliage,px0,py0,pz0,pr,pr*.84f,pr,cr,cg,cb,TEX_A);
   }
-  for(int i=0;i<5;++i){
-   float a=float(i)*1.25f;
-   drawListScaled(listSphereLo,std::cos(a)*.85f,1.95f+0.15f*float(i%2),std::sin(a)*.85f,.075f,.075f,.075f,.88f,.20f,.22f);
+  useMatTex(0);
+  for(int i=0;i<14;++i){
+   float px0=puffs[i][0],py0=puffs[i][1],pz0=puffs[i][2],pr=puffs[i][3];
+   if(py0>1.75f)drawListScaled(listPuffFoliage,px0,py0+pr*.58f,pz0,pr*.72f,pr*.26f,pr*.72f,.96f,.98f,1.0f);
+  }
+  for(int i=0;i<7;++i){
+   float a=float(i)*0.93f;
+   drawListScaled(listSphereLo,std::cos(a)*.92f,1.92f+0.18f*float(i%3),std::sin(a)*.92f,.072f,.072f,.072f,.90f,.20f,.22f,.951f);
   }
  }
  glEndList();
@@ -656,7 +733,7 @@ static void buildPropMeshes(){
 
 template<typename Fn>
 static GLuint makeParamList(int rings,int sides,Fn fn){
- float px[24][34],py[24][34],pz[24][34];
+ static float px[72][130],py[72][130],pz[72][130];
  for(int j=0;j<=rings;++j){
   float u=PI*float(j)/float(rings);
   for(int i=0;i<=sides;++i){
@@ -729,11 +806,11 @@ static void buildCharacterMeshes(){
  auto sphereFn=[](float u,float v,float&x,float&y,float&z){
   float su=std::sin(u);x=su*std::cos(v);y=std::cos(u);z=su*std::sin(v);
  };
- listSphereHi=makeParamList(16,24,sphereFn);
- listSphereLo=makeParamList(10,14,sphereFn);
+ listSphereHi=makeParamList(34,56,sphereFn);
+ listSphereLo=makeParamList(14,20,sphereFn);
  // Fur is no longer baked geometry: it is GPU shell fur (see drawFurShells + the uFurShell path in LIT_VS/LIT_FS).
  // Animal Crossing sculpted chibi head: full soft cheeks, smooth dome, gently flattened face.
- listAcHead=makeParamList(18,28,[](float u,float v,float&x,float&y,float&z){
+ listAcHead=makeParamList(40,64,[](float u,float v,float&x,float&y,float&z){
   float su=std::sin(u),cy=std::cos(u),sv=std::sin(v),cv=std::cos(v);
   float cheek=1.0f+0.15f*std::exp(-((cy+0.20f)*(cy+0.20f))/0.14f);
   float dome=1.0f-0.04f*std::max(0.0f,cy);
@@ -745,7 +822,7 @@ static void buildCharacterMeshes(){
  // Each villager gets a genuinely different cranium silhouette, not just different ears.
  // jaw controls lower-face taper; cheek controls cheek width; muzzle pushes the face forward.
  auto makeAnimalHead=[](float jaw,float cheek,float dome,float muzzle,float width,float height){
-  return makeParamList(20,28,[=](float u,float v,float&x,float&y,float&z){
+  return makeParamList(44,72,[=](float u,float v,float&x,float&y,float&z){
    float su=std::sin(u),cy=std::cos(u),sv=std::sin(v),cv=std::cos(v);
    float lower=std::clamp((-.02f-cy)/.98f,0.0f,1.0f);
    float cheekBulge=1.0f+cheek*std::exp(-((cy+.22f)*(cy+.22f))/.105f);
@@ -763,20 +840,20 @@ static void buildCharacterMeshes(){
  listSquirrelHead=makeAnimalHead(.27f,.30f,.045f,.06f,1.00f,1.07f);// high forehead, full cheeks
  listBunnyHead=makeAnimalHead(.12f,.12f,.02f,.02f,.99f,1.04f);      // narrow soft oval
  // Smooth A-line Animal Crossing sweater/coat torso (y in [0..1]).
- listAcCoat=makeParamList(16,24,[](float u,float v,float&x,float&y,float&z){
+ listAcCoat=makeParamList(30,48,[](float u,float v,float&x,float&y,float&z){
   float su=std::sin(u),cy=std::cos(u);
   float bell=0.86f-0.24f*cy+0.08f*std::sin(u*2.0f);
   x=su*std::cos(v)*bell;y=0.5f+0.5f*cy;z=su*std::sin(v)*bell;
  });
  // Plump rounded capsule / sleeve / boot / bunny ear.
- listCapsule=makeParamList(14,20,[](float u,float v,float&x,float&y,float&z){
+ listCapsule=makeParamList(26,40,[](float u,float v,float&x,float&y,float&z){
   float su=std::sin(u),cu=std::cos(u);
   float r=std::pow(std::max(0.0f,su),0.66f);
   y=(cu>=0.0f?1.0f:-1.0f)*std::pow(std::fabs(cu),0.66f);
   x=r*std::cos(v);z=r*std::sin(v);
  });
  // Smooth rounded-tip leaf ear (pointing +Y, front -Z).
- listAcEar=makeParamList(14,18,[](float u,float v,float&x,float&y,float&z){
+ listAcEar=makeParamList(26,36,[](float u,float v,float&x,float&y,float&z){
   float su=std::sin(u),cu=std::cos(u),t=0.5f+0.5f*cu;
   float w=su*(1.0f-0.36f*t),d=su*(0.42f-0.14f*t);
   x=w*std::cos(v);y=t;z=d*std::sin(v)+0.10f*su*(1.0f-std::fabs(std::cos(v)));
@@ -794,6 +871,13 @@ static void buildCharacterMeshes(){
   float su=std::sin(u),cy=std::cos(u);
   float lobe=1.0f+0.12f*std::sin(v*5.0f)*su+0.07f*std::cos(u*3.0f);
   x=su*std::cos(v)*lobe;y=cy*(0.88f+0.08f*lobe);z=su*std::sin(v)*lobe;
+ });
+ // Drooping evergreen bough (x in [0..1] along the branch, fringed needle edge, tapers at both ends).
+ listBough=makeParamList(7,12,[](float u,float v,float&x,float&y,float&z){
+  float t=u/PI;
+  float rad=std::sin(PI*std::pow(t,0.55f))*0.25f*(1.0f-0.34f*t);
+  float fringe=1.0f+0.20f*std::cos(v*6.0f)*t;
+  x=t;y=rad*std::cos(v)*0.52f*fringe-0.30f*t*t;z=rad*std::sin(v)*1.12f*fringe;
  });
  // Scalloped evergreen pine bough tier (y in [0..1]).
  listPineSkirt=makeParamList(10,24,[](float u,float v,float&x,float&y,float&z){
@@ -1213,6 +1297,30 @@ static void drawShop(const CityBlock&B,int index){
  cube(B.x,y+.36f,B.z,W+.28f,.72f,D+.28f,.48f,.47f,.46f,TEX_A);
  useMatTex(texRoof);
  cube(B.x,y+H+.14f,B.z,W+.52f,.28f,D+.52f,.70f,.46f,.46f,TEX_A);
+ {// rear and side elevations: framed windows, sills, back door, drainpipe, vents and a chimney stack
+  const float bz=B.z-D*.5f,wy=y+H*.62f;
+  useMatTex(texPaint);
+  for(int k=-1;k<=1;k+=2){
+   cube(B.x+k*W*.27f,wy,bz-.04f,.95f,1.05f,.10f,.92f,.88f,.80f,TEX_A);
+   cube(B.x+k*W*.27f,wy-.58f,bz-.10f,1.12f,.08f,.20f,.80f,.76f,.70f,TEX_A);
+  }
+  cube(B.x,y+1.05f,bz-.05f,.92f,2.0f,.10f,.34f,.25f,.19f,TEX_A);                 // back door
+  cube(B.x,y+.12f,bz-.55f,1.5f,.14f,1.0f,.78f,.77f,.80f,TEX_A);                   // back step
+  for(int sd=-1;sd<=1;sd+=2){
+   const float sx=B.x+sd*(W*.5f);
+   for(int k=-1;k<=1;k+=2){cube(sx+sd*.04f,wy,B.z+k*D*.24f,.10f,1.0f,.85f,.92f,.88f,.80f,TEX_A);}
+  }
+  useMatTex(0);
+  for(int k=-1;k<=1;k+=2){cube(B.x+k*W*.27f,wy,bz-.09f,.78f,.88f,.04f,.88f,.80f,.55f,.22f);}
+  for(int sd=-1;sd<=1;sd+=2)for(int k=-1;k<=1;k+=2)cube(B.x+sd*(W*.5f+.09f),wy,B.z+k*D*.24f,.04f,.84f,.68f,.88f,.80f,.55f,.22f);
+  useMatTex(texMetal);
+  cube(B.x+W*.5f-.25f,y+H*.5f,bz-.09f,.12f,H,.12f,.45f,.47f,.50f,TEX_A);          // drainpipe
+  cube(B.x-W*.5f+.9f,y+H+.78f,B.z-D*.18f,.62f,.9f,.62f,.36f,.30f,.28f,TEX_A);     // chimney stack
+  cube(B.x-W*.5f+.9f,y+H+1.28f,B.z-D*.18f,.78f,.12f,.78f,.30f,.26f,.25f,TEX_A);
+  cube(B.x+W*.18f,y+H+.55f,B.z+D*.18f,.55f,.34f,.55f,.52f,.54f,.58f,TEX_A);       // roof vent unit
+  useMatTex(0);
+  snowOn(B.x-W*.5f+.9f,y+H+1.38f,B.z-D*.18f,.42f,.12f,.42f);
+ }
  useMatTex(texStone);
  cube(B.x,y+H+.44f,B.z+D*.5f+.20f,W+.40f,.30f,.12f,.58f,.56f,.55f,TEX_A);cube(B.x,y+H+.44f,B.z-D*.5f-.20f,W+.40f,.30f,.12f,.58f,.56f,.55f,TEX_A);
  cube(B.x+W*.5f+.20f,y+H+.44f,B.z,.12f,.30f,D+.40f,.58f,.56f,.55f,TEX_A);cube(B.x-W*.5f-.20f,y+H+.44f,B.z,.12f,.30f,D+.40f,.58f,.56f,.55f,TEX_A);
@@ -1623,22 +1731,50 @@ static void drawWasteProps(){
   cube(x,y+.99f,z-.02f,.42f,.035f,.12f,.45f,.62f,.56f);
   cube(x,y+.22f,z+.345f,.38f,.12f,.025f,.38f,.39f,.35f);
  }
- // Communal refuse area beside the apartment blocks: concrete pad, fence and dumpsters.
+ // Communal refuse area beside the apartment blocks: concrete pad, plank fence and ribbed wheeled dumpsters.
  for(int i=0;i<3;++i){float x=-8.0f+i*16.0f,z=-8.5f,y=snowSurface(x,z);
-  cube(x,y+.09f,z,7.8f,.18f,5.2f,.90f,.91f,.95f);
-  cube(x-3.8f,y+.62f,z, .16f,1.25f,5.2f,.80f,.66f,.52f);
-  cube(x,y+.62f,z-2.55f,7.8f,2.1f,.16f,.80f,.66f,.52f);
-  for(int side=-1;side<=1;side+=2)cube(x+side*3.8f,y+.62f,z, .16f,1.25f,5.2f,.80f,.66f,.52f);
+  useMatTex(texConcrete);
+  cube(x,y+.09f,z,7.8f,.18f,5.2f,.90f,.91f,.95f,TEX_A);
+  cube(x,y+.20f,z,7.9f,.05f,5.3f,.74f,.75f,.78f,TEX_A);
+  // plank fence: three sides, posts every ~1.3m, top rail, snow on the rail
+  useMatTex(texWood);
+  for(int sd=-1;sd<=1;sd+=2)cube(x+sd*3.8f,y+.66f,z,.14f,1.3f,5.2f,.86f,.72f,.58f,TEX_A);
+  cube(x,y+.9f,z-2.55f,7.8f,1.7f,.14f,.86f,.72f,.58f,TEX_A);
+  useMatTex(texPaint);
+  for(int k=0;k<=6;++k){float pz=z-2.55f+0.0f,px=x-3.8f+k*(7.6f/6.0f);cube(px,y+1.00f,pz+.05f,.22f,2.0f,.22f,.52f,.40f,.30f,TEX_A);}
+  for(int k=0;k<=4;++k){float pz=z-2.4f+k*1.2f;for(int sd=-1;sd<=1;sd+=2)cube(x+sd*3.82f,y+.72f,pz,.22f,1.5f,.22f,.52f,.40f,.30f,TEX_A);}
+  cube(x,y+1.78f,z-2.55f,7.9f,.12f,.30f,.50f,.38f,.28f,TEX_A);
+  for(int sd=-1;sd<=1;sd+=2)cube(x+sd*3.82f,y+1.40f,z,.30f,.12f,5.3f,.50f,.38f,.28f,TEX_A);
+  useMatTex(0);
+  snowOn(x,y+1.88f,z-2.55f,3.9f,.16f,.30f);
   for(int d=0;d<2;++d){float bx=x-1.65f+d*3.25f;
-   cube(bx,y+.92f,z,2.45f,1.72f,2.25f,.56f,.74f,.90f);
-   cube(bx,y+1.82f,z,2.55f,.16f,2.35f,.95f,.97f,1.0f);
-   cube(bx,y+1.0f,z+1.14f,.72f,.54f,.045f,.40f,.55f,.72f);
-   for(int q=-1;q<=1;++q)cube(bx+q*.78f,y+.24f,z+1.16f,.09f,.30f,.04f,.40f,.55f,.72f);
+   const float cr=d?.30f:.26f,cg=d?.52f:.58f,cb=d?.66f:.40f; // one blue, one green bin
+   useMatTex(texMetal);
+   cube(bx,y+.88f,z,2.40f,1.56f,2.15f,cr,cg,cb,TEX_A);                       // body
+   cube(bx,y+.46f,z+.02f,2.46f,.92f,2.20f,cr*.62f,cg*.60f,cb*.58f,TEX_A);       // grimy lower band
+   cube(bx,y+1.64f,z,2.50f,.10f,2.25f,cr*.55f,cg*.55f,cb*.55f,TEX_A);           // rolled top rim
+   for(int rb=-4;rb<=4;++rb){cube(bx+rb*.26f,y+.88f,z+1.095f,.055f,1.44f,.04f,cr*1.18f,cg*1.18f,cb*1.18f,TEX_A);cube(bx+rb*.26f,y+.88f,z-1.095f,.055f,1.44f,.04f,cr*1.18f,cg*1.18f,cb*1.18f,TEX_A);}
+   for(int sd=-1;sd<=1;sd+=2)for(int rb=-3;rb<=3;++rb)cube(bx+sd*1.215f,y+.88f,z+rb*.30f,.04f,1.44f,.055f,cr*1.15f,cg*1.15f,cb*1.15f,TEX_A);
+   useMatTex(0);
+   // black hinged lid, slightly ajar, with a snow cap and grab handle
+   glPushMatrix();glTranslatef(bx,y+1.70f,z-1.05f);glRotatef(d?-7.0f:-13.0f,1,0,0);
+   cube(0,.05f,1.08f,2.52f,.12f,2.22f,.15f,.16f,.18f);
+   cube(0,.14f,1.08f,2.20f,.03f,1.90f,.20f,.21f,.24f);
+   cube(0,.10f,2.14f,1.00f,.10f,.10f,.10f,.10f,.12f);
+   glPopMatrix();
+   snowOn(bx,y+1.86f+(d?0.0f:.10f),z+.05f,1.05f,.13f,.85f);
+   // wheels, lid hinge, fork pockets and a stencilled label plate
+   for(int sd=-1;sd<=1;sd+=2){drawListScaled(listTorus,bx+sd*1.0f,y+.16f,z-.85f,.20f,.20f,.20f,.10f,.10f,.11f);cube(bx+sd*1.0f,y+.16f,z-.85f,.10f,.10f,.14f,.34f,.34f,.36f);}
+   cube(bx,y+.34f,z+1.12f,.8f,.12f,.04f,.08f,.08f,.09f);
+   cube(bx,y+1.05f,z+1.115f,.70f,.38f,.03f,.88f,.88f,.80f);
+   cube(bx,y+1.05f,z+1.13f,.50f,.07f,.02f,.15f,.16f,.18f);cube(bx,y+.95f,z+1.13f,.40f,.05f,.02f,.15f,.16f,.18f);
   }
   // Loose bags and flattened cardboard near the enclosure, never arranged too neatly.
   facetedBall(x-3.1f,y+.32f,z+2.0f,.38f,.32f,.34f,.74f,.60f,.78f);
   facetedBall(x+3.0f,y+.28f,z+1.8f,.32f,.28f,.30f,.86f,.76f,.62f);
+  facetedBall(x-2.6f,y+.22f,z+2.3f,.26f,.22f,.24f,.28f,.30f,.32f);
   cube(x+2.7f,y+.10f,z+2.45f,.85f,.12f,.62f,.39f,.31f,.22f);
+  cube(x+2.55f,y+.17f,z+2.40f,.62f,.08f,.50f,.46f,.36f,.25f);
  }
  // A few scraps caught along curbs and beside benches.
  for(int i=0;i<14;++i){float x=-30.0f+i*4.4f,z=(i%2)?12.0f:-25.0f,y=snowSurface(x,z);
@@ -1943,12 +2079,13 @@ static void drawAcEyes(float eyeX,float eyeY,float eyeZ,float eyeOpen,bool hiDet
  GLuint sph=hiDetail?listSphereHi:listSphereLo;
  for(int side=-1;side<=1;side+=2){
   const float ex=side*eyeX*1.06f,ey=eyeY+.012f;
-  drawListScaled(sph,ex,ey,eyeZ,.066f,.098f*eyeOpen,.030f,.10f,.07f,.07f);
-  drawListScaled(sph,ex,ey-.004f,eyeZ-.012f,.056f,.086f*eyeOpen,.026f,.17f,.10f,.08f);
+  drawListScaled(sph,ex,ey,eyeZ,.066f,.098f*eyeOpen,.030f,.10f,.07f,.07f,.951f);
+  drawListScaled(sph,ex,ey-.004f,eyeZ-.012f,.056f,.086f*eyeOpen,.026f,.17f,.10f,.08f,.951f);
   if(eyeOpen>.4f){
-   drawListScaled(sph,ex,ey-.030f,eyeZ-.022f,.044f,.040f,.014f,.34f,.20f,.14f);
-   drawListScaled(sph,ex-.017f*side,ey+.034f,eyeZ-.034f,.022f,.028f,.012f,1.0f,1.0f,.96f);
-   if(hiDetail)drawListScaled(sph,ex+.019f*side,ey-.026f,eyeZ-.033f,.010f,.012f,.008f,.95f,.96f,1.0f);
+   drawListScaled(sph,ex,ey-.030f,eyeZ-.022f,.044f,.040f,.014f,.40f,.23f,.14f,.951f);
+   drawListScaled(sph,ex,ey-.046f,eyeZ-.026f,.030f,.020f,.010f,.66f,.40f,.22f,.951f); // warm lower iris glow
+   drawListScaled(sph,ex-.017f*side,ey+.034f,eyeZ-.034f,.022f,.028f,.012f,1.0f,1.0f,.96f,.954f);
+   if(hiDetail)drawListScaled(sph,ex+.019f*side,ey-.026f,eyeZ-.033f,.010f,.012f,.008f,.95f,.96f,1.0f,.954f);
   }
  }
 }
@@ -1991,6 +2128,13 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  glPushMatrix();glTranslatef(0,1.475f,-.026f);glRotatef(bodyPitch*.22f+idleNod+15.0f,1,0,0);glRotatef(idleLook,0,1,0);
  drawListScaled(headMesh,0,0,0,hx,hy,hz,headR*uc,headG*uc,headB*uc,.965f);
  if(hiDetail)drawFurShells(headMesh,0,0,0,hx,hy,hz,headR,headG,headB,.032f,1.0f,7.7f+float(species)*3.1f,24);
+ if(!bear&&!dog){
+  for(int side=-1;side<=1;side+=2){
+   const float tx=side*(cat?.405f:.395f),ty=-.135f,tz=-.115f;
+   drawListScaled(sph,tx,ty,tz,.125f,.105f,.115f,headR*.98f*uc,headG*.98f*uc,headB*.98f*uc,.965f);
+   if(hiDetail)drawFurShells(sph,tx,ty,tz,.125f,.105f,.115f,headR*.98f,headG*.98f,headB*.98f,.040f,0.0f,31.0f+side*3.0f+float(species),16);
+  }
+ }
  if(bear){
   for(int side=-1;side<=1;side+=2){
    drawListScaled(sph,side*.325f,.385f,-.005f,.088f,.088f,.075f,furR*.94f*uc,furG*.94f*uc,furB*.94f*uc,.965f);
@@ -2041,7 +2185,7 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  }
  drawListScaled(sph,0,-.120f,dog?-.496f:(bear||raccoon?-.455f:-.477f),
                 dog?.036f:.028f,.022f,.021f,
-                (cat||bunny)?.86f:.18f,(cat||bunny)?.42f:.12f,(cat||bunny)?.47f:.10f);
+                (cat||bunny)?.86f:.18f,(cat||bunny)?.42f:.12f,(cat||bunny)?.47f:.10f,.951f);
  if(hiDetail){
   for(int side=-1;side<=1;side+=2){
    glPushMatrix();glTranslatef(side*.024f,-.205f,-.469f);glRotatef(float(side)*-22.0f,0,0,1);
@@ -2054,9 +2198,10 @@ static void drawRigCharacter(int species,float x,float z,float yaw,float wp,floa
  drawAcEyes(bear?.170f:(bunny?.157f:.164f),.052f,-.426f,eyeOpen,hiDetail);
  if(cat&&hiDetail){
   for(int side=-1;side<=1;side+=2)for(int k=0;k<2;++k){
-   glPushMatrix();glTranslatef(side*.155f,-.155f-k*.035f,-.405f);
-   glRotatef(float(side)*(k==0?8.0f:-8.0f),0,0,1);
-   drawListScaled(listCapsule,side*.045f,0,0,.007f,.060f,.007f,.90f,.83f,.72f);
+   // long, thin whiskers fanning outwards from the muzzle
+   glPushMatrix();glTranslatef(side*.135f,-.150f-k*.034f,-.418f);
+   glRotatef(float(side)*(-90.0f+(k==0?13.0f:-7.0f)),0,0,1);glRotatef(float(side)*-(k==0?9.0f:-5.0f),1,0,0);
+   drawListScaled(listCapsule,0,.115f,0,.0042f,.115f,.0042f,.96f,.92f,.84f);
    glPopMatrix();
   }
  }
@@ -2228,11 +2373,11 @@ static void drawFlakes(){
 
 // ---------------------------------------------------------------- shaders
 static const char* LIT_VS=R"GLSL(#version 120
-uniform mat4 uLight;
-uniform float uFurShell,uFurLen,uFurMask;
+uniform mat4 uLight,uLight2;
+uniform float uFurShell,uFurLen,uFurMask,uTime;
 uniform vec3 uUp;
 uniform vec2 uSnap;
-varying vec4 vShadow,vColor;
+varying vec4 vShadow,vShadow2,vColor;
 varying vec3 vNormal,vPos,vWorld,vFurCoord,vFurT,vFurB,vFurNObj;
 varying vec2 vUV;
 void main(){
@@ -2250,6 +2395,10 @@ void main(){
   if(uFurMask>1.5)lm=1.0-smoothstep(0.10,0.60,-normalize(gl_Normal).z);
   else if(uFurMask>0.5)lm=mix(1.0,0.30,smoothstep(0.50,0.82,dot(od,normalize(vec3(0.0,-0.06,-1.0)))));
   vp.xyz+=nn*(uFurLen*uFurShell*lm)-uUp*(0.45*uFurLen*uFurShell*uFurShell*lm);
+  // soft breeze: tips sway a little, phase follows the body-space position so the coat ripples
+  vec3 wph=gl_Vertex.xyz*7.0;
+  vec3 wind=vec3(sin(uTime*1.7+wph.x+wph.y*1.3),0.35*sin(uTime*1.3+wph.z*1.1),cos(uTime*1.45+wph.z+wph.x*0.7));
+  vp.xyz+=wind*(0.16*uFurLen*uFurShell*uFurShell*lm);
  }
  vFurCoord=gl_Vertex.xyz;vFurNObj=on;
  vFurT=normalize((gl_ModelViewMatrix*vec4(ot,0.0)).xyz);
@@ -2257,6 +2406,7 @@ void main(){
  vNormal=nv;vPos=vp.xyz;vWorld=gl_Vertex.xyz;
  vColor=gl_Color;vUV=gl_MultiTexCoord0.st;
  vShadow=uLight*vec4(vp.xyz+normalize(nv+vec3(0.0,0.0001,0.0))*0.07,1.0);
+ vShadow2=uLight2*vec4(vp.xyz+normalize(nv+vec3(0.0,0.0001,0.0))*0.20,1.0);
  // PS1-style vertex snapping: snap the projected xy to the render-target pixel grid (fur layers
  // reuse the snap offset of the undisplaced vertex so strands never slide off the body).
  vec4 pb=ftransform();vec2 snapD=vec2(0.0);
@@ -2269,14 +2419,14 @@ void main(){
 // Animal-Crossing style lighting: bright pastel hemisphere light, soft sun ramp, lavender shadows,
 // warm lamp glow at night, soft PCF shadows and a gentle fresnel glow on silhouettes.
 static const char* LIT_FS=R"GLSL(#version 120
-uniform sampler2D uShadow,uAlbedo;
+uniform sampler2D uShadow,uShadow2,uAlbedo;
 uniform int uMode,uUseShadow;
 uniform vec3 uLightDir,uUp,uFogCol;
 uniform float uFogDen,uTime,uShadowTexel,uDaylight,uWarmth;
 uniform float uFurShell,uFurSeed;
 uniform vec3 uFurSc;
-uniform vec3 uLampPos[8],uLampCol[8];
-varying vec4 vShadow,vColor;
+uniform vec3 uLampPos[12],uLampCol[12];
+varying vec4 vShadow,vShadow2,vColor;
 varying vec3 vNormal,vPos,vWorld,vFurCoord,vFurT,vFurB,vFurNObj;
 varying vec2 vUV;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -2309,28 +2459,71 @@ float furLayer(vec2 c,float s,float seed,out float tone){
  }
  return best;
 }
+float shadowCmp(vec2 uv,float z){return (z<=texture2D(uShadow,uv).r)?1.0:0.0;}
+float shadowCmp2(vec2 uv,float z){return (z<=texture2D(uShadow2,uv).r)?1.0:0.0;}
+float shadowTapN(vec2 uv,float z){
+ vec2 t=uv/uShadowTexel-0.5;vec2 f=fract(t);vec2 b=(floor(t)+0.5)*uShadowTexel;
+ float a=shadowCmp2(b,z),bb=shadowCmp2(b+vec2(uShadowTexel,0.0),z);
+ float c=shadowCmp2(b+vec2(0.0,uShadowTexel),z),d=shadowCmp2(b+vec2(uShadowTexel),z);
+ return mix(mix(a,bb,f.x),mix(c,d,f.x),f.y);
+}
+// bilinear-filtered depth compare: removes the stair-stepped texel edges of a plain PCF tap
+float shadowTap(vec2 uv,float z){
+ vec2 t=uv/uShadowTexel-0.5;vec2 f=fract(t);vec2 b=(floor(t)+0.5)*uShadowTexel;
+ float a=shadowCmp(b,z),bb=shadowCmp(b+vec2(uShadowTexel,0.0),z);
+ float c=shadowCmp(b+vec2(0.0,uShadowTexel),z),d=shadowCmp(b+vec2(uShadowTexel),z);
+ return mix(mix(a,bb,f.x),mix(c,d,f.x),f.y);
+}
+float shadowFar(float ndl){
+ vec3 q=vShadow2.xyz/vShadow2.w*0.5+0.5;
+ if(q.x<=0.0||q.x>=1.0||q.y<=0.0||q.y>=1.0||q.z>=1.0)return 1.0;
+ float bias=0.0022+0.0040*(1.0-clamp(ndl,0.0,1.0));
+ float t=uShadowTexel*1.6,sh=0.0;
+ sh+=shadowTapN(q.xy+vec2(-t,-t*0.4),q.z-bias);
+ sh+=shadowTapN(q.xy+vec2(t*0.4,-t),q.z-bias);
+ sh+=shadowTapN(q.xy+vec2(t,t*0.4),q.z-bias);
+ sh+=shadowTapN(q.xy+vec2(-t*0.4,t),q.z-bias);
+ sh*=0.25;
+ float e=min(min(q.x,1.0-q.x),min(q.y,1.0-q.y));
+ return mix(1.0,sh,smoothstep(0.0,0.10,e));
+}
 float shadowTerm(float ndl){
  vec3 q=vShadow.xyz/vShadow.w*0.5+0.5;
- if(q.x<=0.0||q.x>=1.0||q.y<=0.0||q.y>=1.0||q.z>=1.0)return 1.0;
+ float edge=min(min(q.x,1.0-q.x),min(q.y,1.0-q.y));
+ float farS=1.0;
+ if(edge<0.12||q.z>=1.0)farS=shadowFar(ndl);
+ if(edge<=0.0||q.z>=1.0)return farS;
  float bias=0.0015+0.0024*(1.0-clamp(ndl,0.0,1.0));
- // Fixed Poisson orientation avoids per-pixel rotation noise and shimmer.
  const float ca=0.9238795,sa=0.3826834;
  float s=0.0;
- // Eight fixed Poisson taps: softer edges with one-third fewer depth reads.
- for(int i=0;i<8;++i){
-  float r=sqrt((float(i)+0.5)/8.0);
+ // Six bilinear Poisson taps (fixed orientation, so no shimmer): soft, smooth penumbrae.
+ for(int i=0;i<6;++i){
+  float r=sqrt((float(i)+0.5)/6.0);
   float a=float(i)*2.39996;
   vec2 d=vec2(cos(a),sin(a))*r;
-  vec2 o=vec2(d.x*ca-d.y*sa,d.x*sa+d.y*ca)*uShadowTexel*3.65;
-  s+=(q.z-bias<=texture2D(uShadow,q.xy+o).r)?1.0:0.0;
+  vec2 o=vec2(d.x*ca-d.y*sa,d.x*sa+d.y*ca)*uShadowTexel*3.2;
+  s+=shadowTap(q.xy+o,q.z-bias);
  }
- s*=0.125;
- float edge=min(min(q.x,1.0-q.x),min(q.y,1.0-q.y));
- return mix(1.0,s,smoothstep(0.0,0.07,edge));
+ s*=(1.0/6.0);
+ return mix(farS,s,smoothstep(0.0,0.12,edge));
 }
 void main(){
  vec3 n=normalize(vNormal+vec3(0.0,0.0001,0.0));
  float dist=length(vPos);
+ if(uMode==1){
+  // procedural snow relief via screen-space bump: big dunes, wind ripples, and a fine crust so the ground reads as snow, not one flat patch
+  vec2 w=vWorld.xz;
+  float h=vnoise(w*0.55)*0.55+vnoise(w*1.7+9.0)*0.25+vnoise(w*5.5+3.0)*0.12;
+  h+=sin(dot(w,vec2(0.83,0.56))*3.1+vnoise(w*0.8)*6.0)*0.10*smoothstep(0.30,0.85,vnoise(w*0.09+7.0));
+  float fadeB=1.0-smoothstep(25.0,70.0,dist);
+  float hf=vnoise(w*17.0)*0.5+vnoise(w*41.0)*0.5;
+  h+=hf*0.05*fadeB;
+  vec3 dpx=dFdx(vPos),dpy=dFdy(vPos);
+  float dhx=dFdx(h),dhy=dFdy(h);
+  vec3 r1=cross(dpy,n),r2=cross(n,dpx);
+  float det=dot(dpx,r1);
+  if(abs(det)>1e-12){vec3 grad=sign(det)*(dhx*r1+dhy*r2);n=normalize(abs(det)*n-grad*0.55*fadeB);}
+ }
  vec3 col;
  float emis=vColor.a<0.95?(1.0-vColor.a):0.0;
  if(uMode==2){
@@ -2344,7 +2537,7 @@ void main(){
  else{
   float day=uDaylight;
   vec3 l=normalize(uLightDir);
-  float furAO=1.0;vec3 furCol=vColor.rgb;
+  float furAO=1.0;vec3 furCol=vColor.rgb;float furMask=0.0,furTone=0.5,furS=0.0;
   if(uFurShell>0.0){
    float s=uFurShell;
    vec3 q=vFurCoord*uFurSc*(1.0/0.0058);
@@ -2362,13 +2555,32 @@ void main(){
    c2=vec2(cos(ang)*c2.x-sin(ang)*c2.y,sin(ang)*c2.x+cos(ang)*c2.y);
    float seed=uFurSeed+ax*23.0;
    float w=smoothstep(0.40,0.70,lf);
+   // hair locks: neighbouring strands share a tint and a wave phase, so the coat reads as clumps, not noise
+   float lockN=vnoise(c2/sc*0.085+seed)*0.65+vnoise(c2/sc*0.23+seed*1.7)*0.35;
+   float lockT=smoothstep(0.22,0.80,lockN);
+   // combing: strands lean along the coat flow (down the face / back from the forehead), locks wave a little
+   vec3 fo=vec3(0.8*vFurCoord.x,-1.0,0.55);
+   fo-=vFurNObj*dot(vFurNObj,fo);
+   fo*=uFurSc;
+   float fl3=length(fo);
+   vec2 f2=vec2(0.0);
+   if(fl3>1e-4){
+    fo/=fl3;
+    vec2 fb=(ax<0.5)?fo.xz:((ax<1.5)?fo.zy:fo.xy);
+    f2=vec2(cos(ang)*fb.x-sin(ang)*fb.y,sin(ang)*fb.x+cos(ang)*fb.y);
+    float wa=(lockN-0.5)*1.5;
+    f2=vec2(cos(wa)*f2.x-sin(wa)*f2.y,sin(wa)*f2.x+cos(wa)*f2.y);
+   }
+   vec2 lean=f2*(s*s*0.5+s*0.9);
    float a1=0.0,a2=0.0,t1=0.5,t2=0.5;
-   if(w<0.999)a1=furLayer(c2/sc,s,seed,t1);
-   if(w>0.001)a2=furLayer(c2/(sc*2.0),s,seed+11.0,t2);
+   if(w<0.999)a1=furLayer(c2/sc-lean,s,seed,t1);
+   if(w>0.001)a2=furLayer(c2/(sc*2.0)-lean*0.5,s,seed+11.0,t2);
    if(mix(a1,a2,w)<0.5)discard;
    float tone=mix(t1,t2,w);
-   furCol=vColor.rgb*(0.90+0.20*tone)*mix(vec3(1.0),vec3(1.07,1.03,0.95),s);
-   furAO=mix(0.46,1.0,pow(s,0.55));
+   vec3 rootC=vColor.rgb*vec3(0.74,0.60,0.54);
+   vec3 tipC=vColor.rgb*vec3(1.16,1.09,0.96)+vec3(0.030,0.022,0.010);
+   furCol=mix(rootC,tipC,pow(s,0.85))*(0.86+0.16*tone)*mix(0.90,1.10,lockT);
+   furAO=mix(0.40,1.0,pow(s,0.60));furMask=1.0;furTone=tone;furS=s;
   }
   vec3 furT=normalize(vFurT-n*dot(n,vFurT));
   vec3 furB=normalize(vFurB-n*dot(n,vFurB));
@@ -2394,25 +2606,57 @@ void main(){
   amb*=cavity;
   vec3 sunCol=mix(vec3(0.30,0.34,0.62),mix(vec3(1.00,0.94,0.82),vec3(1.00,0.72,0.49),uWarmth*0.78),day)*mix(0.29,0.40,day);
   amb*=mix(1.0,0.72,1.0-lit);
-  vec3 light=amb+sunCol*ramp*lit;
+  float dirAO=1.0;
+  if(furMask>0.5){amb*=furAO;dirAO=mix(0.50,1.0,smoothstep(0.0,0.85,furS));}
+  vec3 light=amb+sunCol*ramp*lit*dirAO;
   // Cool lavender fill keeps darker contact shadows readable.
   light+=vec3(0.075,0.065,0.115)*(1.0-ramp*lit)*(0.42+0.48*day);
-  for(int i=0;i<8;++i){
+  for(int i=0;i<12;++i){
    vec3 d=uLampPos[i]-vPos;float r=length(d);
+   if(r<34.0){
    float flicker=0.965+0.025*sin(uTime*5.7+float(i)*17.3+uLampPos[i].x*0.31)+0.012*sin(uTime*11.9+float(i)*7.1);
-   float at=1.0/(1.0+r*r*0.12)*(1.0-smoothstep(9.0,18.0,r));
-   light+=uLampCol[i]*at*flicker*(dot(n,d/max(r,0.001))*0.5+0.5)*(0.62+1.75*(1.0-day));
+   float at=1.0/(1.0+r*r*0.11)*(1.0-smoothstep(12.0,30.0,r));
+   light+=uLampCol[i]*at*flicker*(dot(n,d/max(r,0.001))*0.5+0.5)*(0.14+1.45*pow(1.0-day,1.3));
+   }
   }
   vec3 viewDir=normalize(-vPos);
+  vec3 sunRaw=sunCol/mix(0.29,0.40,day);
+  if(furMask>0.5){
+   // strand tangent = derivative of the displaced shell curve (outward + gravity comb)
+   vec3 Ts=normalize(n-uUp*0.9*furS);
+   vec3 H=normalize(l+viewDir);
+   float sh=(furTone-0.5)*0.30+0.10;
+   vec3 T1=normalize(Ts+n*(sh-0.05)),T2=normalize(Ts+n*(sh+0.32));
+   float d1=dot(T1,H),d2=dot(T2,H);
+   float k1=pow(sqrt(max(1.0-d1*d1,0.0)),70.0),k2=pow(sqrt(max(1.0-d2*d2,0.0)),22.0);
+   float facing=smoothstep(-0.05,0.35,ndl)*lit;
+   light+=sunRaw*(vec3(1.0,0.96,0.88)*k1*0.40+vColor.rgb*k2*0.46)*facing*(0.35+0.65*furS)*(0.55+0.9*day)*(0.6+0.8*furTone);
+   // sun shining through the coat when it sits behind the animal
+   float tr=pow(clamp(-dot(l,viewDir)*0.5+0.5,0.0,1.0),3.0)*(1.0-ndl*0.6);
+   light+=vColor.rgb*sunRaw*vec3(1.0,0.62,0.38)*tr*0.34*furS*lit*day;
+   // warm subsurface bleed in the shadowed side of the fur
+   light+=vColor.rgb*vec3(0.14,0.055,0.035)*(1.0-ramp)*(0.4+0.6*day)*(1.0-0.5*furS);
+  }
   // Broad, restrained stylized sheen helps rounded forms read without a costly specular pass.
   vec3 halfDir=normalize(l+viewDir);
   float sheen=pow(max(dot(n,halfDir),0.0),18.0)*mix(0.035,0.075,day)*ramp*lit;
   light+=sunCol*sheen;
   float fres=pow(1.0-max(dot(n,viewDir),0.0),2.6);
   vec3 rimCol=mix(vec3(0.30,0.27,0.48),vec3(1.00,0.72,0.52),uWarmth);
-  light+=rimCol*fres*(0.28+0.48*up)*(1.0+0.75*uFurShell);
+  vec3 rimTint=(furMask>0.5)?clamp(vColor.rgb*1.35,0.0,1.0):vec3(1.0);
+  light+=rimCol*rimTint*fres*(0.26+0.44*up)*(1.0+0.15*uFurShell);
   vec3 base=furCol;
   if(vColor.a>0.980&&vColor.a<0.997)base*=texture2D(uAlbedo,vUV).rgb;
+  if(uMode==0&&furMask<0.5&&vColor.a>0.975){
+   // material detail layer: cloudy tone drift + fine grain + faint speckle, so flat painted boxes don't read as plastic
+   float k=(vColor.a<0.997)?0.65:1.0;
+   vec3 wp=vWorld;
+   float n1=(vnoise(wp.xz*1.1+17.0)+vnoise(wp.xy*1.1+31.0)+vnoise(wp.zy*1.1+53.0))*(1.0/3.0);
+   float n2=(vnoise(wp.xz*5.0+7.0)+vnoise(wp.xy*5.0+23.0)+vnoise(wp.zy*5.0+41.0))*(1.0/3.0);
+   base*=1.0+k*((n1-0.5)*0.16+(n2-0.5)*0.07);
+   // slightly warmer/cooler variation so large faces are never one flat hue
+   base*=vec3(1.0+k*(n1-0.5)*0.05,1.0,1.0-k*(n1-0.5)*0.05);
+  }
   if(uMode==0&&vWorld.y>2.15){
    float capNoise=vnoise(vWorld.xz*1.9+vec2(2.7,8.1));
    float cap=smoothstep(0.78,0.94,up)*smoothstep(2.15,2.55,vWorld.y)*smoothstep(0.28,0.62,capNoise);
@@ -2430,15 +2674,31 @@ void main(){
    float rp=sin(dot(vWorld.xz,vec2(0.83,0.56))*2.6+vnoise(vWorld.xz*0.9)*5.0);
    float rm=smoothstep(0.35,0.9,vnoise(vWorld.xz*0.07+7.0));
    base*=1.0+0.022*rp*rm;
+   base*=mix(vec3(0.84,0.90,1.05),vec3(1.0),clamp(lit*0.8+0.2,0.0,1.0)); // cold blue shade in the shadow
   }
-  col=base*light*furAO;
+  col=base*light*(furMask>0.5?1.0:furAO);
   if(uMode==1){
    vec2 cell=floor(vWorld.xz*7.5);float h=hash(cell);
    float tw=step(0.992,h)*(0.55+0.45*sin(uTime*2.4+h*80.0))*(0.35+0.65*lit)*day;
    col+=vec3(1.0,0.97,0.92)*tw*0.55;
    emis=tw*0.18;
+   // fine view-dependent glitter, like sun catching ice crystals
+   vec2 gc=floor(vWorld.xz*23.0);float gh=hash(gc+7.0);
+   vec3 gH=normalize(l+viewDir);
+   float gl=step(0.978,gh)*pow(max(dot(n,gH),0.0),6.0)*lit*day*(0.6+0.4*sin(uTime*3.1+gh*60.0));
+   col+=vec3(1.0,0.96,0.88)*gl*0.9;
   }
   col=mix(col,vColor.rgb*1.30,emis);
+  if(vColor.a>0.9500&&vColor.a<0.9525){
+   // wet glass eye / nose: sun glint + sky reflection + fresnel, kept deliberately glossy
+   vec3 Hh=normalize(l+viewDir);
+   float g1=pow(max(dot(n,Hh),0.0),140.0)*lit;
+   float g2=pow(max(dot(n,Hh),0.0),24.0)*0.18*lit;
+   float fr=pow(1.0-max(dot(n,viewDir),0.0),3.0);
+   col=col*0.96+sunRaw*(g1*1.25+g2)+skyTop*fr*(0.30+0.30*up);
+  }else if(vColor.a>=0.9525&&vColor.a<0.9550){
+   col=vColor.rgb*1.06;
+  }
  }
  if(uFogDen>0.0){float f=1.0-exp(-pow(dist*uFogDen,2.0));col=mix(col,uFogCol,f);emis*=(1.0-f);}
  gl_FragColor=vec4(col,emis);
@@ -2487,8 +2747,11 @@ void main(){
 
 // Post: FXAA, tilt-shift "miniature" depth of field, soft bloom, dreamy colour grade.
 static const char* POST_FS=R"GLSL(#version 120
-uniform sampler2D uTex;
-uniform vec2 uRes;
+uniform sampler2D uTex,uDepth,uShadow2;
+uniform mat4 uLm2;
+uniform vec3 uSunE,uSunCol,uUpE,uLampE[6],uLampC[6];
+uniform float uDay,uVolOn,uCamY;
+uniform vec2 uRes,uTanA;
 uniform float uTime;
 uniform vec3 uGlowPos[8],uGlowCol[8];
 varying vec2 vUV;
@@ -2519,10 +2782,13 @@ float bayer4(vec2 p){
 }
 void main(){
  vec2 px=1.0/uRes;
- bool low=(uRes.y<600.0);
- vec2 uv=low?(floor(vUV*uRes)+0.5)/uRes:vUV;
+ vec2 uv=vUV;
  float sc=uRes.y/720.0;
- vec3 col=low?texture2D(uTex,uv).rgb:fxaa(uv,px);
+ vec3 col=fxaa(uv,px);
+ {// gentle sharpen so the high-res image stays crisp after FXAA
+  vec3 bl=0.25*(texture2D(uTex,uv+vec2(px.x,0.0)).rgb+texture2D(uTex,uv-vec2(px.x,0.0)).rgb+texture2D(uTex,uv+vec2(0.0,px.y)).rgb+texture2D(uTex,uv-vec2(0.0,px.y)).rgb);
+  col+=clamp(col-bl,-0.10,0.10)*0.55;
+ }
  vec2 centered=vUV-0.5;
  vec2 asp=vec2(uRes.x/uRes.y,1.0);
  float rd=length(centered*asp)/(0.5*length(asp));
@@ -2536,23 +2802,87 @@ void main(){
   bloom+=(sampleCol.rgb*(sampleCol.a*1.1+hi))*weight;total+=weight;
  }
  col+=bloom/max(total,0.001)*0.23;
- // Subtle radial shafts from the nearest visible warm light sources.
- vec3 shafts=vec3(0.0);
- for(int src=0;src<8;++src){
-  if(uGlowPos[src].z>0.5){
-   vec2 ray=uGlowPos[src].xy-vUV;
-   float distanceToSource=length(ray);
-   float fade=1.0-smoothstep(0.18,1.05,distanceToSource);
-   float scatter=0.0;
-   for(int tap=0;tap<4;++tap){
-    float t=0.16+0.19*float(tap);
-    vec3 sampleLight=texture2D(uTex,vUV+ray*t).rgb;
-    scatter+=max(luma(sampleLight)-0.48,0.0)*(1.0-0.45*t);
+ // Volumetric light: march the view ray through the sun's far shadow map (visible shafts behind buildings/trees)
+ // and through each lantern's cone of light, so lit air and light pools can actually be seen.
+ if(uVolOn>0.5){
+  float dP=texture2D(uDepth,vUV).r;
+  float zn=0.5,zf=220.0;
+  float zS=(dP<0.9999)?(2.0*zn*zf/(zf+zn-(2.0*dP-1.0)*(zf-zn))):90.0;
+  vec2 ndc=vUV*2.0-1.0;
+  vec3 dir=vec3(ndc.x*uTanA.x,ndc.y*uTanA.y,-1.0);
+  float dl=length(dir);
+  vec2 ip=floor(vUV*uRes);
+  float ign=fract(52.9829189*fract(0.06711056*ip.x+0.00583715*ip.y));
+  float tmax=min(zS,80.0);
+  vec3 vol=vec3(0.0);
+  {
+   float acc=0.0;
+   for(int i=0;i<20;++i){
+    float t=(float(i)+ign)/20.0*tmax;
+    vec3 pe=dir*t;
+    vec4 c=uLm2*vec4(pe,1.0);vec3 q=c.xyz/c.w*0.5+0.5;
+    float sh=1.0;
+    if(q.x>0.0&&q.x<1.0&&q.y>0.0&&q.y<1.0&&q.z<1.0)sh=(q.z-0.0030<=texture2D(uShadow2,q.xy).r)?1.0:0.0;
+    float wy=uCamY+dot(pe,uUpE);
+    acc+=sh*exp(-t*0.008)*exp(-max(wy,0.0)*0.16);
    }
-   shafts+=uGlowCol[src]*scatter*fade*0.0055;
+   acc*=tmax/20.0*dl;
+   float cosT=dot(dir/dl,uSunE);
+   float g=0.62;
+   float hg=(1.0-g*g)/pow(1.0+g*g-2.0*g*cosT,1.5);
+   vol+=uSunCol*acc*0.046*(0.30+hg*0.90)*uDay;
+  }
+  for(int i=0;i<6;++i){
+   vec3 lc=uLampC[i];
+   if(max(lc.r,max(lc.g,lc.b))>0.005){
+    vec3 L=uLampE[i];
+    float R=11.0;
+    float a=dot(dir,dir),bq=-2.0*dot(dir,L),cq=dot(L,L)-R*R;
+    float disc=bq*bq-4.0*a*cq;
+    if(disc>0.0){
+     float sq=sqrt(disc);
+     float t0=max((-bq-sq)/(2.0*a),0.0),t1=min((-bq+sq)/(2.0*a),zS);
+     if(t1>t0){
+      float acc=0.0;
+      for(int k=0;k<8;++k){
+       float t=t0+(t1-t0)*((float(k)+ign)/8.0);
+       vec3 P=dir*t-L;float r=length(P);
+       float fall=1.0/(1.0+r*r*0.30)*(1.0-smoothstep(R*0.45,R,r));
+       float cone=mix(0.30,1.0,smoothstep(-0.05,0.75,dot(P/max(r,0.001),-uUpE)));
+       acc+=fall*cone;
+      }
+      acc*=(t1-t0)/8.0*dl;
+      vol+=lc*acc*(0.007+0.050*(1.0-uDay));
+     }
+    }
+   }
+  }
+  col+=vol;
+ }
+ // Screen-space ambient occlusion from the scene depth: contact darkening under props, feet and fur.
+ if(uTanA.y>0.0){
+  float d0=texture2D(uDepth,vUV).r;
+  if(d0<0.9999){
+   float zn=0.5,zf=220.0;
+   float z0=2.0*zn*zf/(zf+zn-(2.0*d0-1.0)*(zf-zn));
+   float R=0.50;
+   vec2 ruv=vec2(R/(z0*2.0*uTanA.x),R/(z0*2.0*uTanA.y));
+   ruv=min(ruv,vec2(0.06));
+   float ang0=hash12(floor(vUV*uRes))*6.2831853;
+   float occ=0.0;
+   for(int i=0;i<12;++i){
+    float fi=float(i);
+    float rr=sqrt((fi+0.5)/12.0);
+    float a=ang0+fi*2.39996;
+    float d1=texture2D(uDepth,vUV+vec2(cos(a),sin(a))*rr*ruv).r;
+    float z1=2.0*zn*zf/(zf+zn-(2.0*d1-1.0)*(zf-zn));
+    float dz=z0-z1;
+    occ+=smoothstep(0.07,0.20,dz)*(1.0-smoothstep(R*0.9,R*2.2,dz));
+   }
+   float ao=1.0-clamp(occ/12.0*1.45,0.0,0.80);
+   col*=mix(vec3(0.66,0.63,0.78),vec3(1.0),ao);
   }
  }
- col+=shafts;
  // One restrained grade ties the existing lighting and materials together.
  col=max(col,vec3(0.0));
  col=col/(1.0+0.10*col*col)*1.025;
@@ -2563,9 +2893,10 @@ void main(){
  col*=mix(vec3(0.992,0.996,1.008),vec3(1.018,1.008,0.995),smoothstep(0.20,0.82,lum));
  float vig=smoothstep(0.48,1.08,rd);
  col*=1.0-vig*0.11;
- vec2 pp=floor(vUV*uRes);
- // Soft retro palette: gentle 6-bit channel steps with barely visible ordered dither.
- col=floor(clamp(col,0.0,1.0)*63.0+bayer4(pp)*0.12+0.30)/63.0;
+ float cellPx=max(1.0,floor(uRes.y/540.0));
+ vec2 pp=floor(floor(vUV*uRes)/cellPx);
+ // PS1-style 15-bit colour: 32 levels per channel, ordered 4x4 dither (cells grow with resolution).
+ col=floor(clamp(col,0.0,1.0)*31.0+bayer4(pp)*0.92+0.04)/31.0;
  gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
 }
 )GLSL";
@@ -2576,6 +2907,8 @@ static const char* SKY_VS="#version 120\nvarying vec2 vN; void main(){ gl_Positi
 static const char* POST_VS="#version 120\nvarying vec2 vUV; void main(){ gl_Position=gl_Vertex; vUV=gl_Vertex.xy*0.5+0.5; }";
 
 // ---------------------------------------------------------------- render targets + frame
+static GLfloat gLm2[16];static float gSunE[3]={0,1,0},gUpE[3]={0,1,0},gLampE[36],gLampC[36];static int gLampN=0;static float gCamY=0;
+static GLuint shadowFbo2=0,shadowTex2=0;static const float SHADOW_FAR_HALF=118.0f;
 static GLuint shadowFbo=0,shadowTex=0,rtFbo=0,rtColor=0,rtDepth=0;
 static GLuint progLit=0,progDepth=0,progSky=0,progPost=0;
 static void drawFurShells(GLuint list,float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float len,float mask,float seed,int shells){
@@ -2590,9 +2923,10 @@ static void drawFurShells(GLuint list,float x,float y,float z,float sx,float sy,
  pUniform1f(furLocShell,0.0f);
  glPopMatrix();
 }
-static int rtW=0,rtH=0,pixMode=1;static const int pixModes[]={270,360,540,0};
+static const float PSX_VIRT_H=504.0f; // virtual PS1-ish vertex grid (lines); the picture itself renders at full res
+static int rtW=0,rtH=0,pixMode=2;static const int pixModes[]={360,540,1080,0};
 static bool fancy=false;
-static constexpr int SHADOW_SIZE=2048;static const float SHADOW_HALF=26.0f;static bool shadowsOn=true;
+static constexpr int SHADOW_SIZE=2048;static float SHADOW_HALF=26.0f;static bool shadowsOn=true;
 static float sunX=-.62f,sunY=.46f,sunZ=.30f;
 static float FOG_COL[3]={.80f,.88f,.97f};
 
@@ -2698,7 +3032,7 @@ static DZ_NOINLINE void renderPostProcess(){
  pBindFramebuffer(K_FB,0);glViewport(0,0,width,height);glDisable(GL_DEPTH_TEST);
  glMatrixMode(GL_PROJECTION);glLoadIdentity();glMatrixMode(GL_MODELVIEW);glLoadIdentity();
  pUseProgram(progPost);glBindTexture(GL_TEXTURE_2D,rtColor);
- pUniform1i(pGetUniformLocation(progPost,"uTex"),0);
+ pUniform1i(pGetUniformLocation(progPost,"uTex"),0);pUniform2f(pGetUniformLocation(progPost,"uTanA"),0.0f,0.0f);
  pUniform2f(pGetUniformLocation(progPost,"uRes"),float(rtW),float(rtH));
  pUniform1f(pGetUniformLocation(progPost,"uTime"),gTime);
  glBegin(GL_QUADS);glVertex2f(-1,-1);glVertex2f(1,-1);glVertex2f(1,1);glVertex2f(-1,1);glEnd();
@@ -3000,20 +3334,24 @@ static void render(){
  const float sl=std::sqrt(sunX*sunX+sunY*sunY+sunZ*sunZ),sx=sunX/sl,sy=sunY/sl,sz=sunZ/sl;
  const float pitchR=CAM_PITCH*PI/180,dist=cameraViewH*1.0f,tgtY=terrainHeight(camX,camZ)+.9f+camRunBob;
  // ---- light matrix (texel-snapped so shadows don't shimmer)
- GLfloat lightVP[16],proj[16];
- {
+GLfloat lightVP[16],lightVP2[16];
+ auto buildLight=[&](float half,float eyeDist,float zfar,GLfloat*out){
+  GLfloat proj[16];
   float fx=-sx,fy=-sy,fz=-sz;float rx=fz,rz=-fx,rl=std::sqrt(rx*rx+rz*rz);rx/=rl;rz/=rl;
   float ux=-rz*fy,uy=rz*fx-rx*fz,uz=rx*fy;
-  float texel=2*SHADOW_HALF/SHADOW_SIZE,tx=camX,ty=tgtY,tz=camZ;
+  float texel=2*half/SHADOW_SIZE,tx=camX,ty=tgtY,tz=camZ;
   float lx=rx*tx+rz*tz,ly=ux*tx+uy*ty+uz*tz;
   float dl=std::floor(lx/texel+.5f)*texel-lx,du=std::floor(ly/texel+.5f)*texel-ly;
   tx+=rx*dl+ux*du;ty+=uy*du;tz+=rz*dl+uz*du;
-  float ex=tx+sx*40,ey=ty+sy*40,ez=tz+sz*40;
+  float ex=tx+sx*eyeDist,ey=ty+sy*eyeDist,ez=tz+sz*eyeDist;
   GLfloat view[16]={rx,ux,-fx,0, 0,uy,-fy,0, rz,uz,-fz,0, 0,0,0,1};
   view[12]=-(rx*ex+0*ey+rz*ez);view[13]=-(ux*ex+uy*ey+uz*ez);view[14]=(fx*ex+fy*ey+fz*ez);
-  glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(-SHADOW_HALF,SHADOW_HALF,-SHADOW_HALF,SHADOW_HALF,1,90);glGetFloatv(GL_PROJECTION_MATRIX,proj);glPopMatrix();
-  matMul(proj,view,lightVP);
- }
+  glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(-half,half,-half,half,1,zfar);glGetFloatv(GL_PROJECTION_MATRIX,proj);glPopMatrix();
+  matMul(proj,view,out);
+ };
+ SHADOW_HALF=std::clamp(cameraViewH*1.6f,15.0f,28.0f); // near cascade follows the zoom: close-ups get finer texels
+ buildLight(SHADOW_HALF,40.0f,90.0f,lightVP);
+ buildLight(SHADOW_FAR_HALF,70.0f,150.0f,lightVP2);
   // ---- shadow pass (geometry skipped; lit shader uses full direct light)
  pBindFramebuffer(K_FB,shadowFbo);
  glViewport(0,0,SHADOW_SIZE,SHADOW_SIZE);
@@ -3024,6 +3362,14 @@ static void render(){
   glMatrixMode(GL_MODELVIEW);glLoadIdentity();
   glCallList(listWorld);renderingShadowPass=true;drawCharacters();renderingShadowPass=false;
   pUseProgram(0);
+ }
+ // far cascade: the whole district, coarser texels, world geometry only
+ if(shadowFbo2){
+  pBindFramebuffer(K_FB,shadowFbo2);glViewport(0,0,SHADOW_SIZE,SHADOW_SIZE);glClear(GL_DEPTH_BUFFER_BIT);
+  if(shadowsOn){
+   pUseProgram(progDepth);pUniformMatrix4fv(pGetUniformLocation(progDepth,"uLight"),1,GL_FALSE,lightVP2);
+   glMatrixMode(GL_MODELVIEW);glLoadIdentity();glCallList(listWorld);pUseProgram(0);
+  }
  }
  glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
 // ---- main pass into the low-res target
@@ -3047,28 +3393,30 @@ static void render(){
  glMatrixMode(GL_MODELVIEW);glLoadIdentity();glTranslatef(0,0,-dist);glRotatef(CAM_PITCH,1,0,0);glRotatef(camYaw*57.29578f,0,1,0);glTranslatef(-camX,-tgtY,-camZ);
  GLfloat mv[16],inv[16],lm[16];glGetFloatv(GL_MODELVIEW_MATRIX,mv);
  glPushMatrix();glLoadIdentity();glTranslatef(camX,tgtY,camZ);glRotatef(-camYaw*57.29578f,0,1,0);glRotatef(-CAM_PITCH,1,0,0);glTranslatef(0,0,dist);glGetFloatv(GL_MODELVIEW_MATRIX,inv);glPopMatrix();
- matMul(lightVP,inv,lm);
+ matMul(lightVP,inv,lm);GLfloat lm2[16];matMul(lightVP2,inv,lm2);memcpy(gLm2,lm2,sizeof(lm2));gCamY=inv[13];
  pUseProgram(progLit);
- pUniformMatrix4fv(pGetUniformLocation(progLit,"uLight"),1,GL_FALSE,lm);
+ pUniformMatrix4fv(pGetUniformLocation(progLit,"uLight"),1,GL_FALSE,lm);pUniformMatrix4fv(pGetUniformLocation(progLit,"uLight2"),1,GL_FALSE,lm2);
+ pUniform1i(pGetUniformLocation(progLit,"uShadow2"),2);
+ if(pActiveTexture){pActiveTexture(0x84C2);glBindTexture(GL_TEXTURE_2D,shadowTex2);pActiveTexture(0x84C0);}
  float ld[3],uv[3];rotV(mv,sx,sy,sz,ld);rotV(mv,0,1,0,uv);
  pUniform3f(pGetUniformLocation(progLit,"uLightDir"),ld[0],ld[1],ld[2]);pUniform3f(pGetUniformLocation(progLit,"uUp"),uv[0],uv[1],uv[2]);
- pUniform2f(pGetUniformLocation(progLit,"uSnap"),rtH<=600?float(rtW)*.5f:0.0f,rtH<=600?float(rtH)*.5f:0.0f);
+ pUniform2f(pGetUniformLocation(progLit,"uSnap"),PSX_VIRT_H*.5f*aspect,PSX_VIRT_H*.5f);
  pUniform3f(pGetUniformLocation(progLit,"uFogCol"),FOG_COL[0],FOG_COL[1],FOG_COL[2]);
  pUniform1f(pGetUniformLocation(progLit,"uDaylight"),daylight);pUniform1f(pGetUniformLocation(progLit,"uWarmth"),sunWarm);
- pUniform1i(pGetUniformLocation(progLit,"uUseShadow"),shadowsOn?1:0);pUniform1f(pGetUniformLocation(progLit,"uFogDen"),.0165f+.0055f*(1.0f-daylight));pUniform1f(pGetUniformLocation(progLit,"uTime"),gTime);
+ pUniform1i(pGetUniformLocation(progLit,"uUseShadow"),shadowsOn?1:0);pUniform1f(pGetUniformLocation(progLit,"uFogDen"),.0098f+.0040f*(1.0f-daylight));pUniform1f(pGetUniformLocation(progLit,"uTime"),gTime);
  pUniform1f(pGetUniformLocation(progLit,"uShadowTexel"),1.0f/SHADOW_SIZE);pUniform1i(pGetUniformLocation(progLit,"uShadow"),0);pUniform1i(pGetUniformLocation(progLit,"uAlbedo"),1);
  // nearest 8 lights, converted to view space and projected for screen-space shafts.
- float screenGlowPos[24]{},screenGlowCol[24]{};
+ float screenGlowPos[24]{},screenGlowCol[24]{};float lampScr[36]{};
  {
-  int n=lightCount;bool used[96]={};float lp[24]{},lc[24]{};
-  for(int k=0;k<8&&k<n;++k){
+  int n=lightCount;bool used[96]={};float lp[36]{},lc[36]{};
+  for(int k=0;k<12&&k<n;++k){
    int best=-1;float bestD=1.0e30f;
    for(int i=0;i<n;++i)if(!used[i]){float dx=lightsW[i*6]-camX,dz=lightsW[i*6+2]-camZ,d2=dx*dx+dz*dz;if(d2<bestD){bestD=d2;best=i;}}
    if(best<0)break;used[best]=true;const float*L=&lightsW[best*6];
    lp[k*3]=mv[0]*L[0]+mv[4]*L[1]+mv[8]*L[2]+mv[12];lp[k*3+1]=mv[1]*L[0]+mv[5]*L[1]+mv[9]*L[2]+mv[13];lp[k*3+2]=mv[2]*L[0]+mv[6]*L[1]+mv[10]*L[2]+mv[14];
    float fl=1.0f;lc[k*3]=L[3]*fl;lc[k*3+1]=L[4]*fl;lc[k*3+2]=L[5]*fl;
    float vz=lp[k*3+2];
-   if(vz<-.5f){
+   if(k<8&&vz<-.5f){
     float nx=lp[k*3]/(-vz*tanH*aspect),ny=lp[k*3+1]/(-vz*tanH);
     float u=.5f+.5f*nx,v=.5f+.5f*ny;
     if(u>-.15f&&u<1.15f&&v>-.15f&&v<1.15f){
@@ -3078,7 +3426,8 @@ static void render(){
     }
    }
   }
-  pUniform3fv(pGetUniformLocation(progLit,"uLampPos"),8,lp);pUniform3fv(pGetUniformLocation(progLit,"uLampCol"),8,lc);
+  pUniform3fv(pGetUniformLocation(progLit,"uLampPos"),12,lp);pUniform3fv(pGetUniformLocation(progLit,"uLampCol"),12,lc);
+  memcpy(gLampE,lp,sizeof(lp));memcpy(gLampC,lc,sizeof(lc));gLampN=std::min(n,12);{float sd[3];rotV(mv,sx,sy,sz,sd);memcpy(gSunE,sd,sizeof(sd));float uu[3];rotV(mv,0,1,0,uu);memcpy(gUpE,uu,sizeof(uu));}
  }
  glBindTexture(GL_TEXTURE_2D,shadowTex);
  GLint modeLoc=pGetUniformLocation(progLit,"uMode");
@@ -3091,7 +3440,15 @@ static void render(){
  pBindFramebuffer(K_FB,0);glViewport(0,0,width,height);glDisable(GL_DEPTH_TEST);
  glMatrixMode(GL_PROJECTION);glLoadIdentity();glMatrixMode(GL_MODELVIEW);glLoadIdentity();
  pUseProgram(progPost);glBindTexture(GL_TEXTURE_2D,rtColor);
- pUniform1i(pGetUniformLocation(progPost,"uTex"),0);pUniform2f(pGetUniformLocation(progPost,"uRes"),float(rtW),float(rtH));pUniform1f(pGetUniformLocation(progPost,"uTime"),gTime);
+ if(pActiveTexture){pActiveTexture(K_TEXTURE1);glBindTexture(GL_TEXTURE_2D,rtDepth);pActiveTexture(0x84C0);}
+ pUniform1i(pGetUniformLocation(progPost,"uTex"),0);pUniform1i(pGetUniformLocation(progPost,"uDepth"),1);pUniform2f(pGetUniformLocation(progPost,"uTanA"),tanH*aspect,tanH);
+ if(pActiveTexture){pActiveTexture(0x84C2);glBindTexture(GL_TEXTURE_2D,shadowTex2);pActiveTexture(0x84C0);}
+ pUniform1i(pGetUniformLocation(progPost,"uShadow2"),2);pUniformMatrix4fv(pGetUniformLocation(progPost,"uLm2"),1,GL_FALSE,gLm2);
+ pUniform3f(pGetUniformLocation(progPost,"uSunE"),gSunE[0],gSunE[1],gSunE[2]);pUniform3f(pGetUniformLocation(progPost,"uUpE"),gUpE[0],gUpE[1],gUpE[2]);
+ {const float w=sunWarm;pUniform3f(pGetUniformLocation(progPost,"uSunCol"),1.0f,.88f-.20f*w,.66f-.30f*w);}
+ pUniform1f(pGetUniformLocation(progPost,"uCamY"),gCamY);pUniform1f(pGetUniformLocation(progPost,"uDay"),daylight);pUniform1f(pGetUniformLocation(progPost,"uVolOn"),shadowsOn?1.0f:0.0f);
+ pUniform3fv(pGetUniformLocation(progPost,"uLampE"),6,gLampE);pUniform3fv(pGetUniformLocation(progPost,"uLampC"),6,gLampC);
+ pUniform2f(pGetUniformLocation(progPost,"uRes"),float(rtW),float(rtH));pUniform1f(pGetUniformLocation(progPost,"uTime"),gTime);
  pUniform3fv(pGetUniformLocation(progPost,"uGlowPos"),8,screenGlowPos);
  pUniform3fv(pGetUniformLocation(progPost,"uGlowCol"),8,screenGlowCol);
  glBegin(GL_QUADS);glVertex2f(-1,-1);glVertex2f(1,-1);glVertex2f(1,1);glVertex2f(-1,1);glEnd();
@@ -3299,6 +3656,17 @@ static void initRenderer(){
    pBindFramebuffer(K_FB,shadowFbo);glDrawBuffer(GL_NONE);glReadBuffer(GL_NONE);
    pFramebufferTexture2D(K_FB,K_DEPTH_ATT,GL_TEXTURE_2D,shadowTex,0);
    fancy=pCheckFramebufferStatus(K_FB)==K_FB_OK;pBindFramebuffer(K_FB,0);
+   if(fancy){
+    pGenFramebuffers(1,&shadowFbo2);glGenTextures(1,&shadowTex2);glBindTexture(GL_TEXTURE_2D,shadowTex2);
+    glTexImage2D(GL_TEXTURE_2D,0,K_DEPTH24,SHADOW_SIZE,SHADOW_SIZE,0,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,nullptr);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,0x812D);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,0x812D);
+    const GLfloat sb2[4]={1.0f,1.0f,1.0f,1.0f};glTexParameterfv(GL_TEXTURE_2D,0x1004,sb2);glTexParameteri(GL_TEXTURE_2D,0x884C,0);
+    pBindFramebuffer(K_FB,shadowFbo2);glDrawBuffer(GL_NONE);glReadBuffer(GL_NONE);
+    pFramebufferTexture2D(K_FB,K_DEPTH_ATT,GL_TEXTURE_2D,shadowTex2,0);
+    if(pCheckFramebufferStatus(K_FB)!=K_FB_OK){shadowFbo2=0;}
+    pBindFramebuffer(K_FB,0);
+   }
   }
  }
 }
@@ -3313,7 +3681,7 @@ static LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l){
   if(w=='B')keys['B']=true;
   if(w<256)keys[w]=true;
   if(!interiorActive){if(w=='1')playerSpecies=SPECIES_CAT;if(w=='2')playerSpecies=SPECIES_BEAR;if(w=='3')playerSpecies=SPECIES_BUNNY;}
-  if(w=='P')pixMode=(pixMode+1)%4;              // cycle internal resolution: 270 / 360 / 540 / native
+  if(w=='P')pixMode=(pixMode+1)%4;              // cycle internal resolution: 360 / 540 / 1080 / native
   if(w=='O')shadowsOn=!shadowsOn;                // toggle soft shadows
   if(w==VK_ESCAPE)running=false;
   return 0;
