@@ -109,12 +109,22 @@ static void shadowDisc(float x,float z,float rx,float rz,float alpha){
  for(int i=0;i<=32;i++){float a=2*PI*i/32;glVertex3f(x+std::cos(a)*rx,.012f,z+std::sin(a)*rz);}glEnd();
  glDisable(GL_BLEND);glEnable(GL_LIGHTING);
 }
+static void castBoxShadow(float x,float z,float sx,float sy,float sz,float lx,float ly,float lz){
+ float t=ly/(ly-sy),x0=x-sx*.5f,x1=x+sx*.5f,z0=z-sz*.5f,z1=z+sz*.5f;
+ glBegin(GL_QUADS);
+ const float ox[4]={x0,x1,x1,x0},oz[4]={z0,z0,z1,z1};
+ for(int i=0;i<4;i++){float qx=lx+(ox[i]-lx)*t,qz=lz+(oz[i]-lz)*t;glColor4f(.012f,.015f,.014f,.12f);glVertex3f(qx,.021f,qz);}
+ glEnd();
+}
 static void props(){
  // Procedural architectural blockouts; no imported meshes or model files.
  glBindTexture(GL_TEXTURE_2D,wallTex);glEnable(GL_TEXTURE_2D);glColor3f(.75f,.77f,.74f);
  box(-3.85f,1.0f,-2.0f,.35f,2.0f,1.3f);box(3.85f,1.0f,2.2f,.35f,2.0f,1.3f);
  glDisable(GL_TEXTURE_2D);
  shadowDisc(-3.5f,-2.0f,.9f,.8f,.42f);shadowDisc(3.3f,2.2f,.9f,.8f,.42f);
+ glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);
+ for(int i=0;i<3;i++){float lx=(i-1)*3.3f;castBoxShadow(-3.85f,-2.0f,.35f,2.0f,1.3f,lx,3.8f,-.5f);castBoxShadow(3.85f,2.2f,.35f,2.0f,1.3f,lx,3.8f,-.5f);}
+ glDepthMask(GL_TRUE);glDisable(GL_BLEND);glEnable(GL_LIGHTING);
 }
 static void setupLights(){
  glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_LIGHT1);glEnable(GL_LIGHT2);
